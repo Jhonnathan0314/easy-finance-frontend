@@ -19,6 +19,7 @@ import {
 } from '../../shared/models';
 import { enumLabel } from '../../shared/ui/enum-labels';
 import { MonthlyBudgetConsolidatedComponent } from '../budgets/monthly-budget-consolidated.component';
+import { PersonalNoteComponent } from './personal-note.component';
 import { installmentTotalValidator } from '../expenses/expenses-page.component';
 
 type QuickAction = 'none' | 'simple-expense' | 'installment-expense' | 'income';
@@ -27,7 +28,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
 @Component({
   selector: 'ef-quick-actions-page',
   standalone: true,
-  imports: [ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent],
+  imports: [PersonalNoteComponent, ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent],
   styleUrl: './quick-actions-page.component.scss',
   template: `
     <section class="page-shell">
@@ -87,7 +88,14 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
         <button class="button secondary" type="button" (click)="toggleCurrentMonthBudget()">
           Ver presupuesto mes actual
         </button>
+        <button class="button secondary" type="button" (click)="togglePersonalNote()">
+          Notas personales
+        </button>
       </div>
+
+      @if (showPersonalNote()) {
+        <ef-personal-note (close)="showPersonalNote.set(false)" />
+      }
 
       @if (showCurrentMonthBudget()) {
         <ef-monthly-budget-consolidated
@@ -301,6 +309,7 @@ export class QuickActionsPageComponent implements OnInit {
   readonly activeAction = signal<QuickAction>('none');
   readonly successMessage = signal<string | null>(null);
   readonly showCurrentMonthBudget = signal(false);
+  readonly showPersonalNote = signal(false);
 
   private readonly now = new Date();
   readonly currentYear = this.now.getFullYear();
@@ -383,6 +392,7 @@ export class QuickActionsPageComponent implements OnInit {
       participantId: ''
     });
     this.showCurrentMonthBudget.set(false);
+    this.showPersonalNote.set(false);
     this.activeAction.set('simple-expense');
   }
 
@@ -406,6 +416,7 @@ export class QuickActionsPageComponent implements OnInit {
       participantId: ''
     });
     this.showCurrentMonthBudget.set(false);
+    this.showPersonalNote.set(false);
     this.activeAction.set('installment-expense');
   }
 
@@ -423,6 +434,7 @@ export class QuickActionsPageComponent implements OnInit {
       participantId: ''
     });
     this.showCurrentMonthBudget.set(false);
+    this.showPersonalNote.set(false);
     this.activeAction.set('income');
   }
 
@@ -435,6 +447,16 @@ export class QuickActionsPageComponent implements OnInit {
     this.showCurrentMonthBudget.set(show);
     if (show) {
       this.activeAction.set('none');
+      this.showPersonalNote.set(false);
+    }
+  }
+
+  togglePersonalNote(): void {
+    const show = !this.showPersonalNote();
+    this.showPersonalNote.set(show);
+    if (show) {
+      this.activeAction.set('none');
+      this.showCurrentMonthBudget.set(false);
     }
   }
 
