@@ -86,7 +86,7 @@ describe('ExpensesPageComponent', () => {
       participantId: null,
       paymentState: null,
       expenseType: null,
-      status: 'ACTIVE',
+      recordState: 'ACTIVE',
       page: 0,
       size: 20,
       sort: 'expenseDate,desc'
@@ -287,7 +287,7 @@ describe('ExpensesPageComponent', () => {
     expect(text).toContain('Cash');
     expect(text).toContain('Pagado');
     expect(text).toContain('Simple');
-    expect(text).not.toContain('Activo');
+    expect(text).not.toMatch(/\bActivo\b/);
     expect(findButton(fixture, 'Detalle')).toBeUndefined();
   });
 
@@ -436,7 +436,7 @@ describe('ExpensesPageComponent', () => {
     fixture.componentInstance.clearFilters();
 
     expect(store.clearPersistedFilters).toHaveBeenCalledWith(1);
-    expect(store.loadExpenses).toHaveBeenCalledWith(1, jasmine.objectContaining({ status: 'ACTIVE' }));
+    expect(store.loadExpenses).toHaveBeenCalledWith(1, jasmine.objectContaining({ recordState: 'ACTIVE' }));
     expect(fixture.componentInstance.filterForm.getRawValue().expenseType).toBe('');
     expect(fixture.componentInstance.filterForm.getRawValue().search).toBe('');
     expect(fixture.componentInstance.filterForm.getRawValue().from).toBe('');
@@ -452,7 +452,7 @@ describe('ExpensesPageComponent', () => {
 
     expect(store.loadExpenses).toHaveBeenCalledWith(
       1,
-      jasmine.objectContaining({ search: 'lunch', from: '2026-05-01', expenseType: 'INSTALLMENT', status: 'ACTIVE', page: 0 }),
+      jasmine.objectContaining({ search: 'lunch', from: '2026-05-01', expenseType: 'INSTALLMENT', recordState: 'ACTIVE', page: 0 }),
       { persist: true }
     );
   });
@@ -484,7 +484,7 @@ describe('ExpensesPageComponent', () => {
 
     expect(store.loadExpenses).toHaveBeenCalledWith(
       1,
-      jasmine.objectContaining({ expenseType: 'SIMPLE', status: 'ACTIVE', page: 0 }),
+      jasmine.objectContaining({ expenseType: 'SIMPLE', recordState: 'ACTIVE', page: 0 }),
       { persist: true }
     );
   });
@@ -544,7 +544,7 @@ describe('ExpensesPageComponent', () => {
         paymentMethodId: 2,
         participantId: null,
         paymentState: 'PAID',
-        status: 'ACTIVE',
+        recordState: 'ACTIVE',
         page: 2,
         size: 20,
         sort: 'expenseDate,asc'
@@ -633,7 +633,7 @@ describe('ExpensesPageComponent', () => {
         paymentMethodId: null,
         participantId: null,
         paymentState: null,
-        status: 'ACTIVE',
+        recordState: 'ACTIVE',
         page: 2,
         size: 20,
         sort: 'expenseDate,desc'
@@ -903,7 +903,7 @@ describe('ExpensesPageComponent', () => {
           paymentMethodIds: null,
           participantId: null,
           paymentState: null,
-          status: 'ACTIVE',
+          recordState: 'ACTIVE',
           expenseType: null,
           debtPaymentOrigin: true,
           page: 0,
@@ -986,6 +986,303 @@ describe('ExpensesPageComponent', () => {
       expect(component.friendlyError('EXPENSE_RECONCILED_FINANCIAL_EDIT_NOT_ALLOWED', 'x')).toContain('Desvincule');
       expect(component.friendlyError('EXPENSE_RECONCILED_CANCEL_NOT_ALLOWED', 'x')).toContain('Desvincule');
       expect(component.friendlyError('EXPENSE_RECONCILED_DUPLICATE_NOT_ALLOWED', 'x')).toContain('Desvincule');
+    });
+  });
+
+  describe('EF-04 installment financial state', () => {
+    const installment = (id: number, financialState: ExpenseResponseDto['financialState'], debt: ExpenseResponseDto['installmentDebt'], extra: Partial<ExpenseResponseDto> = {}): ExpenseResponseDto => ({
+      ...ownExpense,
+      id,
+      description: `Compra a cuotas ${id}`,
+      amount: 1200000,
+      expenseType: 'INSTALLMENT',
+      paymentState: 'PENDING',
+      financialState,
+      installmentDebt: debt,
+      ...extra
+    });
+    const debtInfo = (pending: number, amortized: number, extra: Partial<NonNullable<ExpenseResponseDto['installmentDebt']>> = {}) => ({
+      debtId: 55, debtState: 'ACTIVE' as const, originalCapital: 1000000, amortizedCapital: amortized, pendingCapital: pending, interestPaid: 0, consistent: true, ...extra
+    });
+    const card = (fixture: ComponentFixture<ExpensesPageComponent>, index = 0) => fixture.nativeElement.querySelectorAll('.expense-card')[index] as HTMLElement;
+    const badge = (fixture: ComponentFixture<ExpensesPageComponent>, index = 0) => card(fixture, index).querySelector('.badges span') as HTMLElement;
+
+    it('shows the derived state instead of the historic payment state for each state, with label, color class and capital line', () => {
+      const cases: Array<[ExpenseResponseDto['financialState'], string, string, string]> = [
+        ['PENDING', 'Pendiente', '', 'Capital pendiente $1,000,000 de $1,000,000 · 0% amortizado'],
+        ['PARTIALLY_PAID', 'Parcialmente pagada', 'badge-debt-payment', 'Capital pendiente $600,000 de $1,000,000 · 40% amortizado'],
+        ['SETTLED', 'Liquidada', 'badge-state-settled', 'Capital pendiente $0 de $1,000,000 · 100% amortizado'],
+        ['NO_ACTIVE_OBLIGATION', 'Sin obligación vigente', 'badge-state-none', ''],
+        ['REQUIRES_REVIEW', 'Requiere revisión', 'badge-state-review', '']
+      ];
+      const expenses = cases.map(([state], index) => {
+        const info = state === 'PENDING' ? debtInfo(1000000, 0) : state === 'PARTIALLY_PAID' ? debtInfo(600000, 400000) : state === 'SETTLED' ? debtInfo(0, 1000000, { debtState: 'PAID' })
+          : state === 'NO_ACTIVE_OBLIGATION' ? debtInfo(0, 400000, { debtState: 'CANCELLED', consistent: false }) : null;
+        return installment(100 + index, state, info);
+      });
+      const fixture = configure({ expenses });
+
+      cases.forEach(([state, label, cssClass, capital], index) => {
+        const first = badge(fixture, index);
+        expect(first.textContent?.trim()).withContext(String(state)).toBe(label);
+        if (cssClass) {
+          expect(first.classList.contains(cssClass)).withContext(String(state)).toBeTrue();
+        }
+        const text = card(fixture, index).querySelector('.installment-state')?.textContent?.replace(/\s+/g, ' ') ?? '';
+        if (capital) {
+          expect(text).withContext(String(state)).toContain(capital);
+        } else {
+          expect(text).withContext(String(state)).not.toContain('Capital pendiente');
+        }
+      });
+    });
+
+    it('shows liquidated and cancelled purchases clearly', () => {
+      const fixture = configure({
+        expenses: [
+          installment(1, 'SETTLED', debtInfo(0, 1000000, { debtState: 'PAID' })),
+          installment(2, 'NO_ACTIVE_OBLIGATION', debtInfo(0, 0, { debtState: 'CANCELLED' }), { status: 'CANCELLED' })
+        ]
+      });
+
+      expect(card(fixture, 0).textContent).toContain('La deuda de esta compra está liquidada.');
+      expect(card(fixture, 1).textContent).toContain('Deuda cancelada: no hay obligación vigente.');
+      expect(card(fixture, 1).classList.contains('cancelled')).toBeTrue();
+      expect(card(fixture, 1).querySelector('.badge-state-none')).toBeTruthy();
+      expect(card(fixture, 0).classList.contains('cancelled')).toBeFalse();
+    });
+
+    it('hides the capital line and percentage when data is inconsistent or the original capital is not positive', () => {
+      const fixture = configure({
+        expenses: [
+          installment(1, 'PARTIALLY_PAID', debtInfo(600000, 400000, { consistent: false })),
+          installment(2, 'PENDING', debtInfo(0, 0, { originalCapital: 0 }))
+        ]
+      });
+
+      expect(card(fixture, 0).textContent).not.toContain('Capital pendiente');
+      expect(card(fixture, 0).textContent).not.toContain('amortizado');
+      expect(card(fixture, 1).textContent).not.toContain('Capital pendiente');
+    });
+
+    it('warns in everyday language when the purchase requires review, without invented values', () => {
+      const fixture = configure({ expenses: [installment(1, 'REQUIRES_REVIEW', null)] });
+      const warning = card(fixture).querySelector('.review-warning') as HTMLElement;
+
+      expect(warning.textContent).toContain('Los datos de esta compra y su deuda no coinciden; revísalos antes de confiar en este estado.');
+      expect(card(fixture).textContent).not.toContain('Capital pendiente');
+      expect(findButton(fixture, 'Ir a deuda')).toBeUndefined();
+    });
+
+    it('keeps the historic payment-state badge when the backend sends no financialState (older backend)', () => {
+      const fixture = configure({ expenses: [installment(1, undefined, undefined)] });
+
+      expect(badge(fixture).textContent?.trim()).toBe('Pendiente');
+      expect(card(fixture).querySelector('.installment-state')).toBeNull();
+      expect(card(fixture).textContent).not.toContain('Capital pendiente');
+    });
+
+    it('leaves simple expenses unchanged', () => {
+      const fixture = configure({ expenses: [ownExpense] });
+
+      expect(badge(fixture).textContent?.trim()).toBe('Pagado');
+      expect(card(fixture).querySelector('.installment-state')).toBeNull();
+      expect(findButton(fixture, 'Ir a deuda')).toBeUndefined();
+    });
+
+    it('links to the installment debt with the existing debts route and openDebtId', () => {
+      const fixture = configure({ expenses: [installment(1, 'PARTIALLY_PAID', debtInfo(600000, 400000))] });
+      const router = TestBed.inject(Router);
+      spyOn(router, 'navigate').and.resolveTo(true);
+
+      findButton(fixture, 'Ir a deuda')!.click();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/app/accounts', 1, 'debts'], { queryParams: { openDebtId: 55 } });
+    });
+
+    it('offers no action to edit the derived state', () => {
+      const fixture = configure({ expenses: [installment(1, 'PENDING', debtInfo(1000000, 0))] });
+      const labels = Array.from(card(fixture).querySelectorAll('button')).map((b) => b.textContent?.trim());
+
+      expect(labels).toEqual(['Ir a deuda']);
+      expect(card(fixture).querySelector('select, input')).toBeNull();
+    });
+
+    it('cancelled obligation: never shows "Capital pendiente" as a live obligation; shows the historic balance and amortized capital', () => {
+      const fixture = configure({
+        expenses: [
+          installment(1, 'NO_ACTIVE_OBLIGATION', debtInfo(700000, 300000, { debtState: 'CANCELLED' }), { status: 'CANCELLED' }),
+          installment(2, 'NO_ACTIVE_OBLIGATION', debtInfo(700000, 0, { debtState: 'CANCELLED' }), { status: 'CANCELLED' }),
+          installment(3, 'NO_ACTIVE_OBLIGATION', null, { status: 'CANCELLED' })
+        ]
+      });
+      const text = (i: number) => (card(fixture, i).querySelector('.installment-state')?.textContent ?? '').replace(/\s+/g, ' ');
+
+      expect(text(0)).toContain('Deuda cancelada: no hay obligación vigente.');
+      expect(text(0)).toContain('Saldo histórico registrado: $700,000 (no es un monto por pagar).');
+      expect(text(0)).toContain('Capital amortizado antes de cancelar: $300,000.');
+      expect(text(0)).not.toContain('Capital pendiente');
+      expect(text(0)).not.toContain('% amortizado');
+      expect(text(1)).toContain('Saldo histórico registrado: $700,000');
+      expect(text(1)).not.toContain('Capital amortizado antes de cancelar');
+      expect(text(2)).toContain('Deuda cancelada: no hay obligación vigente.');
+      expect(text(2)).not.toContain('Saldo histórico');
+      expect(card(fixture, 0).classList.contains('cancelled')).toBeTrue();
+      expect(Array.from(card(fixture, 0).querySelectorAll('button')).map((b) => b.textContent?.trim())).toEqual(['Ir a deuda']);
+    });
+
+    it('«Ver total» states its scope: the total of the current page, not of all filtered results', () => {
+      const fixture = configure({
+        expenses: [installment(1, 'PENDING', debtInfo(1000000, 0)), installment(2, 'NO_ACTIVE_OBLIGATION', debtInfo(1, 0, { debtState: 'CANCELLED' }), { status: 'CANCELLED' })],
+        pagination: { page: 0, size: 2, totalElements: 9, totalPages: 5 }
+      });
+      const button = findButton(fixture, 'Ver total de esta página')!;
+
+      expect(button).toBeTruthy();
+      expect(button.title).toContain('no de todos los resultados filtrados');
+      button.click();
+      fixture.detectChanges();
+      const modal = (fixture.nativeElement as HTMLElement).querySelector('.modal-panel') as HTMLElement;
+
+      expect(modal.querySelector('h2')?.textContent).toBe('Total de esta página');
+      expect(modal.textContent).toContain('Suma de los 2 gastos visibles en esta página (no de todos los resultados filtrados).');
+      expect(modal.textContent).toContain('Incluye 1 gasto(s) cancelado(s) de esta página.');
+      expect(modal.querySelector('.modal-total')?.textContent?.trim()).toBe('$2,400,000');
+    });
+
+    describe('independent filters (record state vs financial state)', () => {
+      const labelsOf = (fixture: ComponentFixture<ExpensesPageComponent>, control: string) =>
+        Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(`select[formControlName=${control}] option`)).map((o) => o.textContent?.trim());
+      const lastArgs = (fixture: ComponentFixture<ExpensesPageComponent>) => (TestBed.inject(ExpensesStore) as jasmine.SpyObj<ExpensesStore>).loadExpenses.calls.mostRecent().args;
+      const note = (fixture: ComponentFixture<ExpensesPageComponent>) => (fixture.nativeElement as HTMLElement).querySelector('.filter-note');
+      const basePersisted = { from: null, to: null, search: null, categoryIds: null, paymentMethodIds: null, paymentState: null, financialStates: null, expenseType: null, recordState: 'ACTIVE', debtPaymentOrigin: null, page: 0, size: 20, sort: 'expenseDate,desc' };
+
+      it('labels the filters; financial state is a multi-select with the 5 states and record state a select Activos/Cancelados/Todos', () => {
+        const fixture = configure({ expenses: [] });
+        const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+        expect(text).toContain('Estado de pago registrado');
+        expect(text).toContain('Estado de la compra a cuotas');
+        expect(text).toContain('Estado del registro');
+        expect(labelsOf(fixture, 'recordState')).toEqual(['Activos', 'Cancelados', 'Todos']);
+        expect(fixture.componentInstance.financialStateOptions.map((o) => o.label)).toEqual(['Pendiente', 'Parcialmente pagada', 'Liquidada', 'Sin obligación vigente', 'Requiere revisión']);
+        expect((fixture.nativeElement as HTMLElement).querySelector('ef-multi-select-dropdown[placeholder="Todos"]')).toBeTruthy();
+      });
+
+      it('default: record state Activos and no financial state; selecting a financial state never changes the record state', () => {
+        const fixture = configure({ expenses: [] });
+        const form = fixture.componentInstance.filterForm;
+
+        expect(form.controls.recordState.value).toBe('ACTIVE');
+        expect(form.controls.financialStateIds.value).toEqual([]);
+        form.controls.financialStateIds.setValue([4]);
+        fixture.componentInstance.applyFilters();
+
+        expect(lastArgs(fixture)[1]).toEqual(jasmine.objectContaining({ financialStates: ['NO_ACTIVE_OBLIGATION'], recordState: 'ACTIVE', page: 0 }));
+        expect(form.controls.recordState.value).toBe('ACTIVE');
+      });
+
+      it('sends multiple financial states (SETTLED+NO_ACTIVE_OBLIGATION, PENDING+SETTLED) in the order of the options', () => {
+        const fixture = configure({ expenses: [] });
+        const form = fixture.componentInstance.filterForm;
+
+        form.controls.financialStateIds.setValue([4, 3]);
+        fixture.componentInstance.applyFilters();
+        expect((lastArgs(fixture)[1] as { financialStates: string[] }).financialStates).toEqual(['NO_ACTIVE_OBLIGATION', 'SETTLED']);
+
+        form.controls.financialStateIds.setValue([1, 3]);
+        fixture.componentInstance.applyFilters();
+        expect((lastArgs(fixture)[1] as { financialStates: string[] }).financialStates).toEqual(['PENDING', 'SETTLED']);
+      });
+
+      it('combines financial states with each record state without altering either', () => {
+        const fixture = configure({ expenses: [] });
+        const form = fixture.componentInstance.filterForm;
+
+        for (const recordState of ['ACTIVE', 'CANCELLED', 'ALL'] as const) {
+          form.patchValue({ financialStateIds: [3, 4], recordState });
+          fixture.componentInstance.applyFilters();
+
+          expect(lastArgs(fixture)[1]).toEqual(jasmine.objectContaining({ financialStates: ['SETTLED', 'NO_ACTIVE_OBLIGATION'], recordState }));
+          expect(form.controls.financialStateIds.value).toEqual([3, 4]);
+          expect(form.controls.recordState.value).toBe(recordState);
+        }
+      });
+
+      const noteCase = (financialStates: string[], recordState: string) =>
+        note(configure({ expenses: [], persistedFilters: { ...basePersisted, financialStates, recordState } }));
+
+      it('shows the note with NO_ACTIVE_OBLIGATION applied and record state Activos, without changing any filter', () => {
+        const fixture = configure({ expenses: [], persistedFilters: { ...basePersisted, financialStates: ['NO_ACTIVE_OBLIGATION', 'SETTLED'], recordState: 'ACTIVE' } });
+
+        expect(note(fixture)?.textContent).toContain('Las compras cuyo gasto está cancelado solo aparecen si el estado del registro es Cancelados o Todos');
+        expect(fixture.componentInstance.filterForm.controls.recordState.value).toBe('ACTIVE');
+        expect(fixture.componentInstance.filterForm.controls.financialStateIds.value).toEqual([4, 3]);
+      });
+
+      it('hides the note when the record state is Cancelados', () => {
+        expect(noteCase(['NO_ACTIVE_OBLIGATION'], 'CANCELLED')).toBeNull();
+      });
+
+      it('hides the note when the record state is Todos', () => {
+        expect(noteCase(['NO_ACTIVE_OBLIGATION'], 'ALL')).toBeNull();
+      });
+
+      it('hides the note when NO_ACTIVE_OBLIGATION is not selected', () => {
+        expect(noteCase(['SETTLED'], 'ACTIVE')).toBeNull();
+      });
+
+      it('restores persisted record state and financial states into the form', () => {
+        const fixture = configure({ persistedFilters: { ...basePersisted, financialStates: ['REQUIRES_REVIEW', 'PENDING'], recordState: 'ALL' } });
+
+        expect(fixture.componentInstance.filterForm.controls.financialStateIds.value).toEqual([5, 1]);
+        expect(fixture.componentInstance.filterForm.controls.recordState.value).toBe('ALL');
+      });
+
+      it('«Limpiar filtros» resets everything (record state Activos, no financial states) and reloads with the historic behaviour', () => {
+        const fixture = configure({ expenses: [] });
+        const store = TestBed.inject(ExpensesStore) as jasmine.SpyObj<ExpensesStore>;
+        const form = fixture.componentInstance.filterForm;
+        form.patchValue({ financialStateIds: [3], recordState: 'ALL', search: 'x' });
+        store.clearPersistedFilters.and.returnValue({ ...basePersisted } as never);
+
+        fixture.componentInstance.clearFilters();
+
+        expect(store.clearPersistedFilters).toHaveBeenCalledWith(1);
+        expect(form.controls.recordState.value).toBe('ACTIVE');
+        expect(form.controls.financialStateIds.value).toEqual([]);
+        expect(form.controls.search.value).toBe('');
+        expect(store.loadExpenses.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ recordState: 'ACTIVE', financialStates: null }));
+      });
+
+      it('removing the filters (empty selection, Activos) sends the historic query again', () => {
+        const fixture = configure({ expenses: [] });
+        const form = fixture.componentInstance.filterForm;
+        form.patchValue({ financialStateIds: [2], recordState: 'CANCELLED' });
+        fixture.componentInstance.applyFilters();
+        form.patchValue({ financialStateIds: [], recordState: 'ACTIVE' });
+        fixture.componentInstance.applyFilters();
+
+        expect(lastArgs(fixture)[1]).toEqual(jasmine.objectContaining({ financialStates: null, recordState: 'ACTIVE' }));
+      });
+
+      it('changing page size or page keeps the active filters (the store merges them; the page only sends size/page)', () => {
+        const fixture = configure({ expenses: [], pagination: { page: 0, size: 10, totalElements: 30, totalPages: 3 } });
+        fixture.componentInstance.changePageSize('20');
+
+        expect(lastArgs(fixture)[1]).toEqual({ size: 20, page: 0 });
+        fixture.componentInstance.goToNextPage();
+        expect(lastArgs(fixture)[1]).toEqual(jasmine.objectContaining({ page: 1 }));
+        expect(Object.keys(lastArgs(fixture)[1] as object)).not.toContain('financialStates');
+      });
+    });
+
+    it('shows REQUIRES_REVIEW responses (synthetic) without inventing values', () => {
+      const fixture = configure({ expenses: [installment(1, 'REQUIRES_REVIEW', debtInfo(1, 2, { consistent: false })), installment(2, 'REQUIRES_REVIEW', null)] });
+
+      expect(card(fixture, 0).querySelector('.review-warning')).toBeTruthy();
+      expect(card(fixture, 0).textContent).not.toContain('Capital pendiente');
+      expect(card(fixture, 1).querySelector('.review-warning')).toBeTruthy();
     });
   });
 });

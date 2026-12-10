@@ -353,8 +353,9 @@ type AdvancedFilter =
                   <strong>{{ expenses.totalSimpleExpenses | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
                 </article>
                 <article class="metric-card">
-                  <span>Compras cuotas</span>
+                  <span>Compras cuotas (importe original)</span>
                   <strong>{{ expenses.totalInstallmentPurchases | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  <small class="hint">Es el importe original de las compras a cuotas, no el capital pendiente.</small>
                 </article>
                 <article class="metric-card">
                   <span>Total conceptual</span>

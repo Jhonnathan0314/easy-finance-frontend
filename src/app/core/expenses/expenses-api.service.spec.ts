@@ -102,4 +102,48 @@ describe('ExpensesApiService', () => {
     });
     request.flush({});
   });
+
+  describe('EF-04 filters', () => {
+    const url = 'http://localhost:8080/api/v1/accounts/3/expenses';
+    const send = (filters: Parameters<typeof service.listExpenses>[1]) => {
+      service.listExpenses(3, filters).subscribe();
+      const request = httpTesting.expectOne((r) => r.url === url);
+      const params = request.request.params;
+      request.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+      return params;
+    };
+
+    it('sends financialState only when set, repeated for several states (OR)', () => {
+      expect(send({ financialStates: ['REQUIRES_REVIEW'] }).getAll('financialState')).toEqual(['REQUIRES_REVIEW']);
+      expect(send({ financialStates: ['SETTLED', 'NO_ACTIVE_OBLIGATION'] }).getAll('financialState')).toEqual(['SETTLED', 'NO_ACTIVE_OBLIGATION']);
+      expect(send({ financialStates: ['PENDING', 'SETTLED'] }).getAll('financialState')).toEqual(['PENDING', 'SETTLED']);
+      expect(send({ financialStates: [] }).has('financialState')).toBeFalse();
+      expect(send({ financialStates: null }).has('financialState')).toBeFalse();
+      expect(send({}).has('financialState')).toBeFalse();
+    });
+
+    it('never changes the record state because of the financial state (independent filters)', () => {
+      expect(send({ financialStates: ['NO_ACTIVE_OBLIGATION'] }).get('status')).toBe('ACTIVE');
+      expect(send({ financialStates: ['NO_ACTIVE_OBLIGATION'], status: 'CANCELLED' }).get('status')).toBe('CANCELLED');
+      expect(send({ financialStates: ['SETTLED'], status: 'ACTIVE' }).get('status')).toBe('ACTIVE');
+    });
+
+    it('record state: ACTIVE (historic default), CANCELLED, and includeCancelled=true without status', () => {
+      const historic = send({});
+      expect(historic.get('status')).toBe('ACTIVE');
+      expect(historic.has('includeCancelled')).toBeFalse();
+
+      const cancelled = send({ status: 'CANCELLED' });
+      expect(cancelled.get('status')).toBe('CANCELLED');
+      expect(cancelled.has('includeCancelled')).toBeFalse();
+
+      const all = send({ includeCancelled: true });
+      expect(all.has('status')).toBeFalse();
+      expect(all.get('includeCancelled')).toBe('true');
+
+      const allWithStates = send({ includeCancelled: true, financialStates: ['SETTLED', 'NO_ACTIVE_OBLIGATION'] });
+      expect(allWithStates.has('status')).toBeFalse();
+      expect(allWithStates.getAll('financialState')).toEqual(['SETTLED', 'NO_ACTIVE_OBLIGATION']);
+    });
+  });
 });

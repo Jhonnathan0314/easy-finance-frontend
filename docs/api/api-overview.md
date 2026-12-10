@@ -64,7 +64,7 @@ Authorization: Bearer <accessToken>
 |---|---|---|
 | POST | `/api/v1/accounts/{accountId}/expenses` | Create simple expense. |
 | POST | `/api/v1/accounts/{accountId}/expenses/installments` | Create installment expense, derived debt, and budget impacts. |
-| GET | `/api/v1/accounts/{accountId}/expenses` | List expenses. Query: `from`, `to`, `categoryId`, `paymentMethodId`, `participantId`, `paymentState`, `status`, `expenseType`, `search`, `page`, `size`, `sort`. |
+| GET | `/api/v1/accounts/{accountId}/expenses` | List expenses. Query: `from`, `to`, `categoryId`, `paymentMethodId`, `participantId`, `paymentState`, `status`, `expenseType`, `search`, `includeCancelled`, `page`, `size`, `sort`. Record state and financial state are independent filters. `status` (`ACTIVE`|`CANCELLED`; absent = `ACTIVE`, historic behaviour); `includeCancelled=true` without `status` returns ACTIVE and CANCELLED. EF-04: optional `financialState`, repeatable (OR between states: `PENDING`, `PARTIALLY_PAID`, `SETTLED`, `NO_ACTIVE_OBLIGATION`, `REQUIRES_REVIEW`; implies installment purchases). Responses may add optional `financialState` and `installmentDebt`. The UI «Estado del registro» select maps Activos→`status=ACTIVE`, Cancelados→`status=CANCELLED`, Todos→`includeCancelled=true` (no `status`); the client never changes one filter because of the other. A cancelled installment purchase (NO_ACTIVE_OBLIGATION) only shows with Cancelados/Todos. |
 | GET | `/api/v1/accounts/{accountId}/expenses/{expenseId}` | Get expense. |
 | PUT | `/api/v1/accounts/{accountId}/expenses/{expenseId}` | Update simple active expense if owner or admin. |
 | PATCH | `/api/v1/accounts/{accountId}/expenses/{expenseId}/cancel` | Cancel simple active expense if owner or admin. |

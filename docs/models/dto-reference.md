@@ -78,6 +78,10 @@ interface UpdateExpenseRequest { categoryId: number; participantId?: number | nu
 interface DuplicateExpenseRequest { expenseDate: string; amount?: number | null; description?: string | null; paymentState?: "PENDING" | "PARTIAL" | "PAID" | null; }
 interface CreateInstallmentExpenseRequest { categoryId: number; participantId?: number | null; paymentMethodId: number; description: string; totalAmount: number; expenseDate: string; installmentCount: number; installmentAmount: number; firstInstallmentDate: string; debtName?: string | null; notes?: string | null; }
 interface ExpenseResponse { id: number; accountId: number; categoryId: number; paymentMethodId: number; participantId: number; description: string; amount: number; currency: "COP"; expenseDate: string; paymentState: string; status: string; expenseType: string; sourceType: "MANUAL" | "IMPORT" | "DEBT_PAYMENT"; sourceDebtPaymentId?: number | null; sourceDebtId?: number | null; createdAt: string; updatedAt: string; }
+// EF-04 (additive, optional; absent in SIMPLE expenses and in older backends): derived financial state of an installment purchase.
+type ExpenseFinancialState = "PENDING" | "PARTIALLY_PAID" | "SETTLED" | "NO_ACTIVE_OBLIGATION" | "REQUIRES_REVIEW";
+interface InstallmentDebtSummary { debtId: number; debtState: "ACTIVE" | "PAID" | "CANCELLED"; originalCapital: number; amortizedCapital: number; pendingCapital: number; interestPaid: number; consistent: boolean }
+// ExpenseResponse (EF-04) adds: financialState?: ExpenseFinancialState | null; installmentDebt?: InstallmentDebtSummary | null  (installmentDebt is omitted for a purchase without debt, which comes as REQUIRES_REVIEW). The percentage is computed by the client only when consistent=true and originalCapital>0. With `financialState=NO_ACTIVE_OBLIGATION` (debt CANCELLED) `pendingCapital` is a HISTORIC stored balance, not an amount to pay: the UI shows it as «Saldo histórico registrado» and never as «Capital pendiente».
 ```
 
 Validation:

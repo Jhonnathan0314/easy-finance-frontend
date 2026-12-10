@@ -1,5 +1,5 @@
 import { CurrencyCode } from './common.models';
-import { ExpensePaymentState, ExpenseSourceType, ExpenseStatus, ExpenseType } from './enums';
+import { DebtState, ExpenseFinancialState, ExpensePaymentState, ExpenseSourceType, ExpenseStatus, ExpenseType } from './enums';
 
 export interface CreateExpenseRequest {
   categoryId: number;
@@ -42,6 +42,17 @@ export interface CreateInstallmentExpenseRequest {
   participantId?: number | null;
 }
 
+/** EF-04: situación de la deuda de una compra a cuotas. Ausente en gastos simples y en compras sin deuda. */
+export interface InstallmentDebtSummary {
+  debtId: number;
+  debtState: DebtState;
+  originalCapital: number;
+  amortizedCapital: number;
+  pendingCapital: number;
+  interestPaid: number;
+  consistent: boolean;
+}
+
 export interface ExpenseResponse {
   id: number;
   accountId: number;
@@ -69,6 +80,9 @@ export interface ExpenseResponse {
   reconciledAt?: string | null;
   /** userId de quien concilió. */
   reconciledBy?: number | null;
+  /** EF-04: ausente en gastos simples y en backends anteriores (todo opcional). */
+  financialState?: ExpenseFinancialState | null;
+  installmentDebt?: InstallmentDebtSummary | null;
 }
 
 export type ExpenseResponseDto = ExpenseResponse;
@@ -81,8 +95,13 @@ export interface ExpenseListFilters {
   paymentMethodIds?: number[] | null;
   participantId?: number | null;
   paymentState?: ExpensePaymentState | null;
+  /** EF-04: implica gastos a cuotas; varios estados se envían repetidos (OR). */
+  financialStates?: ExpenseFinancialState[] | null;
   expenseType?: ExpenseType | null;
+  /** Ausente = ACTIVE (comportamiento histórico). */
   status?: ExpenseStatus | null;
+  /** true (sin status) = activos y cancelados. */
+  includeCancelled?: boolean | null;
   /** true = only DEBT_PAYMENT origin; false = anything that is not DEBT_PAYMENT; omitted/null = no filter. */
   debtPaymentOrigin?: boolean | null;
   page?: number | null;
@@ -130,4 +149,19 @@ export interface CreditCardClosingResultResponseDto {
   totalAmount: number;
   updatedCount: number;
   targetState?: ClosingTargetState;
+}
+
+/** EF-04: capital pendiente/original y porcentaje amortizado, solo con datos consistentes y capital original > 0. */
+export function installmentCapitalProgress(expense: Pick<ExpenseResponse, 'installmentDebt'>): { pending: number; original: number; percent: number } | null {
+  const debt = expense.installmentDebt;
+
+  if (!debt || debt.consistent !== true || !(debt.originalCapital > 0)) {
+    return null;
+  }
+
+  return {
+    pending: debt.pendingCapital,
+    original: debt.originalCapital,
+    percent: Math.min(100, Math.max(0, Math.round((debt.amortizedCapital / debt.originalCapital) * 100)))
+  };
 }
