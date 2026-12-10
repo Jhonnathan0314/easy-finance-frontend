@@ -141,3 +141,9 @@ Use these exact string values.
 - `IMPORT_DEBT_PAYMENT_EXCEEDS_REMAINING_BALANCE`
 - `IMPORT_DEBT_PAYMENT_TYPE_INVALID`
 - `IMPORT_DEBT_PAYMENT_FLAG_INVALID`
+
+## EF-04 installment purchase states
+
+Four different concepts: record status (`status`: ACTIVE/CANCELLED), registered payment state (`paymentState`: historic value stored on the expense), derived financial state (`financialState`, read-only, calculated from the linked debt) and debt state (`installmentDebt.debtState`).
+
+`ExpenseFinancialState`: `PENDING` (Pendiente), `PARTIALLY_PAID` (Parcialmente pagada), `SETTLED` (Liquidada), `NO_ACTIVE_OBLIGATION` (Sin obligación vigente), `REQUIRES_REVIEW` (Requiere revisión). Optional: older backends do not send it.

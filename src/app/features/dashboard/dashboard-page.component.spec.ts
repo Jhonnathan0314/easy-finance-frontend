@@ -577,4 +577,14 @@ describe('DashboardPageComponent', () => {
       expect(zeros.nativeElement.querySelector('.reconciliation-info')).toBeNull();
     });
   });
+
+  describe('EF-04 installment purchases wording', () => {
+    it('keeps the value and clarifies it is the original amount, not pending capital', () => {
+      const fixture = configure();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text).toContain('Compras cuotas (importe original)');
+      expect(text).toContain('Es el importe original de las compras a cuotas, no el capital pendiente.');
+    });
+  });
 });

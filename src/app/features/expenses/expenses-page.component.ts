@@ -13,11 +13,13 @@ import {
   AccountMemberResponseDto,
   CategoryResponseDto,
   CreateInstallmentExpenseRequest,
+  ExpenseFinancialState,
   ExpensePaymentState,
   ExpenseResponseDto,
-  ExpenseStatus,
+  ExpenseRecordState,
   ExpenseType,
   PaymentMethodResponseDto,
+  installmentCapitalProgress,
   isDebtPaymentExpense
 } from '../../shared/models';
 import { enumLabel } from '../../shared/ui/enum-labels';
@@ -114,12 +116,29 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
           />
         </label>
         <label>
-          <span>Pago</span>
+          <span>Estado de pago registrado</span>
           <select formControlName="paymentState">
             <option value="">Todos</option>
             @for (state of paymentStates; track state) {
               <option [value]="state">{{ enumLabel(state) }}</option>
             }
+          </select>
+        </label>
+        <label>
+          <span>Estado de la compra a cuotas</span>
+          <ef-multi-select-dropdown
+            [options]="financialStateOptions"
+            [selectedIds]="filterForm.controls.financialStateIds.value"
+            placeholder="Todos"
+            (selectedIdsChange)="filterForm.controls.financialStateIds.setValue($event)"
+          />
+        </label>
+        <label>
+          <span>Estado del registro</span>
+          <select formControlName="recordState">
+            <option value="ACTIVE">Activos</option>
+            <option value="CANCELLED">Cancelados</option>
+            <option value="ALL">Todos</option>
           </select>
         </label>
         <label>
@@ -144,6 +163,10 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
           <button type="button" (click)="clearFilters()">Limpiar filtros</button>
         </div>
       </form>
+
+      @if (showCancelledHint()) {
+        <p class="hint filter-note" role="note">Las compras cuyo gasto está cancelado solo aparecen si el estado del registro es Cancelados o Todos.</p>
+      }
 
       <div class="sort-toolbar" aria-label="Orden de gastos por fecha">
         <span>Ordenar por fecha</span>
@@ -330,20 +353,27 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             <button type="button" [disabled]="!canGoNextPage() || expensesStore.isLoading()" (click)="goToNextPage()">
               Siguiente
             </button>
-            <button type="button" (click)="openTotalModal()">Ver total</button>
+            <button type="button" title="Suma de los gastos de esta página, no de todos los resultados filtrados" (click)="openTotalModal()">Ver total de esta página</button>
           </div>
         </nav>
         <div class="expense-list">
           @for (expense of expensesStore.expenses(); track expense.id) {
-            <article class="expense-card">
+            <article class="expense-card" [class.cancelled]="expense.status === 'CANCELLED'">
               <div>
                 <h3>{{ expense.description }}</h3>
                 <p>{{ expense.expenseDate }} · {{ categoryName(expense.categoryId) }} · {{ paymentMethodName(expense.paymentMethodId) }}</p>
               </div>
               <strong>{{ expense.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
               <div class="badges">
-                <span>{{ enumLabel(expense.paymentState) }}</span>
+                @if (showsFinancialState(expense)) {
+                  <span [class]="financialBadgeClass(expense.financialState)" title="Estado financiero de la compra a cuotas (calculado a partir de su deuda)">{{ enumLabel(expense.financialState) }}</span>
+                } @else {
+                  <span>{{ enumLabel(expense.paymentState) }}</span>
+                }
                 <span>{{ enumLabel(expense.expenseType) }}</span>
+                @if (expense.status === 'CANCELLED') {
+                  <span class="badge-state-none">{{ enumLabel('CANCELLED') }}</span>
+                }
                 @if (isDebtPaymentExpense(expense)) {
                   <span class="badge-debt-payment">{{ enumLabel('DEBT_PAYMENT') }}</span>
                 }
@@ -351,8 +381,33 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                   <span class="badge-reconciled">Conciliado con pago #{{ expense.reconciledDebtPaymentId }}</span>
                 }
               </div>
+              @if (showsFinancialState(expense)) {
+                <div class="installment-state">
+                  @if (expense.financialState !== 'NO_ACTIVE_OBLIGATION' && capitalProgress(expense); as progress) {
+                    <p>
+                      Capital pendiente {{ progress.pending | currency: 'COP':'symbol-narrow':'1.0-0' }} de {{ progress.original | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                      · {{ progress.percent }}% amortizado
+                    </p>
+                  }
+                  @if (expense.financialState === 'SETTLED') {
+                    <p>La deuda de esta compra está liquidada.</p>
+                  } @else if (expense.financialState === 'NO_ACTIVE_OBLIGATION') {
+                    <p>
+                      Deuda cancelada: no hay obligación vigente.
+                      @if (expense.installmentDebt; as debt) {
+                        Saldo histórico registrado: {{ debt.pendingCapital | currency: 'COP':'symbol-narrow':'1.0-0' }} (no es un monto por pagar).
+                        @if (debt.amortizedCapital > 0) {
+                          Capital amortizado antes de cancelar: {{ debt.amortizedCapital | currency: 'COP':'symbol-narrow':'1.0-0' }}.
+                        }
+                      }
+                    </p>
+                  } @else if (expense.financialState === 'REQUIRES_REVIEW') {
+                    <p class="review-warning" role="note">Los datos de esta compra y su deuda no coinciden; revísalos antes de confiar en este estado.</p>
+                  }
+                </div>
+              }
               <div class="actions">
-                @if (isDebtPaymentExpense(expense) && expense.sourceDebtId) {
+                @if ((isDebtPaymentExpense(expense) && expense.sourceDebtId) || expense.installmentDebt?.debtId) {
                   <button type="button" (click)="goToRelatedDebt(expense)">Ir a deuda</button>
                 }
                 @if (canMutateExpense(expense)) {
@@ -386,8 +441,11 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
       @if (showTotalModal()) {
         <div class="modal-backdrop" (click)="closeTotalModal()">
           <div class="modal-panel" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-            <h2>Total de gastos mostrados</h2>
-            <p class="hint">Suma de los {{ expensesStore.expenses().length }} gastos visibles en esta página.</p>
+            <h2>Total de esta página</h2>
+            <p class="hint">Suma de los {{ expensesStore.expenses().length }} gastos visibles en esta página (no de todos los resultados filtrados).</p>
+            @if (visibleCancelledCount() > 0) {
+              <p class="hint">Incluye {{ visibleCancelledCount() }} gasto(s) cancelado(s) de esta página.</p>
+            }
             <strong class="modal-total">{{ visiblePageTotal() | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
             <div class="form-actions">
               <button type="button" (click)="closeTotalModal()">Cerrar</button>
@@ -451,6 +509,12 @@ export class ExpensesPageComponent implements OnInit {
 
     return pagination.totalPages > 0 && pagination.page + 1 < pagination.totalPages;
   });
+  readonly visibleCancelledCount = computed(() => this.expensesStore.expenses().filter((expense) => expense.status === 'CANCELLED').length);
+  readonly showCancelledHint = computed(() => {
+    const filters = this.expensesStore.filters();
+
+    return !!filters.financialStates?.includes('NO_ACTIVE_OBLIGATION') && filters.recordState === 'ACTIVE';
+  });
   readonly visiblePageTotal = computed(() =>
     this.expensesStore.expenses().reduce((sum, expense) => sum + expense.amount, 0)
   );
@@ -463,6 +527,10 @@ export class ExpensesPageComponent implements OnInit {
   });
 
   readonly paymentStates: ExpensePaymentState[] = ['PENDING', 'PARTIAL', 'IN_POCKET', 'PAID'];
+  readonly financialStates: ExpenseFinancialState[] = ['PENDING', 'PARTIALLY_PAID', 'SETTLED', 'NO_ACTIVE_OBLIGATION', 'REQUIRES_REVIEW'];
+  /** The shared multi-select works with numeric ids: id = position + 1 in `financialStates`. */
+  readonly financialStateOptions: MultiSelectOption[] = this.financialStates.map((state, index) => ({ id: index + 1, label: enumLabel(state) }));
+  readonly capitalProgress = installmentCapitalProgress;
   readonly expenseTypes: ExpenseType[] = ['SIMPLE', 'INSTALLMENT'];
   readonly pageSizeOptions = [10, 20, 50, 100];
   readonly dateSortOptions: Array<{ label: string; value: ExpenseDateSort }> = [
@@ -480,6 +548,8 @@ export class ExpensesPageComponent implements OnInit {
     categoryIds: [[] as number[]],
     paymentMethodIds: [[] as number[]],
     paymentState: [''],
+    financialStateIds: [[] as number[]],
+    recordState: ['ACTIVE' as ExpenseRecordState],
     expenseType: [''],
     origin: ['' as ExpenseOriginFilter]
   });
@@ -540,9 +610,10 @@ export class ExpensesPageComponent implements OnInit {
         categoryIds: raw.categoryIds.length ? raw.categoryIds : null,
         paymentMethodIds: raw.paymentMethodIds.length ? raw.paymentMethodIds : null,
         paymentState: raw.paymentState ? (raw.paymentState as ExpensePaymentState) : null,
+        financialStates: raw.financialStateIds.length ? raw.financialStateIds.map((id) => this.financialStates[id - 1]).filter(Boolean) : null,
         expenseType: raw.expenseType ? (raw.expenseType as ExpenseType) : null,
         debtPaymentOrigin: originFilterToBoolean(raw.origin),
-        status: 'ACTIVE',
+        recordState: raw.recordState,
         page: 0
       }, { persist: true })
       .pipe(take(1))
@@ -859,12 +930,35 @@ export class ExpensesPageComponent implements OnInit {
     this.router.navigate(['/app/accounts', this.accountId(), 'expenses', 'credit-card-closing']);
   }
 
+  /** Opens the related debt: the debt of a debt-payment expense, or the debt of an installment purchase (EF-04). */
   goToRelatedDebt(expense: ExpenseResponseDto): void {
-    if (!isDebtPaymentExpense(expense) || !expense.sourceDebtId) {
+    const debtId = isDebtPaymentExpense(expense) ? expense.sourceDebtId : expense.installmentDebt?.debtId;
+
+    if (!debtId) {
       return;
     }
 
-    this.router.navigate(['/app/accounts', this.accountId(), 'debts'], { queryParams: { openDebtId: expense.sourceDebtId } });
+    this.router.navigate(['/app/accounts', this.accountId(), 'debts'], { queryParams: { openDebtId: debtId } });
+  }
+
+  /** EF-04: installment purchases show the derived state; an older backend (no field) keeps the historic payment-state badge. */
+  showsFinancialState(expense: ExpenseResponseDto): boolean {
+    return expense.expenseType === 'INSTALLMENT' && !!expense.financialState;
+  }
+
+  financialBadgeClass(state: ExpenseFinancialState | null | undefined): string {
+    switch (state) {
+      case 'SETTLED':
+        return 'badge-state-settled';
+      case 'PARTIALLY_PAID':
+        return 'badge-debt-payment';
+      case 'NO_ACTIVE_OBLIGATION':
+        return 'badge-state-none';
+      case 'REQUIRES_REVIEW':
+        return 'badge-state-review';
+      default:
+        return '';
+    }
   }
 
   canMutateExpense(expense: ExpenseResponseDto): boolean {
@@ -995,8 +1089,9 @@ export class ExpensesPageComponent implements OnInit {
     categoryIds: number[] | null;
     paymentMethodIds: number[] | null;
     paymentState: ExpensePaymentState | null;
+    financialStates: ExpenseFinancialState[] | null;
     expenseType: ExpenseType | null;
-    status: ExpenseStatus;
+    recordState: ExpenseRecordState;
     debtPaymentOrigin: boolean | null;
   }): void {
     this.filterForm.patchValue({
@@ -1006,6 +1101,8 @@ export class ExpensesPageComponent implements OnInit {
       categoryIds: filters.categoryIds ?? [],
       paymentMethodIds: filters.paymentMethodIds ?? [],
       paymentState: filters.paymentState ?? '',
+      financialStateIds: (filters.financialStates ?? []).map((state) => this.financialStates.indexOf(state) + 1).filter((id) => id > 0),
+      recordState: filters.recordState,
       expenseType: filters.expenseType ?? '',
       origin: booleanToOriginFilter(filters.debtPaymentOrigin)
     });

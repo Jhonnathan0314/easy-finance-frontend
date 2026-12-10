@@ -79,14 +79,14 @@ describe('ExpensesStore', () => {
     expect(store.loadPersistedFilters(10)).toEqual(jasmine.objectContaining({
       from: '2026-05-01',
       search: 'lunch',
-      status: 'ACTIVE',
+      recordState: 'ACTIVE', // a legacy persisted `status` is ignored
       categoryIds: [2],
       paymentState: 'PAID',
       expenseType: 'INSTALLMENT'
     }));
     expect(store.loadPersistedFilters(11)).toEqual(jasmine.objectContaining({
       from: '2026-06-01',
-      status: 'ACTIVE'
+      recordState: 'ACTIVE'
     }));
   });
 
@@ -95,7 +95,7 @@ describe('ExpensesStore', () => {
       .loadExpenses(10, {
         from: '2026-05-01',
         search: '  lunch  ',
-        status: 'ACTIVE',
+        recordState: 'ACTIVE',
         paymentMethodIds: [3],
         expenseType: 'SIMPLE'
       }, { persist: true })
@@ -107,12 +107,10 @@ describe('ExpensesStore', () => {
           paymentMethodIds: [3],
           expenseType: 'SIMPLE'
         }));
-        expect(JSON.parse(localStorage.getItem('easyFinance.filters.expenses.10') ?? '{}').status).toBeUndefined();
-
         store.clearPersistedFilters(10);
 
         expect(localStorage.getItem('easyFinance.filters.expenses.10')).toBeNull();
-        expect(store.filters().status).toBe('ACTIVE');
+        expect(store.filters().recordState).toBe('ACTIVE');
         expect(store.filters().search).toBeNull();
         done();
       });
@@ -218,6 +216,67 @@ describe('ExpensesStore', () => {
       expect(service.cancelExpense).toHaveBeenCalledWith(10, 1);
       expect(service.listExpenses).toHaveBeenCalled();
       done();
+    });
+  });
+
+  it('forwards and persists the EF-04 financialStates filter and ignores invalid values', (done) => {
+    store.loadExpenses(10, { financialStates: ['SETTLED', 'NO_ACTIVE_OBLIGATION'] }, { persist: true }).subscribe(() => {
+      expect(service.listExpenses).toHaveBeenCalledWith(10, jasmine.objectContaining({ financialStates: ['SETTLED', 'NO_ACTIVE_OBLIGATION'], status: 'ACTIVE' }));
+      expect(JSON.parse(localStorage.getItem('easyFinance.filters.expenses.10') ?? '{}').financialStates).toEqual(['SETTLED', 'NO_ACTIVE_OBLIGATION']);
+      expect(store.loadPersistedFilters(10).financialStates).toEqual(['SETTLED', 'NO_ACTIVE_OBLIGATION']);
+
+      store.loadExpenses(10, { financialStates: ['BOGUS' as never] }).subscribe(() => {
+        expect(service.listExpenses.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ financialStates: null }));
+        store.clearPersistedFilters(10);
+        expect(store.filters().financialStates).toBeNull();
+        done();
+      });
+    });
+  });
+
+  it('translates the record state into the API contract and keeps it independent of the financial states', (done) => {
+    store.loadExpenses(10, { financialStates: ['NO_ACTIVE_OBLIGATION'] }).subscribe(() => {
+      let sent = service.listExpenses.calls.mostRecent().args[1] as Record<string, unknown>;
+      expect(sent['status']).toBe('ACTIVE');
+      expect(sent['includeCancelled']).toBeNull();
+      expect(sent['recordState']).toBeUndefined();
+
+      store.loadExpenses(10, { recordState: 'CANCELLED' }).subscribe(() => {
+        sent = service.listExpenses.calls.mostRecent().args[1] as Record<string, unknown>;
+        expect(sent['status']).toBe('CANCELLED');
+        expect(sent['financialStates']).toEqual(['NO_ACTIVE_OBLIGATION']);
+
+        store.loadExpenses(10, { recordState: 'ALL' }).subscribe(() => {
+          sent = service.listExpenses.calls.mostRecent().args[1] as Record<string, unknown>;
+          expect(sent['status']).toBeNull();
+          expect(sent['includeCancelled']).toBeTrue();
+          expect(sent['financialStates']).toEqual(['NO_ACTIVE_OBLIGATION']);
+          done();
+        });
+      });
+    });
+  });
+
+  it('persists and restores the record state, falls back to ACTIVE when invalid and migrates the legacy single financialState', (done) => {
+    store.loadExpenses(10, { recordState: 'ALL', financialStates: ['PENDING'] }, { persist: true }).subscribe(() => {
+      expect(JSON.parse(localStorage.getItem('easyFinance.filters.expenses.10') ?? '{}').recordState).toBe('ALL');
+      expect(store.loadPersistedFilters(10)).toEqual(jasmine.objectContaining({ recordState: 'ALL', financialStates: ['PENDING'] }));
+
+      localStorage.setItem('easyFinance.filters.expenses.10', JSON.stringify({ recordState: 'BOGUS', financialState: 'SETTLED' }));
+      expect(store.loadPersistedFilters(10)).toEqual(jasmine.objectContaining({ recordState: 'ACTIVE', financialStates: ['SETTLED'] }));
+
+      store.clearPersistedFilters(10);
+      expect(store.filters()).toEqual(jasmine.objectContaining({ recordState: 'ACTIVE', financialStates: null }));
+      done();
+    });
+  });
+
+  it('keeps the active filters when only the page changes (pagination keeps filters)', (done) => {
+    store.loadExpenses(10, { recordState: 'CANCELLED', financialStates: ['SETTLED'], size: 10 }).subscribe(() => {
+      store.loadExpenses(10, { page: 1 }).subscribe(() => {
+        expect(service.listExpenses.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ status: 'CANCELLED', financialStates: ['SETTLED'], size: 10, page: 1 }));
+        done();
+      });
     });
   });
 });

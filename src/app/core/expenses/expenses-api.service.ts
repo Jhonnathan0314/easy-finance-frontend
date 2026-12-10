@@ -48,7 +48,7 @@ export class ExpensesApiService {
   }
 }
 
-function normalizeFilters(filters: ExpenseListFilters): Record<string, string | number | boolean | number[] | null | undefined> {
+function normalizeFilters(filters: ExpenseListFilters): Record<string, string | number | boolean | Array<string | number> | null | undefined> {
   return {
     from: filters.from,
     to: filters.to,
@@ -57,8 +57,10 @@ function normalizeFilters(filters: ExpenseListFilters): Record<string, string | 
     paymentMethodIds: filters.paymentMethodIds?.length ? filters.paymentMethodIds : undefined,
     participantId: filters.participantId,
     paymentState: filters.paymentState,
+    financialState: filters.financialStates?.length ? filters.financialStates : undefined,
     expenseType: filters.expenseType,
-    status: filters.status ?? 'ACTIVE',
+    status: filters.status ?? (filters.includeCancelled ? undefined : 'ACTIVE'),
+    includeCancelled: filters.includeCancelled && !filters.status ? true : undefined,
     debtPaymentOrigin: filters.debtPaymentOrigin ?? undefined,
     page: filters.page ?? 0,
     size: filters.size ?? 20,

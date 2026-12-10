@@ -6,10 +6,11 @@ import {
   CreateExpenseRequest,
   CreateInstallmentExpenseRequest,
   DuplicateExpenseRequest,
+  ExpenseFinancialState,
   ExpenseListFilters,
   ExpensePaymentState,
+  ExpenseRecordState,
   ExpenseResponseDto,
-  ExpenseStatus,
   ExpenseType,
   UpdateExpenseRequest
 } from '../../shared/models';
@@ -24,8 +25,10 @@ export interface ExpenseFilters {
   paymentMethodIds: number[] | null;
   participantId: number | null;
   paymentState: ExpensePaymentState | null;
+  financialStates: ExpenseFinancialState[] | null;
   expenseType: ExpenseType | null;
-  status: ExpenseStatus;
+  /** Estado del registro: ACTIVE (histórico), CANCELLED o ALL (includeCancelled=true). Independiente de financialStates. */
+  recordState: ExpenseRecordState;
   debtPaymentOrigin: boolean | null;
   page: number;
   size: number;
@@ -47,8 +50,9 @@ const DEFAULT_FILTERS: ExpenseFilters = {
   paymentMethodIds: null,
   participantId: null,
   paymentState: null,
+  financialStates: null,
   expenseType: null,
-  status: 'ACTIVE',
+  recordState: 'ACTIVE',
   debtPaymentOrigin: null,
   page: 0,
   size: 20,
@@ -56,7 +60,8 @@ const DEFAULT_FILTERS: ExpenseFilters = {
 };
 const EXPENSE_FILTERS_FEATURE = 'expenses';
 const PAYMENT_STATES: Array<ExpensePaymentState | null> = [null, 'PENDING', 'PARTIAL', 'IN_POCKET', 'PAID'];
-const EXPENSE_STATUSES: ExpenseStatus[] = ['ACTIVE', 'CANCELLED'];
+const FINANCIAL_STATES: ExpenseFinancialState[] = ['PENDING', 'PARTIALLY_PAID', 'SETTLED', 'NO_ACTIVE_OBLIGATION', 'REQUIRES_REVIEW'];
+const RECORD_STATES: ExpenseRecordState[] = ['ACTIVE', 'CANCELLED', 'ALL'];
 const EXPENSE_TYPES: Array<ExpenseType | null> = [null, 'SIMPLE', 'INSTALLMENT'];
 
 @Injectable({ providedIn: 'root' })
@@ -89,7 +94,7 @@ export class ExpensesStore {
     this.isLoading.set(true);
     this.error.set(null);
 
-    return this.expensesApi.listExpenses(accountId, nextFilters).pipe(
+    return this.expensesApi.listExpenses(accountId, toApiFilters(nextFilters)).pipe(
       tap((page) => this.pagination.set({
         page: page.page,
         size: page.size,
@@ -160,8 +165,7 @@ export class ExpensesStore {
   loadPersistedFilters(accountId: number): ExpenseFilters {
     this.ensureAccount(accountId);
     const saved = this.filterStorage.getFilters<Partial<ExpenseFilters>>(EXPENSE_FILTERS_FEATURE, accountId);
-    const { status: _ignoredStatus, ...savedWithoutStatus } = saved ?? {};
-    const filters = saved ? normalizeExpenseFilters({ ...DEFAULT_FILTERS, ...savedWithoutStatus }) : { ...DEFAULT_FILTERS };
+    const filters = saved ? normalizeExpenseFilters({ ...DEFAULT_FILTERS, ...saved }) : { ...DEFAULT_FILTERS };
 
     this.filters.set(filters);
     return filters;
@@ -223,8 +227,9 @@ function normalizeExpenseFilters(filters: Partial<ExpenseFilters>): ExpenseFilte
     paymentMethodIds: numberArrayOrNull(filters.paymentMethodIds),
     participantId: numberOrNull(filters.participantId),
     paymentState: PAYMENT_STATES.includes(filters.paymentState ?? null) ? filters.paymentState ?? null : null,
+    financialStates: financialStatesOrNull(filters.financialStates ?? (filters as { financialState?: unknown }).financialState),
     expenseType: EXPENSE_TYPES.includes(filters.expenseType ?? null) ? filters.expenseType ?? null : null,
-    status: EXPENSE_STATUSES.includes(filters.status as ExpenseStatus) ? (filters.status as ExpenseStatus) : 'ACTIVE',
+    recordState: RECORD_STATES.includes(filters.recordState as ExpenseRecordState) ? (filters.recordState as ExpenseRecordState) : 'ACTIVE',
     debtPaymentOrigin: typeof filters.debtPaymentOrigin === 'boolean' ? filters.debtPaymentOrigin : null,
     page: numberOrDefault(filters.page, 0),
     size: numberOrDefault(filters.size, 20),
@@ -232,7 +237,7 @@ function normalizeExpenseFilters(filters: Partial<ExpenseFilters>): ExpenseFilte
   };
 }
 
-function filtersForStorage(filters: ExpenseFilters): Omit<ExpenseFilters, 'page' | 'size' | 'status'> {
+function filtersForStorage(filters: ExpenseFilters): Omit<ExpenseFilters, 'page' | 'size'> {
   return {
     from: filters.from,
     to: filters.to,
@@ -241,10 +246,32 @@ function filtersForStorage(filters: ExpenseFilters): Omit<ExpenseFilters, 'page'
     paymentMethodIds: filters.paymentMethodIds,
     participantId: filters.participantId,
     paymentState: filters.paymentState,
+    financialStates: filters.financialStates,
     expenseType: filters.expenseType,
+    recordState: filters.recordState,
     debtPaymentOrigin: filters.debtPaymentOrigin,
     sort: filters.sort
   };
+}
+
+/** Translates the UI record state into the API contract: ACTIVE -> status=ACTIVE, CANCELLED -> status=CANCELLED, ALL -> includeCancelled=true. */
+function toApiFilters(filters: ExpenseFilters): ExpenseListFilters {
+  const { recordState, financialStates, ...rest } = filters;
+
+  return {
+    ...rest,
+    financialStates,
+    status: recordState === 'ALL' ? null : recordState,
+    includeCancelled: recordState === 'ALL' ? true : null
+  };
+}
+
+function financialStatesOrNull(value: unknown): ExpenseFinancialState[] | null {
+  const list = (Array.isArray(value) ? value : value ? [value] : []).filter((state): state is ExpenseFinancialState =>
+    FINANCIAL_STATES.includes(state as ExpenseFinancialState)
+  );
+
+  return list.length ? [...new Set(list)] : null;
 }
 
 function stringOrNull(value: unknown): string | null {

@@ -15,4 +15,12 @@ describe('enumLabel', () => {
     expect(enumLabel(null)).toBe('');
     expect(enumLabel(undefined)).toBe('');
   });
+
+  it('labels the EF-04 financial states in Spanish', () => {
+    expect(enumLabel('PENDING')).toBe('Pendiente');
+    expect(enumLabel('PARTIALLY_PAID')).toBe('Parcialmente pagada');
+    expect(enumLabel('SETTLED')).toBe('Liquidada');
+    expect(enumLabel('NO_ACTIVE_OBLIGATION')).toBe('Sin obligación vigente');
+    expect(enumLabel('REQUIRES_REVIEW')).toBe('Requiere revisión');
+  });
 });

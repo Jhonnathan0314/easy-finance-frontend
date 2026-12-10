@@ -253,6 +253,42 @@
   color: var(--color-warning-text);
 }
 
+.badges .badge-state-settled {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.badges .badge-state-review {
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
+.badges .badge-state-none {
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+}
+
+.installment-state {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.25rem;
+  color: var(--color-text-secondary);
+}
+
+.installment-state p {
+  margin: 0;
+}
+
+.installment-state .review-warning {
+  color: var(--color-error-text);
+  font-weight: 600;
+}
+
+.expense-card.cancelled {
+  opacity: 0.88;
+}
+
 .empty-state {
   color: var(--color-text-secondary);
 }
