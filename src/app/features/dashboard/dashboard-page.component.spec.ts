@@ -540,4 +540,41 @@ describe('DashboardPageComponent', () => {
     expect(component.paymentMethodPercent(expensesByPaymentMethod.items[0], expensesByPaymentMethod.items)).toBe(100);
     expect(component.paymentMethodTypePercent(expensesByPaymentMethodType.items[1], expensesByPaymentMethodType.items)).toBe(50);
   });
+
+  describe('EF-03 reconciliation info', () => {
+    const reconciliation = {
+      reconciledExpensesAmount: 1699633,
+      cashDuplicateRemovedAmount: 1699442,
+      excessPaidAmount: 191,
+      recordDifferenceAmount: 0,
+      paymentAboveExpenseAmount: 0
+    };
+
+    it('shows the five separate reconciliation amounts only when at least one is greater than zero', () => {
+      const fixture = configure({ cashflowSummary: { ...cashflowSummary, reconciliation } });
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(fixture.nativeElement.querySelector('.reconciliation-info')).toBeTruthy();
+      expect(text).toContain('Gastos originales conciliados');
+      expect(text).toContain('Duplicidad de caja eliminada');
+      expect(text).toContain('Excedente realmente pagado');
+      expect(text).toContain('Diferencia de registro descartada');
+      expect(text).toContain('Pago mayor que el gasto');
+      expect(text).toContain('nunca se netea');
+    });
+
+    it('shows nothing when the field is missing or all amounts are zero', () => {
+      const missing = configure({ cashflowSummary });
+      expect(missing.nativeElement.querySelector('.reconciliation-info')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const zeros = configure({
+        cashflowSummary: {
+          ...cashflowSummary,
+          reconciliation: { reconciledExpensesAmount: 0, cashDuplicateRemovedAmount: 0, excessPaidAmount: 0, recordDifferenceAmount: 0, paymentAboveExpenseAmount: 0 }
+        }
+      });
+      expect(zeros.nativeElement.querySelector('.reconciliation-info')).toBeNull();
+    });
+  });
 });

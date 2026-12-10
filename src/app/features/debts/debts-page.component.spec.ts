@@ -1,11 +1,12 @@
 import { signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
+import { ExpensesApiService } from '../../core/expenses/expenses-api.service';
 import { DebtsPersistedFilters, DebtsStore } from '../../core/debts/debts.store';
 import { AccountStore } from '../../core/state/account.store';
 import {
@@ -14,6 +15,7 @@ import {
   CategoryResponseDto,
   DebtPaymentResponseDto,
   DebtResponseDto,
+  DuplicatePaymentMatch,
   PaymentMethodResponseDto
 } from '../../shared/models';
 import { DebtsPageComponent } from './debts-page.component';
@@ -126,6 +128,7 @@ describe('DebtsPageComponent', () => {
       queryParams?: Record<string, string>;
       payments?: DebtPaymentResponseDto[];
       reclassifyFails?: boolean;
+      duplicateMatches?: DuplicatePaymentMatch[];
     } = {}
   ): ComponentFixture<DebtsPageComponent> {
     const account: AccountResponseDto = {
@@ -181,10 +184,20 @@ describe('DebtsPageComponent', () => {
             reclassifyPaymentCashflowTreatment: jasmine
               .createSpy('reclassifyPaymentCashflowTreatment')
               .and.callFake(() => (options.reclassifyFails ? throwError(() => new Error('422')) : of({ ...payment, cashflowTreatment: 'ALREADY_WITHHELD' }))),
+            listReconciliationCandidates: jasmine.createSpy('listReconciliationCandidates').and.returnValue(of({ paymentBlockingReasons: [], from: '', to: '', candidates: [] })),
+            getPaymentReconciliation: jasmine.createSpy('getPaymentReconciliation').and.returnValue(of({ expenseId: 21, expense: { id: 21, amount: 100000, expenseDate: '2026-05-12', description: 'x' }, differenceTreatment: 'PAYMENT_ONLY', differences: { amountDifference: 0, daysDifference: 0 }, amounts: { cashOutflowAmount: 100000, excessCashAmount: 0, recordDifferenceAmount: 0, paymentAmountAboveExpenseAmount: 0 }, paymentAmount: 100000, paymentDate: '2026-05-12', reconciledAt: '' })),
+            updatePayment: jasmine.createSpy('updatePayment').and.returnValue(of({ payment, debt })),
+            checkPossibleDuplicatePayment: jasmine
+              .createSpy('checkPossibleDuplicatePayment')
+              .and.returnValue(of({ possibleMatches: options.duplicateMatches ?? [] })),
             registerPayment: jasmine
               .createSpy('registerPayment')
               .and.returnValue(of({ payment, debt: { ...debt, remainingAmount: 700000 }, createdExpenseId: options.createdExpenseId ?? null }))
           }
+        },
+        {
+          provide: ExpensesApiService,
+          useValue: { listExpenses: jasmine.createSpy('listExpenses').and.returnValue(of({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 })) }
         },
         {
           provide: AccountsApiService,
@@ -888,4 +901,259 @@ describe('DebtsPageComponent', () => {
       expect(store.getDebt).not.toHaveBeenCalled();
     });
   });
+
+  describe('EF-03 reconciliation', () => {
+    const reconciledPayment: DebtPaymentResponseDto = { ...payment, id: 5, reconciledExpenseId: 21 };
+    const withheldPayment: DebtPaymentResponseDto = { ...payment, id: 6, cashflowTreatment: 'ALREADY_WITHHELD' };
+    const selection = { expenseId: 21, reason: 'Misma cuota', differenceTreatment: 'PAYMENT_ONLY' as const, acknowledgedDifferences: ['AMOUNT' as const], previewFingerprint: 'fp-1' };
+
+    function openHistory(options: Parameters<typeof configure>[0] = {}): ComponentFixture<DebtsPageComponent> {
+      const fixture = configure({ selectedDebt: debt, ...options });
+      fixture.componentInstance.detailTab.set('history');
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function buttonTexts(fixture: ComponentFixture<DebtsPageComponent>): string[] {
+      return (Array.from(fixture.nativeElement.querySelectorAll('.payment-row-actions button')) as HTMLButtonElement[]).map((button) => button.textContent?.trim() ?? '');
+    }
+
+    it('offers "Vincular gasto existente" on an active cash-outflow payment of a manual debt', () => {
+      const fixture = openHistory();
+
+      expect(buttonTexts(fixture)).toContain('Vincular gasto existente');
+      expect(fixture.componentInstance.canLinkPayment(debt, payment)).toBeTrue();
+    });
+
+    it('disables linking with an explanation for already-withheld payments and derived debts', () => {
+      const fixture = openHistory({ payments: [withheldPayment] });
+      const button = (Array.from(fixture.nativeElement.querySelectorAll('.payment-row-actions button')) as HTMLButtonElement[]).find((item) => item.textContent?.includes('Vincular'));
+
+      expect(button?.disabled).toBeTrue();
+      expect(button?.getAttribute('title')).toContain('ya descontado');
+      expect(fixture.componentInstance.linkBlockedReason({ ...debt, sourceType: 'INSTALLMENT_EXPENSE', originExpenseId: 9 }, payment)).toContain('deudas manuales');
+      expect(fixture.componentInstance.canLinkPayment(debt, withheldPayment)).toBeFalse();
+    });
+
+    it('does not offer linking for cancelled payments or archived accounts', () => {
+      expect(openHistory({ payments: [{ ...payment, status: 'CANCELLED' }] }).componentInstance.canLinkPayment(debt, { ...payment, status: 'CANCELLED' })).toBeFalse();
+      TestBed.resetTestingModule();
+      const archived = openHistory({ archived: true });
+      expect(archived.componentInstance.canLinkPayment(debt, payment)).toBeFalse();
+    });
+
+    it('shows the reconciled badge, view action and blocks financial actions with a tooltip', () => {
+      const fixture = openHistory({ payments: [reconciledPayment] });
+      const text = fixture.nativeElement.textContent as string;
+      const buttons = Array.from(fixture.nativeElement.querySelectorAll('.payment-row-actions button')) as HTMLButtonElement[];
+      const byText = (label: string) => buttons.find((button) => button.textContent?.trim() === label);
+
+      expect(text).toContain('Conciliado con gasto #21');
+      expect(byText('Ver conciliación')).toBeTruthy();
+      expect(byText('Vincular gasto existente')).toBeUndefined();
+      expect(byText('Cambiar tratamiento de caja')?.disabled).toBeTrue();
+      expect(byText('Eliminar')?.disabled).toBeTrue();
+      expect(byText('Eliminar')?.getAttribute('title')).toContain('desvincule primero');
+      expect(byText('Editar notas')?.disabled).toBeFalse();
+    });
+
+    it('only lets the notes be edited on a reconciled payment and keeps the financial values', () => {
+      const fixture = openHistory({ payments: [reconciledPayment] });
+      const component = fixture.componentInstance;
+      const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
+
+      component.startEditPayment(reconciledPayment);
+      fixture.detectChanges();
+
+      expect(component.paymentForm.controls.paymentType.disabled).toBeTrue();
+      expect(component.paymentForm.controls.capitalAmount.disabled).toBeTrue();
+      expect(component.paymentForm.controls.interestAmount.disabled).toBeTrue();
+      expect(component.paymentForm.controls.paymentDate.disabled).toBeTrue();
+      expect(component.paymentForm.controls.notes.enabled).toBeTrue();
+      expect(fixture.nativeElement.textContent).toContain('solo se pueden editar las notas');
+
+      component.paymentForm.patchValue({ notes: 'Nota actualizada' });
+      component.savePayment();
+
+      expect(store.updatePayment).toHaveBeenCalledWith(1, 1, 5, {
+        paymentType: 'INSTALLMENT',
+        capitalAmount: 100000,
+        interestAmount: 0,
+        paymentDate: '2026-05-12',
+        notes: 'Nota actualizada'
+      });
+      component.closePaymentForm();
+      expect(component.paymentForm.controls.capitalAmount.enabled).toBeTrue();
+    });
+
+    it('opens the link dialog and the view dialog from the payment history', () => {
+      const fixture = openHistory({ payments: [payment, reconciledPayment] });
+      const component = fixture.componentInstance;
+
+      component.startLinkExpense(payment);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('ef-reconcile-expense-dialog')).toBeTruthy();
+      expect(fixture.nativeElement.textContent).toContain('Conciliar no elimina registros ni modifica el saldo de la deuda');
+
+      component.linkingPayment.set(null);
+      component.viewReconciliation(reconciledPayment);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('ef-reconciliation-detail-dialog')).toBeTruthy();
+    });
+
+    it('does not open the link dialog for a payment that cannot be linked', () => {
+      const fixture = openHistory({ payments: [withheldPayment] });
+
+      fixture.componentInstance.startLinkExpense(withheldPayment);
+
+      expect(fixture.componentInstance.linkingPayment()).toBeNull();
+    });
+
+    it('shows a success message after linking and after unlinking', () => {
+      const fixture = openHistory({ payments: [payment] });
+      const component = fixture.componentInstance;
+
+      component.onReconciled({ expenseId: 21 } as never);
+      expect(component.successMessage()).toContain('conciliado con el gasto #21');
+      expect(component.successMessage()).toContain('No se eliminó ni modificó ningún registro');
+
+      component.onUnlinked();
+      expect(component.successMessage()).toContain('Conciliación desvinculada');
+    });
+
+    it('registers a payment linked to the selected existing expense without creating an associated expense', () => {
+      const fixture = configure({ selectedDebt: debt });
+      const component = fixture.componentInstance;
+      const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
+
+      component.startPayment(debt);
+      component.paymentForm.patchValue({ capitalAmount: 100000 });
+      component.startSelectExistingExpense();
+      expect(component.selectingExistingExpense()).toBeTrue();
+      expect(component.proposedPayment()).toEqual(jasmine.objectContaining({ capitalAmount: 100000, paymentDate: today() }));
+
+      component.onExistingExpenseSelected(selection);
+      fixture.detectChanges();
+      expect(component.selectingExistingExpense()).toBeFalse();
+      expect(fixture.nativeElement.textContent).toContain('Se vinculará el gasto existente #21');
+
+      component.savePayment();
+
+      const request = store.registerPayment.calls.mostRecent().args[2];
+      expect(request.reconcileExpense).toEqual(selection);
+      expect(request.createExpense).toBeFalse();
+      expect(request.categoryId).toBeUndefined();
+      expect(component.successMessage()).toContain('conciliado con el gasto #21');
+      expect(component.selectedReconciliation()).toBeNull();
+    });
+
+    it('does not allow selecting an existing expense together with an associated expense or already-withheld', () => {
+      const fixture = configure({ selectedDebt: debt });
+      const component = fixture.componentInstance;
+
+      component.startPayment(debt);
+      component.paymentForm.patchValue({ capitalAmount: 100000, createExpense: true });
+      component.startSelectExistingExpense();
+      expect(component.selectingExistingExpense()).toBeFalse();
+
+      component.paymentForm.patchValue({ createExpense: false, alreadyWithheld: true });
+      component.startSelectExistingExpense();
+      expect(component.selectingExistingExpense()).toBeFalse();
+    });
+
+    it('drops the selected expense when creating an associated expense, marking withheld, or changing the payment data', () => {
+      const fixture = configure({ selectedDebt: debt });
+      const component = fixture.componentInstance;
+
+      component.startPayment(debt);
+      component.paymentForm.patchValue({ capitalAmount: 100000 });
+      component.onExistingExpenseSelected(selection);
+      component.paymentForm.patchValue({ createExpense: true });
+      expect(component.selectedReconciliation()).toBeNull();
+
+      component.paymentForm.patchValue({ createExpense: false });
+      component.onExistingExpenseSelected(selection);
+      component.paymentForm.patchValue({ alreadyWithheld: true });
+      expect(component.selectedReconciliation()).toBeNull();
+
+      component.paymentForm.patchValue({ alreadyWithheld: false });
+      component.onExistingExpenseSelected(selection);
+      component.paymentForm.patchValue({ capitalAmount: 120000 });
+      expect(component.selectedReconciliation()).toBeNull();
+
+      component.onExistingExpenseSelected(selection);
+      component.paymentForm.patchValue({ paymentDate: '2026-05-20' });
+      expect(component.selectedReconciliation()).toBeNull();
+    });
+
+    it('on a stale preview at registration clears the selection and asks to review again', () => {
+      const fixture = configure({ selectedDebt: debt });
+      const component = fixture.componentInstance;
+      const store = TestBed.inject(DebtsStore) as unknown as { registerPayment: jasmine.Spy; error: ReturnType<typeof signal> };
+
+      component.startPayment(debt);
+      component.paymentForm.patchValue({ capitalAmount: 100000 });
+      component.onExistingExpenseSelected(selection);
+      store.error.set({ code: 'RECONCILIATION_PREVIEW_STALE', message: 'stale' });
+      store.registerPayment.and.returnValue(throwError(() => new Error('409')));
+
+      component.savePayment();
+
+      expect(component.selectedReconciliation()).toBeNull();
+      expect(component.paymentFormError()).toContain('Los datos cambiaron, revise nuevamente');
+    });
+
+    it('shows an informational duplicate warning that never blocks registering the payment', fakeAsync(() => {
+      const match: DuplicatePaymentMatch = {
+        expense: { id: 21, accountId: 1, categoryId: 3, paymentMethodId: 4, participantId: 7, description: 'Gasto parecido', amount: 100000, currency: 'COP', expenseDate: '2026-05-12', paymentState: 'PAID', status: 'ACTIVE', expenseType: 'SIMPLE', createdAt: '', updatedAt: '' },
+        daysDifference: 0,
+        amountDifference: 0
+      };
+      const fixture = configure({ selectedDebt: debt, duplicateMatches: [match] });
+      const component = fixture.componentInstance;
+      const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
+
+      component.startPayment(debt);
+      component.paymentForm.patchValue({ capitalAmount: 100000 });
+      tick(400);
+      fixture.detectChanges();
+
+      expect(store.checkPossibleDuplicatePayment).toHaveBeenCalledWith(1, 1, today(), 100000);
+      const warning = fixture.nativeElement.querySelector('.duplicate-warning') as HTMLElement;
+      expect(warning.textContent).toContain('solo informativo');
+      expect(warning.textContent).toContain('Gasto parecido');
+      expect(warning.textContent).toContain('No se consideran duplicados ni impiden registrar el pago');
+      expect(component.selectedReconciliation()).toBeNull(); // nothing is auto-selected
+
+      component.savePayment();
+      expect(store.registerPayment).toHaveBeenCalled();
+    }));
+
+    it('does not warn when there are no possible matches', fakeAsync(() => {
+      const fixture = configure({ selectedDebt: debt });
+      const component = fixture.componentInstance;
+
+      component.startPayment(debt);
+      component.paymentForm.patchValue({ capitalAmount: 100000 });
+      tick(400);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.duplicate-warning')).toBeNull();
+    }));
+
+    it('maps EF-03 error codes to Spanish messages', () => {
+      const component = configure().componentInstance;
+
+      expect(component.friendlyError('DEBT_RECONCILED_CANCEL_NOT_ALLOWED', 'x')).toContain('Desvincule');
+      expect(component.friendlyError('DEBT_PAYMENT_RECONCILED_CANCEL_NOT_ALLOWED', 'x')).toContain('Desvincule');
+      expect(component.friendlyError('DEBT_PAYMENT_RECONCILED_CASHFLOW_TREATMENT_NOT_ALLOWED', 'x')).toContain('Desvincule');
+      expect(component.friendlyError('DEBT_ALREADY_PAID', 'x')).toBe('La deuda ya esta pagada.');
+    });
+  });
 });
+
+function today(): string {
+  const now = new Date();
+
+  return `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`;
+}

@@ -63,6 +63,12 @@ export interface ExpenseResponse {
   sourceDebtId?: number | null;
   createdAt: string;
   updatedAt: string;
+  /** EF-03: pago de deuda con el que este gasto está conciliado (null si no lo está). */
+  reconciledDebtPaymentId?: number | null;
+  reconciliationDifferenceTreatment?: 'PAYMENT_ONLY' | 'PAYMENT_PLUS_EXCESS' | null;
+  reconciledAt?: string | null;
+  /** userId de quien concilió. */
+  reconciledBy?: number | null;
 }
 
 export type ExpenseResponseDto = ExpenseResponse;

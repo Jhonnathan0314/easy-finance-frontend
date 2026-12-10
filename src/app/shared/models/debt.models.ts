@@ -1,4 +1,5 @@
 import { CurrencyCode } from './common.models';
+import type { ReconcileExpenseRequest } from './reconciliation.models';
 import { DebtPaymentStatus, DebtPaymentType, DebtSourceType, DebtState } from './enums';
 
 export interface CreateManualDebtRequest {
@@ -33,6 +34,8 @@ export interface RegisterDebtPaymentRequest {
   expenseDescription?: string | null;
   /** Omitido = CASH_OUTFLOW. ALREADY_WITHHELD no admite createExpense=true. */
   cashflowTreatment?: DebtPaymentCashflowTreatment | null;
+  /** EF-03: vincula un gasto existente en lugar de crear uno asociado. Incompatible con createExpense=true y ALREADY_WITHHELD. */
+  reconcileExpense?: ReconcileExpenseRequest | null;
 }
 
 export type UpdateDebtPaymentRequest = Pick<
@@ -83,6 +86,8 @@ export interface DebtPaymentResponse {
   updatedAt: string;
   hasAssociatedExpense?: boolean;
   cashflowTreatment?: DebtPaymentCashflowTreatment;
+  /** EF-03: id del gasto conciliado con este pago (null si no hay conciliación). */
+  reconciledExpenseId?: number | null;
 }
 
 export type DebtPaymentResponseDto = DebtPaymentResponse;

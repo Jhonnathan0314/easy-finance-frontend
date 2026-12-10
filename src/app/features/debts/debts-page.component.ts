@@ -3,7 +3,7 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { take } from 'rxjs';
+import { catchError, debounceTime, merge, of, switchMap, take } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -21,16 +21,23 @@ import {
   DebtResponseDto,
   DebtSourceType,
   DebtState,
+  DebtPaymentReconciliation,
+  DuplicatePaymentMatch,
   PaymentMethodResponseDto,
+  ProposedPayment,
+  ReconcileExpenseRequest,
   RegisterDebtPaymentRequest
 } from '../../shared/models';
 import { enumLabel } from '../../shared/ui/enum-labels';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
+import { ReconcileExpenseDialogComponent } from './reconciliation/reconcile-expense-dialog.component';
+import { ReconciliationDetailDialogComponent } from './reconciliation/reconciliation-detail-dialog.component';
+import { reconciliationMessage, treatmentShortLabel } from './reconciliation/reconciliation-messages';
 
 @Component({
   selector: 'ef-debts-page',
   standalone: true,
-  imports: [ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule],
+  imports: [ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, ReconcileExpenseDialogComponent, ReconciliationDetailDialogComponent],
   styleUrl: './debts-page.component.scss',
   template: `
     <section class="page-shell">
@@ -306,6 +313,9 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                   El capital se valida contra el saldo pendiente y lo reduce al registrarse. El interes (solo para
                   pagos de cuota) se guarda unicamente para consulta y no afecta el capital pendiente.
                 </p>
+                @if (editingPayment()?.reconciledExpenseId) {
+                  <p class="hint wide">Este pago está conciliado con el gasto #{{ editingPayment()?.reconciledExpenseId }}: solo se pueden editar las notas. Para cambiar el tipo, el capital, el interés o la fecha, desvincule primero la conciliación.</p>
+                }
                 @if (editingPayment()?.hasAssociatedExpense) {
                   <p class="hint wide">Este pago tiene un gasto asociado: su monto y fecha se actualizarán con los nuevos valores.</p>
                 }
@@ -322,6 +332,30 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                   <input type="checkbox" formControlName="createExpense">
                   <span>Crear gasto asociado</span>
                 </label>
+                @if (duplicateMatches().length && !selectedReconciliation()) {
+                  <div class="hint wide duplicate-warning" role="note" aria-label="Posibles coincidencias">
+                    <strong>Posibles coincidencias (solo informativo):</strong>
+                    <span>Hay gastos existentes con fecha e importe parecidos. No se consideran duplicados ni impiden registrar el pago; si corresponden a la misma operación puede seleccionar uno abajo.</span>
+                    <ul>
+                      @for (match of duplicateMatches(); track match.expense.id) {
+                        <li>#{{ match.expense.id }} · {{ match.expense.description }} · {{ match.expense.expenseDate }} · {{ match.expense.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</li>
+                      }
+                    </ul>
+                  </div>
+                }
+                @if (selectedReconciliation(); as selection) {
+                  <p class="hint wide selected-existing-expense">
+                    Se vinculará el gasto existente #{{ selection.expenseId }} al guardar el pago (no se crea otro gasto asociado). {{ treatmentLabel2(selection) }}
+                    <button type="button" (click)="clearSelectedReconciliation()">Quitar</button>
+                  </p>
+                } @else {
+                  <button class="wide" type="button" [disabled]="paymentForm.controls.alreadyWithheld.value || paymentForm.controls.createExpense.value" (click)="startSelectExistingExpense()">
+                    Seleccionar gasto existente
+                  </button>
+                  @if (paymentForm.controls.alreadyWithheld.value || paymentForm.controls.createExpense.value) {
+                    <p class="hint wide">Para seleccionar un gasto existente, desmarque «Crear gasto asociado» y «ya descontado de mis ingresos».</p>
+                  }
+                }
                 }
                 @if (!editingPayment() && paymentForm.controls.createExpense.value) {
                   <div class="associated-expense-fields wide">
@@ -420,11 +454,21 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                       @if (payment.cashflowTreatment === 'ALREADY_WITHHELD') {
                         <span class="payment-breakdown">Ya descontado de ingresos</span>
                       }
+                      @if (payment.reconciledExpenseId) {
+                        <span class="badge-reconciled">Conciliado con gasto #{{ payment.reconciledExpenseId }}</span>
+                      }
                       @if (canAdjustPayment(debt, payment)) {
                         <div class="payment-row-actions">
-                          <button type="button" [disabled]="debtsStore.isSaving()" (click)="startReclassify(payment)">Cambiar tratamiento de caja</button>
-                          <button class="btn-info" type="button" [disabled]="debtsStore.isSaving()" (click)="startEditPayment(payment)">Editar</button>
-                          <button type="button" class="danger btn-danger" [disabled]="debtsStore.isSaving()" (click)="deletePayment(payment)">Eliminar</button>
+                          @if (payment.reconciledExpenseId) {
+                            <button type="button" (click)="viewReconciliation(payment)">Ver conciliación</button>
+                          } @else if (canLinkPayment(debt, payment)) {
+                            <button type="button" [disabled]="debtsStore.isSaving()" (click)="startLinkExpense(payment)">Vincular gasto existente</button>
+                          } @else if (linkBlockedReason(debt, payment); as blocked) {
+                            <button type="button" disabled [attr.title]="blocked">Vincular gasto existente</button>
+                          }
+                          <button type="button" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="startReclassify(payment)">Cambiar tratamiento de caja</button>
+                          <button class="btn-info" type="button" [disabled]="debtsStore.isSaving()" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: solo se pueden editar las notas' : null" (click)="startEditPayment(payment)">{{ payment.reconciledExpenseId ? 'Editar notas' : 'Editar' }}</button>
+                          <button type="button" class="danger btn-danger" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="deletePayment(payment)">Eliminar</button>
                         </div>
                       }
                     </div>
@@ -479,6 +523,43 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
           </div>
         </div>
       }
+      @if (linkingPayment(); as payment) {
+        @if (selectedDebt(); as debt) {
+          <ef-reconcile-expense-dialog
+            [accountId]="accountId()"
+            [debt]="debt"
+            [payment]="payment"
+            [categoryNames]="categoryNames()"
+            [paymentMethodNames]="paymentMethodNames()"
+            [participantNames]="participantNames()"
+            (closed)="linkingPayment.set(null)"
+            (reconciled)="onReconciled($event)" />
+        }
+      }
+      @if (selectingExistingExpense()) {
+        @if (selectedDebt(); as debt) {
+          <ef-reconcile-expense-dialog
+            [accountId]="accountId()"
+            [debt]="debt"
+            [proposedPayment]="proposedPayment()"
+            [categoryNames]="categoryNames()"
+            [paymentMethodNames]="paymentMethodNames()"
+            [participantNames]="participantNames()"
+            (closed)="selectingExistingExpense.set(false)"
+            (selected)="onExistingExpenseSelected($event)" />
+        }
+      }
+      @if (viewingReconciliationPayment(); as payment) {
+        @if (selectedDebt(); as debt) {
+          <ef-reconciliation-detail-dialog
+            [accountId]="accountId()"
+            [debt]="debt"
+            [payment]="payment"
+            [canWrite]="accountStore.selectedAccount()?.status === 'ACTIVE'"
+            (closed)="viewingReconciliationPayment.set(null)"
+            (unlinked)="onUnlinked()" />
+        }
+      }
     </section>
   `
 })
@@ -502,6 +583,12 @@ export class DebtsPageComponent implements OnInit {
   readonly editingPayment = signal<DebtPaymentResponseDto | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly paymentFormError = signal<string | null>(null);
+  readonly linkingPayment = signal<DebtPaymentResponseDto | null>(null);
+  readonly viewingReconciliationPayment = signal<DebtPaymentResponseDto | null>(null);
+  readonly selectingExistingExpense = signal(false);
+  readonly proposedPayment = signal<ProposedPayment | null>(null);
+  readonly selectedReconciliation = signal<ReconcileExpenseRequest | null>(null);
+  readonly duplicateMatches = signal<DuplicatePaymentMatch[]>([]);
   readonly reclassifyingPayment = signal<DebtPaymentResponseDto | null>(null);
   readonly reclassifyError = signal<string | null>(null);
   readonly reclassifyForm = this.fb.group({
@@ -522,6 +609,12 @@ export class DebtsPageComponent implements OnInit {
 
     return activeMembers.filter((member) => member.participantId === currentParticipantId);
   });
+
+  readonly categoryNames = computed(() => Object.fromEntries(this.expenseCategories().map((category) => [category.id, category.name])));
+  readonly paymentMethodNames = computed(() => Object.fromEntries(this.paymentMethods().map((method) => [method.id, method.name])));
+  readonly participantNames = computed(() =>
+    Object.fromEntries(this.accountMembers().map((member) => [member.participantId, this.participantLabel(member)]))
+  );
 
   readonly debtStates: DebtState[] = ['ACTIVE', 'PAID', 'CANCELLED'];
   readonly sourceTypes: DebtSourceType[] = ['MANUAL', 'INSTALLMENT_EXPENSE'];
@@ -579,10 +672,37 @@ export class DebtsPageComponent implements OnInit {
       if (withheld) {
         createExpense.setValue(false);
         createExpense.disable();
+        this.selectedReconciliation.set(null);
       } else {
         createExpense.enable();
       }
     });
+    this.paymentForm.controls.createExpense.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((create) => {
+      if (create) {
+        this.selectedReconciliation.set(null);
+      }
+    });
+    // A selected existing expense was previewed for specific payment data: any change to it invalidates the selection.
+    merge(
+      this.paymentForm.controls.paymentType.valueChanges,
+      this.paymentForm.controls.capitalAmount.valueChanges,
+      this.paymentForm.controls.interestAmount.valueChanges,
+      this.paymentForm.controls.paymentDate.valueChanges
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.selectedReconciliation.set(null));
+    // Informational duplicate warning: never blocks and never selects anything.
+    merge(
+      this.paymentForm.controls.capitalAmount.valueChanges,
+      this.paymentForm.controls.interestAmount.valueChanges,
+      this.paymentForm.controls.paymentDate.valueChanges
+    )
+      .pipe(
+        debounceTime(400),
+        switchMap(() => this.checkDuplicates()),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((matches) => this.duplicateMatches.set(matches));
     this.loadCatalogs();
     this.loadMembers();
     this.patchFilterForms(this.debtsStore.loadPersistedFilters(this.accountId()));
@@ -710,6 +830,8 @@ export class DebtsPageComponent implements OnInit {
 
     this.paymentFormError.set(null);
     this.editingPayment.set(null);
+    this.selectedReconciliation.set(null);
+    this.duplicateMatches.set([]);
     this.detailTab.set('summary');
     this.paymentForm.reset({
       paymentType: 'INSTALLMENT',
@@ -725,6 +847,99 @@ export class DebtsPageComponent implements OnInit {
     });
     this.paymentForm.controls.createExpense.enable();
     this.showPaymentForm.set(true);
+  }
+
+  // --- EF-03: conciliación ---
+
+  canLinkPayment(debt: DebtResponseDto, payment: DebtPaymentResponseDto): boolean {
+    return this.canAdjustPayment(debt, payment) && !payment.reconciledExpenseId && !this.linkBlockedReason(debt, payment);
+  }
+
+  /** Why the link action is not available (null when it is). Shown as the tooltip of the disabled button. */
+  linkBlockedReason(debt: DebtResponseDto, payment: DebtPaymentResponseDto): string | null {
+    if (payment.cashflowTreatment === 'ALREADY_WITHHELD') {
+      return 'Un pago ya descontado de los ingresos no se puede conciliar con un gasto.';
+    }
+
+    if (debt.sourceType !== 'MANUAL' || debt.originExpenseId) {
+      return 'Por ahora solo se concilian pagos de deudas manuales (las deudas derivadas de gastos en cuotas no se admiten).';
+    }
+
+    return null;
+  }
+
+  startLinkExpense(payment: DebtPaymentResponseDto): void {
+    const debt = this.selectedDebt();
+
+    if (!debt || !this.canLinkPayment(debt, payment)) {
+      return;
+    }
+
+    this.successMessage.set(null);
+    this.linkingPayment.set(payment);
+  }
+
+  viewReconciliation(payment: DebtPaymentResponseDto): void {
+    this.viewingReconciliationPayment.set(payment);
+  }
+
+  onReconciled(reconciliation: DebtPaymentReconciliation): void {
+    this.linkingPayment.set(null);
+    this.successMessage.set(`Pago conciliado con el gasto #${reconciliation.expenseId}. No se eliminó ni modificó ningún registro.`);
+  }
+
+  onUnlinked(): void {
+    this.viewingReconciliationPayment.set(null);
+    this.successMessage.set('Conciliación desvinculada. Ambos registros recuperan su comportamiento anterior.');
+  }
+
+  startSelectExistingExpense(): void {
+    const debt = this.selectedDebt();
+    const raw = this.paymentForm.getRawValue();
+
+    if (!debt || this.paymentForm.invalid || raw.alreadyWithheld || raw.createExpense) {
+      this.paymentForm.markAllAsTouched();
+      return;
+    }
+
+    this.proposedPayment.set({
+      paymentType: raw.paymentType,
+      capitalAmount: raw.capitalAmount,
+      interestAmount: raw.paymentType === 'CAPITAL_PAYMENT' ? 0 : raw.interestAmount,
+      paymentDate: raw.paymentDate,
+      participantId: this.authStore.user()?.participantId ?? null
+    });
+    this.selectingExistingExpense.set(true);
+  }
+
+  onExistingExpenseSelected(request: ReconcileExpenseRequest): void {
+    this.selectedReconciliation.set(request);
+    this.selectingExistingExpense.set(false);
+    this.paymentForm.controls.createExpense.setValue(false, { emitEvent: false });
+    this.paymentForm.controls.alreadyWithheld.setValue(false, { emitEvent: false });
+  }
+
+  clearSelectedReconciliation(): void {
+    this.selectedReconciliation.set(null);
+  }
+
+  treatmentLabel2(selection: ReconcileExpenseRequest): string {
+    return selection.differenceTreatment ? `Tratamiento de la diferencia: ${treatmentShortLabel(selection.differenceTreatment)}.` : '';
+  }
+
+  private checkDuplicates() {
+    const debt = this.selectedDebt();
+    const raw = this.paymentForm.getRawValue();
+    const amount = Number(raw.capitalAmount || 0) + (raw.paymentType === 'CAPITAL_PAYMENT' ? 0 : Number(raw.interestAmount || 0));
+
+    if (!debt || !this.showPaymentForm() || this.editingPayment() || !raw.paymentDate || amount <= 0) {
+      return of([] as DuplicatePaymentMatch[]);
+    }
+
+    return this.debtsStore.checkPossibleDuplicatePayment(this.accountId(), debt.id, raw.paymentDate, amount).pipe(
+      switchMap((response) => of(response.possibleMatches ?? [])),
+      catchError(() => of([] as DuplicatePaymentMatch[]))
+    );
   }
 
   treatmentLabel(treatment: DebtPaymentCashflowTreatment | undefined): string {
@@ -810,10 +1025,20 @@ export class DebtsPageComponent implements OnInit {
       paymentMethodId: 0,
       expenseDescription: ''
     });
+    for (const control of [this.paymentForm.controls.paymentType, this.paymentForm.controls.capitalAmount, this.paymentForm.controls.interestAmount, this.paymentForm.controls.paymentDate]) {
+      if (payment.reconciledExpenseId) {
+        control.disable();
+      } else {
+        control.enable();
+      }
+    }
     this.showPaymentForm.set(true);
   }
 
   closePaymentForm(): void {
+    for (const control of [this.paymentForm.controls.paymentType, this.paymentForm.controls.capitalAmount, this.paymentForm.controls.interestAmount, this.paymentForm.controls.paymentDate]) {
+      control.enable({ emitEvent: false });
+    }
     this.showPaymentForm.set(false);
     this.editingPayment.set(null);
     this.paymentFormError.set(null);
@@ -878,6 +1103,12 @@ export class DebtsPageComponent implements OnInit {
       cashflowTreatment: raw.alreadyWithheld ? 'ALREADY_WITHHELD' : 'CASH_OUTFLOW'
     };
 
+    const reconcileExpense = this.selectedReconciliation();
+
+    if (reconcileExpense && !raw.alreadyWithheld && !request.createExpense) {
+      request.reconcileExpense = reconcileExpense;
+    }
+
     if (request.createExpense) {
       request.categoryId = raw.categoryId;
       request.paymentMethodId = raw.paymentMethodId;
@@ -889,12 +1120,25 @@ export class DebtsPageComponent implements OnInit {
       .pipe(take(1))
       .subscribe({
         next: (response) => {
-          this.successMessage.set(response.createdExpenseId ? 'Pago registrado y gasto asociado creado.' : 'Pago registrado.');
+          this.successMessage.set(
+            response.createdExpenseId
+              ? 'Pago registrado y gasto asociado creado.'
+              : request.reconcileExpense
+                ? `Pago registrado y conciliado con el gasto #${request.reconcileExpense.expenseId}.`
+                : 'Pago registrado.'
+          );
+          this.selectedReconciliation.set(null);
+          this.duplicateMatches.set([]);
           this.paymentFormError.set(null);
           this.showPaymentForm.set(false);
           this.detailTab.set('history');
         },
-        error: () => undefined
+        error: () => {
+          if (this.debtsStore.error()?.code === 'RECONCILIATION_PREVIEW_STALE') {
+            this.selectedReconciliation.set(null);
+            this.paymentFormError.set('Los datos cambiaron, revise nuevamente el gasto seleccionado antes de registrar el pago.');
+          }
+        }
       });
   }
 
@@ -1015,6 +1259,12 @@ export class DebtsPageComponent implements OnInit {
   }
 
   friendlyError(code: string, fallback: string): string {
+    const reconciliation = reconciliationMessage(code);
+
+    if (reconciliation) {
+      return reconciliation;
+    }
+
     const messages: Record<string, string> = {
       DEBT_PAYMENT_EXCEEDS_REMAINING_BALANCE: 'El pago supera el saldo pendiente.',
       DEBT_ALREADY_PAID: 'La deuda ya esta pagada.',
