@@ -3,6 +3,10 @@ import { Observable, catchError, finalize, map, switchMap, tap, throwError } fro
 
 import {
   ApiErrorResponse,
+  CapitalMovementResponse,
+  CreateCapitalMovementRequest,
+  CreateCapitalMovementResponse,
+  InterestProjectionResponse,
   CreateManualDebtRequest,
   DebtListFilters,
   DebtPaymentListFilters,
@@ -99,6 +103,8 @@ export class DebtsStore {
   readonly debts = signal<DebtResponseDto[]>([]);
   readonly selectedDebt = signal<DebtResponseDto | null>(null);
   readonly payments = signal<DebtPaymentResponseDto[]>([]);
+  /** EF-05: movimientos de capital de la deuda seleccionada (solo INTEREST_ONLY). */
+  readonly capitalMovements = signal<CapitalMovementResponse[]>([]);
   readonly debtFilters = signal<DebtFilters>({ ...DEFAULT_DEBT_FILTERS });
   readonly paymentFilters = signal<PaymentFilters>({ ...DEFAULT_PAYMENT_FILTERS });
   readonly isLoadingDebts = signal(false);
@@ -384,6 +390,60 @@ export class DebtsStore {
     );
   }
 
+  // --- EF-05: movimientos de capital y proyección ---
+  // Estos métodos NO escriben en `error` (el componente muestra el 422 junto a su formulario) y relanzan el error original.
+
+  loadCapitalMovements(accountId: number, debtId: number): Observable<CapitalMovementResponse[]> {
+    this.ensureAccount(accountId);
+
+    return this.debtsApi.listCapitalMovements(accountId, debtId).pipe(
+      map((movements) => (Array.isArray(movements) ? movements : [])),
+      tap((movements) => this.capitalMovements.set(movements))
+    );
+  }
+
+  createCapitalMovement(
+    accountId: number,
+    debtId: number,
+    request: CreateCapitalMovementRequest
+  ): Observable<CreateCapitalMovementResponse> {
+    this.ensureAccount(accountId);
+    this.isSaving.set(true);
+
+    return this.debtsApi.createCapitalMovement(accountId, debtId, request).pipe(
+      tap((response) => {
+        this.analyticsStore.clear();
+        this.selectedDebt.set(response.debt);
+        this.debts.update((debts) => debts.map((debt) => (debt.id === response.debt.id ? response.debt : debt)));
+      }),
+      switchMap((response) => this.loadCapitalMovements(accountId, debtId).pipe(map(() => response))),
+      finalize(() => this.isSaving.set(false))
+    );
+  }
+
+  cancelCapitalMovement(accountId: number, debtId: number, movementId: number): Observable<void> {
+    this.ensureAccount(accountId);
+    this.isSaving.set(true);
+
+    return this.debtsApi.cancelCapitalMovement(accountId, debtId, movementId).pipe(
+      tap(() => this.analyticsStore.clear()),
+      switchMap(() => this.debtsApi.getDebt(accountId, debtId)),
+      tap((debt) => {
+        this.selectedDebt.set(debt);
+        this.debts.update((debts) => debts.map((item) => (item.id === debt.id ? debt : item)));
+      }),
+      switchMap(() => this.loadCapitalMovements(accountId, debtId)),
+      map(() => undefined),
+      finalize(() => this.isSaving.set(false))
+    );
+  }
+
+  /** Solo lectura: no registra nada. */
+  getInterestProjection(accountId: number, debtId: number, extraCapital?: number | null): Observable<InterestProjectionResponse> {
+    this.ensureAccount(accountId);
+    return this.debtsApi.getInterestProjection(accountId, debtId, extraCapital);
+  }
+
   loadPersistedFilters(accountId: number): DebtsPersistedFilters {
     this.ensureAccount(accountId);
     const saved = this.filterStorage.getFilters<Partial<DebtsPersistedFilters>>(DEBTS_FILTERS_FEATURE, accountId);
@@ -419,6 +479,7 @@ export class DebtsStore {
     this.debts.set([]);
     this.selectedDebt.set(null);
     this.payments.set([]);
+    this.capitalMovements.set([]);
     this.debtFilters.set({ ...DEFAULT_DEBT_FILTERS });
     this.paymentFilters.set({ ...DEFAULT_PAYMENT_FILTERS });
     this.pagination.set({ page: 0, size: 20, totalElements: 0, totalPages: 0 });
@@ -434,6 +495,7 @@ export class DebtsStore {
     this.debts.set([]);
     this.selectedDebt.set(null);
     this.payments.set([]);
+    this.capitalMovements.set([]);
     this.debtFilters.set({ ...DEFAULT_DEBT_FILTERS });
     this.paymentFilters.set({ ...DEFAULT_PAYMENT_FILTERS });
     this.pagination.set({ page: 0, size: 20, totalElements: 0, totalPages: 0 });

@@ -4,6 +4,8 @@ import { take } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
 import { AuthStore } from '../auth/auth.store';
+import { GENERAL_DEBT_MESSAGES, GENERIC_ERROR_MESSAGE, interestOnlyMessage } from '../../features/debts/interest-only/interest-only-errors';
+import { reconciliationMessage } from '../../features/debts/reconciliation/reconciliation-messages';
 import { enumLabel } from '../../shared/ui/enum-labels';
 import { AccountStore } from '../state/account.store';
 import { GlobalErrorStore } from '../state/global-error.store';
@@ -67,10 +69,10 @@ interface NavigationItem {
 
         @if (errorStore.error(); as error) {
           <section class="error-banner" role="alert">
-            <strong>{{ error.code }}</strong>
-            <span>{{ error.message }}</span>
+            <strong class="error-text">{{ bannerMessage(error) }}</strong>
+            <small class="error-ref">Código de referencia: {{ error.code }}</small>
             @if (error.correlationId) {
-              <small>Correlation ID: {{ error.correlationId }}</small>
+              <small>ID de correlación: {{ error.correlationId }}</small>
             }
             <button type="button" (click)="errorStore.clear()">Cerrar</button>
           </section>
@@ -99,6 +101,16 @@ export class PrivateLayoutComponent implements OnInit {
   protected readonly authStore = inject(AuthStore);
   protected readonly accountStore = inject(AccountStore);
   protected readonly errorStore = inject(GlobalErrorStore);
+
+  /** Texto en español por código estable (EF-03 / EF-05); en Deudas un código desconocido muestra un texto genérico, no el inglés del servidor. */
+  protected bannerMessage(error: { code: string; message: string; path?: string }): string {
+    return (
+      interestOnlyMessage(error.code) ??
+      reconciliationMessage(error.code) ??
+      (error.path?.includes('/debts') ? GENERAL_DEBT_MESSAGES[error.code] : undefined) ??
+      (error.path?.includes('/debts') ? GENERIC_ERROR_MESSAGE : error.message)
+    );
+  }
   protected readonly themeService = inject(ThemeService);
   protected readonly enumLabel = enumLabel;
   private readonly authService = inject(AuthService);

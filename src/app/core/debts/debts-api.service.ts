@@ -2,7 +2,11 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  CapitalMovementResponse,
+  CreateCapitalMovementRequest,
+  CreateCapitalMovementResponse,
   CreateManualDebtRequest,
+  InterestProjectionResponse,
   DebtListFilters,
   DebtPaymentReconciliation,
   DebtReconciliationPreviewRequest,
@@ -190,6 +194,37 @@ export class DebtsApiService {
     return this.api.get<DuplicatePaymentCheckResponse>(
       `/accounts/${accountId}/debts/${debtId}/payments/duplicate-check`,
       { paymentDate, amount }
+    );
+  }
+
+  // --- EF-05: deudas de interés periódico sin plazo ---
+
+  listCapitalMovements(accountId: number, debtId: number): Observable<CapitalMovementResponse[]> {
+    return this.api.get<CapitalMovementResponse[]>(`/accounts/${accountId}/debts/${debtId}/capital-movements`);
+  }
+
+  createCapitalMovement(
+    accountId: number,
+    debtId: number,
+    request: CreateCapitalMovementRequest
+  ): Observable<CreateCapitalMovementResponse> {
+    return this.api.post<CreateCapitalMovementResponse, CreateCapitalMovementRequest>(
+      `/accounts/${accountId}/debts/${debtId}/capital-movements`,
+      request
+    );
+  }
+
+  cancelCapitalMovement(accountId: number, debtId: number, movementId: number): Observable<void> {
+    return this.api.post<void, Record<string, never>>(
+      `/accounts/${accountId}/debts/${debtId}/capital-movements/${movementId}/cancel`,
+      {}
+    );
+  }
+
+  getInterestProjection(accountId: number, debtId: number, extraCapital?: number | null): Observable<InterestProjectionResponse> {
+    return this.api.get<InterestProjectionResponse>(
+      `/accounts/${accountId}/debts/${debtId}/interest-projection`,
+      { extraCapital }
     );
   }
 

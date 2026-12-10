@@ -84,6 +84,18 @@ describe('PrivateLayoutComponent', () => {
     fixture.detectChanges();
   });
 
+  describe('global error banner (Spanish by stable code)', () => {
+    const banner = (error: { code: string; message: string; path: string }) =>
+      (fixture.componentInstance as unknown as { bannerMessage(e: typeof error): string }).bannerMessage(error);
+
+    it('translates EF-05 and general debt codes and never shows the English text for unknown debt codes', () => {
+      expect(banner({ code: 'CAPITAL_MOVEMENT_DEBT_PAID', message: 'English', path: '/api/v1/accounts/1/debts/5/capital-movements' })).toContain('liquidada');
+      expect(banner({ code: 'DEBT_PAYMENT_EXCEEDS_REMAINING_BALANCE', message: 'English', path: '/api/v1/accounts/1/debts/5/payments' })).toBe('El pago supera el saldo pendiente.');
+      expect(banner({ code: 'NEW_UNKNOWN', message: 'English', path: '/api/v1/accounts/1/debts' })).toContain('No se pudo completar');
+      expect(banner({ code: 'NEW_UNKNOWN', message: 'Texto del servidor', path: '/api/v1/accounts/1/expenses' })).toBe('Texto del servidor');
+    });
+  });
+
   it('shows the selected account and role', () => {
     const text = fixture.nativeElement.textContent;
 
