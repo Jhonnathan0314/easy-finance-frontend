@@ -613,6 +613,7 @@ export class ReconcileExpenseDialogComponent implements OnInit, OnDestroy {
         next: (reconciliation) => this.reconciled.emit(reconciliation),
         error: (error: unknown) => {
           this.errorMessage.set(apiErrorMessage(error, 'No fue posible conciliar el gasto con el pago.'));
+          this.debtsStore.clearError();
 
           if (apiErrorCode(error) === 'RECONCILIATION_PREVIEW_STALE') {
             // Force a fresh review: previous confirmations are discarded together with the stale preview.

@@ -147,3 +147,13 @@ Use these exact string values.
 Four different concepts: record status (`status`: ACTIVE/CANCELLED), registered payment state (`paymentState`: historic value stored on the expense), derived financial state (`financialState`, read-only, calculated from the linked debt) and debt state (`installmentDebt.debtState`).
 
 `ExpenseFinancialState`: `PENDING` (Pendiente), `PARTIALLY_PAID` (Parcialmente pagada), `SETTLED` (Liquidada), `NO_ACTIVE_OBLIGATION` (Sin obligación vigente), `REQUIRES_REVIEW` (Requiere revisión). Optional: older backends do not send it.
+
+## EF-05 interest-only debts
+
+`RepaymentMode`: `STANDARD` (Estándar: cuotas o sin cuotas) and `INTEREST_ONLY` (Interés periódico sin plazo). `STANDARD` replaces the earlier working value `SCHEDULED_INSTALLMENTS`; the frontend reads the old value (and a missing `repaymentMode`) as `STANDARD` but never sends it.
+
+`CapitalMovementType`: `INITIAL_PRINCIPAL`, `ADDITIONAL_DISBURSEMENT`. `CapitalMovementStatus`: `ACTIVE`, `CANCELLED`. `DatePrecision`: `EXACT`, `APPROXIMATE`, `UNKNOWN`. `DebtPaymentKind` (derived): `INTEREST_ONLY`, `CAPITAL_ONLY`, `MIXED`.
+
+`POST /accounts/{id}/debts/{debtId}/capital-movements` REQUIRES `idempotencyKey` (8-100 characters; a missing key returns 400 `VALIDATION_ERROR` with field `idempotencyKey`): same key and same content returns 200 with the existing movement; same key with different content returns 409 `CAPITAL_MOVEMENT_IDEMPOTENCY_CONFLICT`.
+
+Capital movement `cashEffect` is restricted to `NONE` in EF-05 (the database CHECK also enforces it); EF-09 will extend it for cash inflows. Debt analytics (`monthly-summary`, `debt-summary`, `debt-analytics`) report CURRENT balances and states at `generatedAt`, not the balance at the close of the queried period.

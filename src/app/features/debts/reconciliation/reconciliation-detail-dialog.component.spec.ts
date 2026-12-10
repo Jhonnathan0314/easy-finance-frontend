@@ -18,10 +18,11 @@ describe('ReconciliationDetailDialogComponent (EF-03)', () => {
     amounts: { coveredAmount: 1699442, cashOutflowAmount: 1699442, excessCashAmount: 191, recordDifferenceAmount: 0, paymentAboveExpenseAmount: 0, cashDuplicateRemovedAmount: 1699442 },
     paymentAmount: 1699442, paymentDate: '2026-08-22'
   };
-  let store: { isSaving: ReturnType<typeof signal<boolean>>; getPaymentReconciliation: jasmine.Spy; unlinkPaymentReconciliation: jasmine.Spy };
+  let store: { clearError: jasmine.Spy; isSaving: ReturnType<typeof signal<boolean>>; getPaymentReconciliation: jasmine.Spy; unlinkPaymentReconciliation: jasmine.Spy };
 
   function create(canWrite = true): ComponentFixture<ReconciliationDetailDialogComponent> {
     store = {
+      clearError: jasmine.createSpy('clearError'),
       isSaving: signal(false),
       getPaymentReconciliation: jasmine.createSpy().and.returnValue(of(reconciliation)),
       unlinkPaymentReconciliation: jasmine.createSpy().and.returnValue(of(undefined))
@@ -89,6 +90,8 @@ describe('ReconciliationDetailDialogComponent (EF-03)', () => {
 
     expect(fixture.nativeElement.textContent).toContain('La conciliación cambió mientras la revisabas; vuelve a abrirla');
     expect(store.getPaymentReconciliation).toHaveBeenCalledTimes(1);
+    // El mensaje queda en el diálogo: se descarta la copia del panel superior de Deudas (un solo mensaje por error).
+    expect(store.clearError).toHaveBeenCalled();
   });
 
   it('does not offer unlinking when the account is read-only', () => {

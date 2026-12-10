@@ -166,6 +166,7 @@ describe('DebtsPageComponent', () => {
             isLoadingPayments: signal(false),
             isSaving: signal(false),
             error: signal(null),
+            clearError: jasmine.createSpy('clearError'),
             loadPersistedFilters: jasmine.createSpy('loadPersistedFilters').and.returnValue(options.persistedFilters ?? defaultPersistedFilters),
             clearPersistedFilters: jasmine.createSpy('clearPersistedFilters').and.returnValue(defaultPersistedFilters),
             loadDebts: jasmine.createSpy('loadDebts').and.returnValue(of(debts)),
@@ -1102,6 +1103,8 @@ describe('DebtsPageComponent', () => {
 
       expect(component.selectedReconciliation()).toBeNull();
       expect(component.paymentFormError()).toContain('Los datos cambiaron, revise nuevamente');
+      // Un solo mensaje: el aviso queda junto al formulario y se descarta del panel superior.
+      expect((store as unknown as { clearError: jasmine.Spy }).clearError).toHaveBeenCalled();
     });
 
     it('shows an informational duplicate warning that never blocks registering the payment', fakeAsync(() => {

@@ -10,8 +10,10 @@ export interface MonthlySummaryResponse {
   netBalance: number;
   /** Ingresos - salidas de caja registradas. No es un saldo bancario real. */
   netCashBalance: number;
+  /** Saldo ACTUAL (a la fecha de generación), no el saldo al cierre del mes consultado. */
   totalDebtRemaining: number;
   totalDebtPaidInMonth: number;
+  /** Conteos por estado ACTUAL de las deudas, no al cierre del mes consultado. */
   activeDebtsCount: number;
   paidDebtsCount: number;
   budgetExpected: number;
@@ -154,6 +156,7 @@ export interface PaymentMethodTypeBreakdownResponse {
 
 export type PaymentMethodTypeBreakdownResponseDto = PaymentMethodTypeBreakdownResponse;
 
+/** Los saldos y conteos son ACTUALES (a la fecha de generación), no históricos. */
 export interface DebtSummaryResponse {
   accountId: number;
   activeDebtsCount: number;

@@ -34,6 +34,22 @@
   color: var(--color-error-text);
 }
 
+.error-panel .error-text {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.error-panel .error-code {
+  opacity: 0.85;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.cancel-blocked {
+  margin: 0;
+  grid-column: 1 / -1;
+}
+
 .filters {
   flex-wrap: wrap;
 }
@@ -515,4 +531,60 @@ button:disabled {
 .duplicate-warning ul {
   margin: 0;
   padding-left: 1.2rem;
+}
+
+/* EF-05: deudas de interés periódico */
+.io-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+
+.io-facts span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary-grid .sub {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+}
+
+.summary-grid dd {
+  overflow-wrap: anywhere;
+}
+
+.field .hint {
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.review-note {
+  margin: 0;
+  border: 1px dashed var(--color-warning-border);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.badge-kind {
+  justify-self: start;
+  border-radius: 999px;
+  background: var(--color-info-bg);
+  color: var(--color-info-text) !important;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.detail-panel > * {
+  min-width: 0;
+}
+
+.debt-form .field {
+  align-content: start;
 }

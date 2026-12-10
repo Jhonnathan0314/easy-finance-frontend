@@ -55,6 +55,7 @@ describe('ReconcileExpenseDialogComponent (EF-03)', () => {
   }
 
   let store: {
+    clearError: jasmine.Spy;
     isSaving: ReturnType<typeof signal<boolean>>;
     listReconciliationCandidates: jasmine.Spy;
     listProposedPaymentReconciliationCandidates: jasmine.Spy;
@@ -65,6 +66,7 @@ describe('ReconcileExpenseDialogComponent (EF-03)', () => {
 
   function create(options: { payment?: DebtPaymentResponseDto | null; proposed?: boolean; candidates?: ReconciliationCandidate[] } = {}): ComponentFixture<ReconcileExpenseDialogComponent> {
     store = {
+      clearError: jasmine.createSpy('clearError'),
       isSaving: signal(false),
       listProposedPaymentReconciliationCandidates: jasmine.createSpy().and.returnValue(of({ paymentBlockingReasons: [], from: '', to: '', candidates: options.candidates ?? [candidate(expense(21, 1699633)), candidate(expense(22, 100, { paymentState: 'PENDING' }), { eligible: false, blockingReasons: ['EXPENSE_RECONCILIATION_EXPENSE_NOT_PAID'] })] })),
       listReconciliationCandidates: jasmine.createSpy().and.returnValue(of({ paymentBlockingReasons: [], from: '', to: '', candidates: options.candidates ?? [candidate(expense(21, 1699633))] })),
@@ -315,6 +317,7 @@ describe('ReconcileExpenseDialogComponent (EF-03)', () => {
     component.confirm();
     fixture.detectChanges();
 
+    expect(store.clearError).toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Este gasto ya está conciliado con un pago');
   }));
 
