@@ -1,0 +1,123 @@
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 45%);
+  padding: 1rem;
+  z-index: 100;
+}
+
+.modal-panel {
+  display: grid;
+  gap: 0.75rem;
+  width: min(100%, 46rem);
+  max-height: 90vh;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-panel);
+  padding: 1.5rem;
+}
+
+.modal-panel h2,
+.modal-panel h3 {
+  margin: 0;
+}
+
+.reclassify-summary {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.reclassify-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.reclassify-summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.candidate-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.candidate-list,
+.differences,
+.reasons {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.candidate {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.candidate.ineligible {
+  opacity: 0.8;
+}
+
+.candidate-main {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.differences {
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  font-size: 0.9rem;
+}
+
+.differences .differs {
+  font-weight: 700;
+}
+
+.impact-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.impact-table th,
+.impact-table td {
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.3rem 0.4rem;
+  text-align: right;
+}
+
+.impact-table th:first-child,
+.impact-table td:first-child {
+  text-align: left;
+}
+
+fieldset {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.radio-field,
+.checkbox-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.reconcile-notice {
+  margin: 0;
+}

@@ -915,4 +915,77 @@ describe('ExpensesPageComponent', () => {
       expect(fixture.componentInstance.filterForm.getRawValue().origin).toBe('DEBT_PAYMENT');
     });
   });
+
+  describe('EF-03 reconciled expenses', () => {
+    const reconciled: ExpenseResponseDto = { ...ownExpense, id: 9, reconciledDebtPaymentId: 5, reconciliationDifferenceTreatment: 'PAYMENT_ONLY' };
+
+    function buttons(fixture: ComponentFixture<ExpensesPageComponent>): HTMLButtonElement[] {
+      return Array.from(fixture.nativeElement.querySelectorAll('.expense-card .actions button')) as HTMLButtonElement[];
+    }
+
+    it('shows the reconciled badge and blocks cancel and duplicate with a tooltip', () => {
+      const fixture = configure({ expenses: [reconciled] });
+      const find = (label: string) => buttons(fixture).find((button) => button.textContent?.trim() === label);
+
+      expect(fixture.nativeElement.textContent).toContain('Conciliado con pago #5');
+      expect(find('Cancelar')?.disabled).toBeTrue();
+      expect(find('Cancelar')?.getAttribute('title')).toContain('desvincule primero');
+      expect(find('Duplicar')?.disabled).toBeTrue();
+      expect(find('Editar descripción')?.disabled).toBeFalse();
+    });
+
+    it('does not show the badge or change actions for normal expenses', () => {
+      const fixture = configure({ expenses: [ownExpense] });
+
+      expect(fixture.nativeElement.textContent).not.toContain('Conciliado con pago');
+      expect(buttons(fixture).some((button) => button.textContent?.trim() === 'Editar')).toBeTrue();
+      expect(buttons(fixture).find((button) => button.textContent?.trim() === 'Cancelar')?.disabled).toBeFalse();
+    });
+
+    it('only lets the description be edited and keeps the financial values', () => {
+      const fixture = configure({ expenses: [reconciled] });
+      const component = fixture.componentInstance;
+      const store = TestBed.inject(ExpensesStore) as jasmine.SpyObj<ExpensesStore>;
+
+      component.startEditSimple(reconciled);
+
+      const controls = component.simpleForm.controls;
+      expect(controls.amount.disabled).toBeTrue();
+      expect(controls.expenseDate.disabled).toBeTrue();
+      expect(controls.categoryId.disabled).toBeTrue();
+      expect(controls.paymentMethodId.disabled).toBeTrue();
+      expect(controls.paymentState.disabled).toBeTrue();
+      expect(controls.participantId.disabled).toBeTrue();
+      expect(controls.description.enabled).toBeTrue();
+
+      controls.description.setValue('Cuota hipoteca (nota)');
+      component.saveSimpleExpense();
+
+      expect(store.updateExpense).toHaveBeenCalledWith(1, 9, jasmine.objectContaining({ amount: 10000, expenseDate: '2026-05-12', description: 'Cuota hipoteca (nota)' }));
+      component.cancelForm();
+      expect(controls.amount.enabled).toBeTrue();
+    });
+
+    it('refuses to cancel or duplicate a reconciled expense and explains why', () => {
+      const fixture = configure({ expenses: [reconciled] });
+      const component = fixture.componentInstance;
+      const store = TestBed.inject(ExpensesStore) as jasmine.SpyObj<ExpensesStore>;
+
+      component.cancelExpense(reconciled);
+      expect(component.blockedActionMessage()).toContain('Desvincule la conciliación antes de cancelarlo');
+      expect(store.cancelExpense).not.toHaveBeenCalled();
+
+      component.startDuplicateExpense(reconciled);
+      expect(component.blockedActionMessage()).toContain('no se puede duplicar');
+      expect(component.duplicatingExpense()).toBeNull();
+    });
+
+    it('maps the backend reconciliation errors', () => {
+      const component = configure().componentInstance;
+
+      expect(component.friendlyError('EXPENSE_RECONCILED_FINANCIAL_EDIT_NOT_ALLOWED', 'x')).toContain('Desvincule');
+      expect(component.friendlyError('EXPENSE_RECONCILED_CANCEL_NOT_ALLOWED', 'x')).toContain('Desvincule');
+      expect(component.friendlyError('EXPENSE_RECONCILED_DUPLICATE_NOT_ALLOWED', 'x')).toContain('Desvincule');
+    });
+  });
 });

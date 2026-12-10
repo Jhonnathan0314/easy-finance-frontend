@@ -6,6 +6,15 @@ import {
   CreateManualDebtRequest,
   DebtListFilters,
   DebtPaymentListFilters,
+  DebtPaymentReconciliation,
+  DebtReconciliationPreviewRequest,
+  DuplicatePaymentCheckResponse,
+  ReconcileExpenseRequest,
+  ProposedPaymentCandidatesQuery,
+  ReconciliationCandidatesResponse,
+  ReconciliationPreview,
+  ReconciliationPreviewRequest,
+  UnlinkReconciliationRequest,
   DebtPaymentResponseDto,
   DebtPaymentStatus,
   DebtPaymentType,
@@ -198,6 +207,11 @@ export class DebtsStore {
     this.error.set(null);
 
     return this.debtsApi.registerPayment(accountId, debtId, request).pipe(
+      tap(() => {
+        if (request.reconcileExpense) {
+          this.analyticsStore.clear();
+        }
+      }),
       tap((response) => {
         this.selectedDebt.set(response.debt);
         this.debts.update((debts) => debts.map((debt) => (debt.id === response.debt.id ? response.debt : debt)));
@@ -261,6 +275,102 @@ export class DebtsStore {
     return this.debtsApi.reclassifyPaymentCashflowTreatment(accountId, debtId, paymentId, request).pipe(
       tap(() => this.analyticsStore.clear()),
       switchMap((payment) => this.loadPayments(accountId, debtId).pipe(map(() => payment))),
+      catchError((error: unknown) => this.handleError(error)),
+      finalize(() => this.isSaving.set(false))
+    );
+  }
+
+  // --- EF-03 ---
+
+  listReconciliationCandidates(
+    accountId: number,
+    debtId: number,
+    paymentId: number,
+    range: { from?: string | null; to?: string | null } = {}
+  ): Observable<ReconciliationCandidatesResponse> {
+    this.ensureAccount(accountId);
+    return this.debtsApi.listReconciliationCandidates(accountId, debtId, paymentId, range);
+  }
+
+  listProposedPaymentReconciliationCandidates(
+    accountId: number,
+    debtId: number,
+    query: ProposedPaymentCandidatesQuery
+  ): Observable<ReconciliationCandidatesResponse> {
+    this.ensureAccount(accountId);
+    return this.debtsApi.listProposedPaymentReconciliationCandidates(accountId, debtId, query);
+  }
+
+  previewReconciliation(
+    accountId: number,
+    debtId: number,
+    paymentId: number,
+    request: ReconciliationPreviewRequest
+  ): Observable<ReconciliationPreview> {
+    this.ensureAccount(accountId);
+    return this.debtsApi.previewReconciliation(accountId, debtId, paymentId, request);
+  }
+
+  previewDebtReconciliation(
+    accountId: number,
+    debtId: number,
+    request: DebtReconciliationPreviewRequest
+  ): Observable<ReconciliationPreview> {
+    this.ensureAccount(accountId);
+    return this.debtsApi.previewDebtReconciliation(accountId, debtId, request);
+  }
+
+  getPaymentReconciliation(accountId: number, debtId: number, paymentId: number): Observable<DebtPaymentReconciliation> {
+    this.ensureAccount(accountId);
+    return this.debtsApi.getPaymentReconciliation(accountId, debtId, paymentId);
+  }
+
+  checkPossibleDuplicatePayment(
+    accountId: number,
+    debtId: number,
+    paymentDate: string,
+    amount: number
+  ): Observable<DuplicatePaymentCheckResponse> {
+    this.ensureAccount(accountId);
+    return this.debtsApi.checkPossibleDuplicatePayment(accountId, debtId, paymentDate, amount);
+  }
+
+  /**
+   * Links an existing expense to an existing payment. Cash and conceptual analytics change, so the cached dashboard
+   * is dropped and the payments/debt are refreshed from the server. Errors keep the dialog open (see `error`).
+   */
+  reconcilePayment(
+    accountId: number,
+    debtId: number,
+    paymentId: number,
+    request: ReconcileExpenseRequest
+  ): Observable<DebtPaymentReconciliation> {
+    this.ensureAccount(accountId);
+    this.isSaving.set(true);
+    this.error.set(null);
+
+    return this.debtsApi.reconcilePayment(accountId, debtId, paymentId, request).pipe(
+      tap(() => this.analyticsStore.clear()),
+      switchMap((reconciliation) => this.refreshAfterPaymentChange(accountId, debtId).pipe(map(() => reconciliation))),
+      catchError((error: unknown) => this.handleError(error)),
+      finalize(() => this.isSaving.set(false))
+    );
+  }
+
+  unlinkPaymentReconciliation(
+    accountId: number,
+    debtId: number,
+    paymentId: number,
+    request: UnlinkReconciliationRequest
+  ): Observable<void> {
+    this.ensureAccount(accountId);
+    this.isSaving.set(true);
+    this.error.set(null);
+
+    return this.debtsApi.unlinkPaymentReconciliation(accountId, debtId, paymentId, request).pipe(
+      tap(() => this.analyticsStore.clear()),
+      switchMap(() => this.refreshAfterPaymentChange(accountId, debtId)),
+      map(() => undefined),
       catchError((error: unknown) => this.handleError(error)),
       finalize(() => this.isSaving.set(false))
     );

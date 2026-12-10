@@ -383,3 +383,32 @@ button:disabled {
     grid-template-columns: minmax(7rem, 1.2fr) repeat(4, minmax(6rem, 1fr));
   }
 }
+
+.reconciliation-info {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+}
+
+.reconciliation-info h3 {
+  margin: 0;
+}
+
+.reconciliation-info dl {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.reconciliation-info dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.reconciliation-info dd {
+  margin: 0;
+  font-weight: 600;
+}

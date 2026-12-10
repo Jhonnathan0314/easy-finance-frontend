@@ -1,3 +1,5 @@
+import type { ReconciliationAnalyticsSummary } from './reconciliation.models';
+
 export interface MonthlySummaryResponse {
   accountId: number;
   year: number;
@@ -15,6 +17,8 @@ export interface MonthlySummaryResponse {
   budgetExpected: number;
   budgetPaid: number;
   budgetPending: number;
+  /** EF-03: campos informativos aditivos; ausentes o en cero cuando no hay conciliaciones. */
+  reconciliation?: ReconciliationAnalyticsSummary | null;
   generatedAt: string;
 }
 
@@ -57,6 +61,7 @@ export interface CashflowSummaryResponse {
   netCashflow: number;
   /** Pagos de deuda ya descontados del ingreso: no restan del neto, pero siguen en los indicadores de deuda. */
   totalDebtPaymentAlreadyWithheld: number;
+  reconciliation?: ReconciliationAnalyticsSummary | null;
   generatedAt: string;
 }
 

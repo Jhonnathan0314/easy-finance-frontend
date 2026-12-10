@@ -26,6 +26,7 @@ import { MultiSelectDropdownComponent, MultiSelectOption } from '../../shared/ui
 type ExpenseFormMode = 'simple' | 'installment';
 type ExpenseDateSort = 'expenseDate,asc' | 'expenseDate,desc';
 type ExpenseOriginFilter = '' | 'DEBT_PAYMENT' | 'NOT_DEBT_PAYMENT';
+import { reconciliationMessage } from '../debts/reconciliation/reconciliation-messages';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
 
 @Component({
@@ -346,18 +347,24 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                 @if (isDebtPaymentExpense(expense)) {
                   <span class="badge-debt-payment">{{ enumLabel('DEBT_PAYMENT') }}</span>
                 }
+                @if (expense.reconciledDebtPaymentId) {
+                  <span class="badge-reconciled">Conciliado con pago #{{ expense.reconciledDebtPaymentId }}</span>
+                }
               </div>
               <div class="actions">
                 @if (isDebtPaymentExpense(expense) && expense.sourceDebtId) {
                   <button type="button" (click)="goToRelatedDebt(expense)">Ir a deuda</button>
                 }
                 @if (canMutateExpense(expense)) {
-                  <button class="btn-info" type="button" (click)="startEditSimple(expense)">Editar</button>
-                  <button class="btn-danger" type="button" (click)="cancelExpense(expense)">Cancelar</button>
+                  <button class="btn-info" type="button" [attr.title]="expense.reconciledDebtPaymentId ? 'Conciliado con un pago de deuda: solo se puede editar la descripción' : null" (click)="startEditSimple(expense)">
+                    {{ expense.reconciledDebtPaymentId ? 'Editar descripción' : 'Editar' }}
+                  </button>
+                  <button class="btn-danger" type="button" [disabled]="!!expense.reconciledDebtPaymentId" [attr.title]="expense.reconciledDebtPaymentId ? 'Conciliado con un pago de deuda: desvincule primero' : null" (click)="cancelExpense(expense)">Cancelar</button>
                 }
                 @if (canDuplicateExpense(expense)) {
-                  <button type="button" (click)="startDuplicateExpense(expense)">Duplicar</button>
+                  <button type="button" [disabled]="!!expense.reconciledDebtPaymentId" [attr.title]="expense.reconciledDebtPaymentId ? 'Conciliado con un pago de deuda: desvincule primero' : null" (click)="startDuplicateExpense(expense)">Duplicar</button>
                 }
+
               </div>
             </article>
           }
@@ -590,6 +597,7 @@ export class ExpensesPageComponent implements OnInit {
     this.formMode.set('simple');
     this.cancelDuplicateForm();
     this.editingExpense.set(null);
+    this.setReconciledLock(false);
     this.simpleForm.reset({
       categoryId: this.expenseCategories()[0]?.id ?? 0,
       paymentMethodId: this.paymentMethods()[0]?.id ?? 0,
@@ -649,15 +657,35 @@ export class ExpensesPageComponent implements OnInit {
       paymentState: expense.paymentState,
       participantId: expense.participantId.toString()
     });
+    this.setReconciledLock(!!expense.reconciledDebtPaymentId);
     this.showForm.set(true);
   }
 
+  /** EF-03: a reconciled expense only allows editing its description; financial fields are disabled. */
+  private setReconciledLock(locked: boolean): void {
+    const controls = this.simpleForm.controls;
+
+    for (const control of [controls.categoryId, controls.paymentMethodId, controls.amount, controls.expenseDate, controls.paymentState, controls.participantId]) {
+      if (locked) {
+        control.disable({ emitEvent: false });
+      } else {
+        control.enable({ emitEvent: false });
+      }
+    }
+  }
+
   cancelForm(): void {
+    this.setReconciledLock(false);
     this.showForm.set(false);
     this.editingExpense.set(null);
   }
 
   startDuplicateExpense(expense: ExpenseResponseDto): void {
+    if (expense.reconciledDebtPaymentId) {
+      this.blockedActionMessage.set('Un gasto conciliado no se puede duplicar. Desvincule la conciliación primero.');
+      return;
+    }
+
     if (!this.canDuplicateExpense(expense)) {
       return;
     }
@@ -814,6 +842,11 @@ export class ExpensesPageComponent implements OnInit {
       return;
     }
 
+    if (expense.reconciledDebtPaymentId) {
+      this.blockedActionMessage.set('Este gasto está conciliado con un pago de deuda. Desvincule la conciliación antes de cancelarlo.');
+      return;
+    }
+
     if (!this.canMutateExpense(expense) || !globalThis.confirm(`Cancelar gasto "${expense.description}"?`)) {
       return;
     }
@@ -882,6 +915,12 @@ export class ExpensesPageComponent implements OnInit {
   }
 
   friendlyError(code: string, fallback: string): string {
+    const reconciliation = reconciliationMessage(code);
+
+    if (reconciliation) {
+      return reconciliation;
+    }
+
     const messages: Record<string, string> = {
       EXPENSE_CATEGORY_NOT_FOUND: 'La categoria no existe.',
       EXPENSE_CATEGORY_INACTIVE: 'La categoria esta inactiva.',

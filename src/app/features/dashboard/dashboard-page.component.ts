@@ -18,7 +18,8 @@ import {
   CategoryResponseDto,
   PaymentMethodAmountItemDto,
   PaymentMethodResponseDto,
-  PaymentMethodTypeAmountItemDto
+  PaymentMethodTypeAmountItemDto,
+  ReconciliationAnalyticsSummary
 } from '../../shared/models';
 import { enumLabel } from '../../shared/ui/enum-labels';
 
@@ -319,6 +320,20 @@ type AdvancedFilter =
                   <strong>{{ cashflow.netCashflow | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
                 </article>
               </div>
+              @if (hasReconciliation(cashflow.reconciliation); as reconciliation) {
+                <div class="reconciliation-info" role="note" aria-label="Conciliaciones de gastos con pagos de deuda">
+                  <h3>Conciliaciones gasto ↔ pago de deuda (informativo)</h3>
+                  <p class="hint">Cada importe es independiente y nunca se netea con los demás. Los cinco campos son informativos y no necesariamente acumulables (la diferencia de registro ya forma parte de la duplicidad de caja eliminada con «solo pago»). Las fechas son la del gasto, salvo el pago mayor que el gasto, que usa la fecha del pago.</p>
+                  <dl>
+                    <div><dt>Gastos originales conciliados</dt><dd>{{ reconciliation.reconciledExpensesAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                    <div><dt>Duplicidad de caja eliminada</dt><dd>{{ reconciliation.cashDuplicateRemovedAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                    <div><dt>Excedente realmente pagado (sigue en caja)</dt><dd>{{ reconciliation.excessPaidAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                    <div><dt>Diferencia de registro descartada (gasto mayor que el pago)</dt><dd>{{ reconciliation.recordDifferenceAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                    <div><dt>Pago mayor que el gasto (queda en caja y deuda)</dt><dd>{{ reconciliation.paymentAboveExpenseAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                  </dl>
+                  <p class="hint">El neto contable puede aumentar al eliminar gastos conceptuales duplicados; no equivale al saldo bancario.</p>
+                </div>
+              }
               <p class="generated-at">Generado {{ cashflow.generatedAt | date: 'medium' }}</p>
             </section>
           }
@@ -561,6 +576,23 @@ type AdvancedFilter =
   `
 })
 export class DashboardPageComponent implements OnInit {
+  /** Returns the reconciliation summary only when at least one amount is greater than zero (otherwise nothing is shown). */
+  protected hasReconciliation(summary: ReconciliationAnalyticsSummary | null | undefined): ReconciliationAnalyticsSummary | null {
+    if (!summary) {
+      return null;
+    }
+
+    const values = [
+      summary.reconciledExpensesAmount,
+      summary.cashDuplicateRemovedAmount,
+      summary.excessPaidAmount,
+      summary.recordDifferenceAmount,
+      summary.paymentAboveExpenseAmount
+    ];
+
+    return values.some((value) => Number(value) > 0) ? summary : null;
+  }
+
   protected readonly analyticsStore = inject(AnalyticsStore);
   protected readonly accountStore = inject(AccountStore);
   protected readonly enumLabel = enumLabel;

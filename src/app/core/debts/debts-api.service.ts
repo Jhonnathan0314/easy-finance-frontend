@@ -4,6 +4,15 @@ import { Observable } from 'rxjs';
 import {
   CreateManualDebtRequest,
   DebtListFilters,
+  DebtPaymentReconciliation,
+  DebtReconciliationPreviewRequest,
+  DuplicatePaymentCheckResponse,
+  ReconcileExpenseRequest,
+  ProposedPaymentCandidatesQuery,
+  ReconciliationCandidatesResponse,
+  ReconciliationPreview,
+  ReconciliationPreviewRequest,
+  UnlinkReconciliationRequest,
   DebtPaymentListFilters,
   DebtPaymentResponseDto,
   DebtResponseDto,
@@ -82,6 +91,105 @@ export class DebtsApiService {
     return this.api.patch<DebtPaymentResponseDto, ReclassifyDebtPaymentCashflowTreatmentRequest>(
       `/accounts/${accountId}/debts/${debtId}/payments/${paymentId}/cashflow-treatment`,
       request
+    );
+  }
+
+  // --- EF-03: conciliación de gastos existentes con pagos de deuda ---
+
+  listReconciliationCandidates(
+    accountId: number,
+    debtId: number,
+    paymentId: number,
+    range: { from?: string | null; to?: string | null } = {}
+  ): Observable<ReconciliationCandidatesResponse> {
+    return this.api.get<ReconciliationCandidatesResponse>(
+      `/accounts/${accountId}/debts/${debtId}/payments/${paymentId}/reconciliation-candidates`,
+      { from: range.from, to: range.to }
+    );
+  }
+
+  listProposedPaymentReconciliationCandidates(
+    accountId: number,
+    debtId: number,
+    query: ProposedPaymentCandidatesQuery
+  ): Observable<ReconciliationCandidatesResponse> {
+    return this.api.get<ReconciliationCandidatesResponse>(
+      `/accounts/${accountId}/debts/${debtId}/payments/reconciliation-candidates`,
+      {
+        paymentDate: query.paymentDate,
+        capitalAmount: query.capitalAmount,
+        interestAmount: query.interestAmount,
+        paymentType: query.paymentType,
+        participantId: query.participantId,
+        from: query.from,
+        to: query.to
+      }
+    );
+  }
+
+  previewReconciliation(
+    accountId: number,
+    debtId: number,
+    paymentId: number,
+    request: ReconciliationPreviewRequest
+  ): Observable<ReconciliationPreview> {
+    return this.api.post<ReconciliationPreview, ReconciliationPreviewRequest>(
+      `/accounts/${accountId}/debts/${debtId}/payments/${paymentId}/reconciliation-preview`,
+      request
+    );
+  }
+
+  /** Vista previa para un pago que todavía no se registró (registro con gasto existente). */
+  previewDebtReconciliation(
+    accountId: number,
+    debtId: number,
+    request: DebtReconciliationPreviewRequest
+  ): Observable<ReconciliationPreview> {
+    return this.api.post<ReconciliationPreview, DebtReconciliationPreviewRequest>(
+      `/accounts/${accountId}/debts/${debtId}/payments/reconciliation-preview`,
+      request
+    );
+  }
+
+  reconcilePayment(
+    accountId: number,
+    debtId: number,
+    paymentId: number,
+    request: ReconcileExpenseRequest
+  ): Observable<DebtPaymentReconciliation> {
+    return this.api.put<DebtPaymentReconciliation, ReconcileExpenseRequest>(
+      `/accounts/${accountId}/debts/${debtId}/payments/${paymentId}/reconciled-expense`,
+      request
+    );
+  }
+
+  getPaymentReconciliation(accountId: number, debtId: number, paymentId: number): Observable<DebtPaymentReconciliation> {
+    return this.api.get<DebtPaymentReconciliation>(
+      `/accounts/${accountId}/debts/${debtId}/payments/${paymentId}/reconciled-expense`
+    );
+  }
+
+  unlinkPaymentReconciliation(
+    accountId: number,
+    debtId: number,
+    paymentId: number,
+    request: UnlinkReconciliationRequest
+  ): Observable<void> {
+    return this.api.post<void, UnlinkReconciliationRequest>(
+      `/accounts/${accountId}/debts/${debtId}/payments/${paymentId}/reconciled-expense/unlink`,
+      request
+    );
+  }
+
+  checkPossibleDuplicatePayment(
+    accountId: number,
+    debtId: number,
+    paymentDate: string,
+    amount: number
+  ): Observable<DuplicatePaymentCheckResponse> {
+    return this.api.get<DuplicatePaymentCheckResponse>(
+      `/accounts/${accountId}/debts/${debtId}/payments/duplicate-check`,
+      { paymentDate, amount }
     );
   }
 
