@@ -6,6 +6,7 @@ import { filter, take } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AuthStore } from '../auth/auth.store';
 import { GENERAL_DEBT_MESSAGES, GENERIC_ERROR_MESSAGE, interestOnlyMessage } from '../../features/debts/interest-only/interest-only-errors';
+import { receivableMessage } from '../../features/receivables/receivable-errors';
 import { reconciliationMessage } from '../../features/debts/reconciliation/reconciliation-messages';
 import { enumLabel } from '../../shared/ui/enum-labels';
 import { AccountStore } from '../state/account.store';
@@ -30,6 +31,11 @@ export function isHandledByDebtsPage(errorPath: string | undefined, url: string)
   const path = errorPath ?? '';
 
   return /\/debts(\/|\?|$)/.test(path) && !path.includes('/duplicate-check') && isDebtsRoute(url);
+}
+
+/** EF-06: los errores de Por cobrar se muestran junto a la acción en su propia página, no en el aviso global. */
+export function isHandledByReceivablesPage(errorPath: string | undefined, url: string): boolean {
+  return /\/(receivables|counterparties)(\/|\?|$)/.test(errorPath ?? '') && /\/receivables(\/|\?|#|$)/.test(url);
 }
 
 @Component({
@@ -121,6 +127,7 @@ export class PrivateLayoutComponent implements OnInit {
   /** Texto en español por código estable (EF-03 / EF-05); en Deudas un código desconocido muestra un texto genérico, no el inglés del servidor. */
   protected bannerMessage(error: { code: string; message: string; path?: string }): string {
     return (
+      (/\/(receivables|counterparties)(\/|\?|$)/.test(error.path ?? '') ? receivableMessage(error.code) : null) ??
       interestOnlyMessage(error.code) ??
       reconciliationMessage(error.code) ??
       (error.path?.includes('/debts') ? GENERAL_DEBT_MESSAGES[error.code] : undefined) ??
@@ -135,7 +142,7 @@ export class PrivateLayoutComponent implements OnInit {
   protected readonly bannerError = computed(() => {
     const error = this.errorStore.error();
 
-    return error && !isHandledByDebtsPage(error.path, this.currentUrl()) ? error : null;
+    return error && !isHandledByDebtsPage(error.path, this.currentUrl()) && !isHandledByReceivablesPage(error.path, this.currentUrl()) ? error : null;
   });
   protected readonly enumLabel = enumLabel;
   private readonly authService = inject(AuthService);
@@ -148,6 +155,7 @@ export class PrivateLayoutComponent implements OnInit {
     { label: 'Dashboard', segment: 'dashboard' },
     { label: 'Gastos', segment: 'expenses' },
     { label: 'Deudas', segment: 'debts' },
+    { label: 'Por cobrar', segment: 'receivables' },
     { label: 'Presupuestos', segment: 'budgets' },
     { label: 'Ingresos', segment: 'income' },
     { label: 'Catalogos', segment: 'catalogs' },
