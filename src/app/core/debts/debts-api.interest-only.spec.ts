@@ -47,7 +47,7 @@ describe('DebtsApiService EF-05', () => {
     expect(list.request.method).toBe('GET');
     list.flush([]);
 
-    service.createCapitalMovement(4, 9, { movementType: 'ADDITIONAL_DISBURSEMENT', amount: 20000000, cashEffect: 'NONE' }).subscribe();
+    service.createCapitalMovement(4, 9, { movementType: 'ADDITIONAL_DISBURSEMENT', amount: 20000000, cashEffect: 'NONE', idempotencyKey: 'key-0001-synthetic' }).subscribe();
     const create = httpTesting.expectOne(`${base}/9/capital-movements`);
     expect(create.request.method).toBe('POST');
     expect(create.request.body.cashEffect).toBe('NONE');

@@ -35,7 +35,7 @@ import { rememberFocus, restoreFocus } from '../../shared/ui/focus.utils';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
 import { CapitalMovementsComponent } from './interest-only/capital-movements.component';
 import { InterestSimulatorComponent } from './interest-only/interest-simulator.component';
-import { formatPercent, isInterestOnly, paymentKindText, percentToFraction } from './interest-only/interest-only.utils';
+import { formatPercent, isInterestOnly, movementDateText, paymentKindText, percentToFraction } from './interest-only/interest-only.utils';
 import { GENERAL_DEBT_MESSAGES, GENERIC_ERROR_MESSAGE, interestOnlyMessage } from './interest-only/interest-only-errors';
 import { ReconcileExpenseDialogComponent } from './reconciliation/reconcile-expense-dialog.component';
 import { ReconciliationDetailDialogComponent } from './reconciliation/reconciliation-detail-dialog.component';
@@ -171,6 +171,9 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
               <label class="field">
                 <span>Fecha del desembolso inicial {{ manualDebtForm.controls.initialPrincipalDatePrecision.value === 'APPROXIMATE' ? '(aproximada, opcional)' : '' }}</span>
                 <input type="date" formControlName="initialPrincipalDate">
+                @if (manualDebtForm.controls.initialPrincipalDatePrecision.value === 'APPROXIMATE') {
+                  <small class="sub">Aproximada: se mostrará solo el mes y el año.</small>
+                }
               </label>
             }
             <p class="hint wide"><strong>Sin plazo fijo.</strong> Solo pagas intereses periódicos y abonas a capital cuando quieras. El interés mensual estimado es informativo: no genera gastos ni movimientos.</p>
@@ -388,7 +391,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                 @if (debt.originatedOn) {
                   <div>
                     <dt>Fecha original del préstamo</dt>
-                    <dd>{{ debt.originatedOn }}</dd>
+                    <dd>{{ originalLoanDateText(debt) }}</dd>
                   </div>
                 }
                 <div>
@@ -1305,7 +1308,13 @@ export class DebtsPageComponent implements OnInit {
           restoreFocus(this.reclassifyTrigger);
           this.reclassifyError.set(null);
         },
-        error: () => this.reclassifyError.set(this.debtsStore.error()?.message ?? 'No se pudo cambiar el tratamiento de caja.')
+        error: () => {
+          const code = this.debtsStore.error()?.code;
+
+          // El mensaje queda junto al formulario: se descarta del panel superior para que aparezca una sola vez.
+          this.reclassifyError.set(code ? this.friendlyError(code, 'No se pudo cambiar el tratamiento de caja.') : 'No se pudo cambiar el tratamiento de caja.');
+          this.debtsStore.clearError();
+        }
       });
   }
 
@@ -1461,6 +1470,7 @@ export class DebtsPageComponent implements OnInit {
           if (this.debtsStore.error()?.code === 'RECONCILIATION_PREVIEW_STALE') {
             this.selectedReconciliation.set(null);
             this.paymentFormError.set('Los datos cambiaron, revise nuevamente el gasto seleccionado antes de registrar el pago.');
+            this.debtsStore.clearError();
           }
         }
       });
@@ -1635,6 +1645,16 @@ export class DebtsPageComponent implements OnInit {
   private debtFormTrigger: HTMLElement | null = null;
   private paymentFormTrigger: HTMLElement | null = null;
   private reclassifyTrigger: HTMLElement | null = null;
+
+  /**
+   * Fecha original del préstamo: si el desembolso inicial se registró con fecha aproximada no se muestra como día
+   * exacto, sino como mes y año (la precisión viene del movimiento INITIAL_PRINCIPAL ya cargado).
+   */
+  originalLoanDateText(debt: DebtResponseDto): string {
+    const initial = this.debtsStore.capitalMovements().find((movement) => movement.debtId === debt.id && movement.movementType === 'INITIAL_PRINCIPAL');
+
+    return initial?.datePrecision === 'APPROXIMATE' ? movementDateText(initial.movementDate ?? debt.originatedOn, 'APPROXIMATE') : (debt.originatedOn ?? '');
+  }
 
   friendlyError(code: string, fallback: string): string {
     const reconciliation = reconciliationMessage(code) ?? interestOnlyMessage(code);

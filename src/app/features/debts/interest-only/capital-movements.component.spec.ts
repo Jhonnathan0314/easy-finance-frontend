@@ -44,7 +44,7 @@ describe('CapitalMovementsComponent', () => {
     expect(content).toContain('Capital inicial');
     expect(content).toContain('Fecha desconocida');
     expect(content).toContain('Ampliación de capital');
-    expect(content).toContain('Fecha aproximada: 2025-12-01');
+    expect(content).toContain('Aprox. dic 2025');
     expect(content).toContain('Diciembre 2025');
     expect(content).toContain('Activo');
     expect(content).toContain('no genera ingreso ni movimiento de caja');

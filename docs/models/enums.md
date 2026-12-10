@@ -154,4 +154,6 @@ Four different concepts: record status (`status`: ACTIVE/CANCELLED), registered 
 
 `CapitalMovementType`: `INITIAL_PRINCIPAL`, `ADDITIONAL_DISBURSEMENT`. `CapitalMovementStatus`: `ACTIVE`, `CANCELLED`. `DatePrecision`: `EXACT`, `APPROXIMATE`, `UNKNOWN`. `DebtPaymentKind` (derived): `INTEREST_ONLY`, `CAPITAL_ONLY`, `MIXED`.
 
-`POST /accounts/{id}/debts/{debtId}/capital-movements` accepts an optional `idempotencyKey` (8-100 characters): same key and same content returns 200 with the existing movement; same key with different content returns 409 `CAPITAL_MOVEMENT_IDEMPOTENCY_CONFLICT`.
+`POST /accounts/{id}/debts/{debtId}/capital-movements` REQUIRES `idempotencyKey` (8-100 characters; a missing key returns 400 `VALIDATION_ERROR` with field `idempotencyKey`): same key and same content returns 200 with the existing movement; same key with different content returns 409 `CAPITAL_MOVEMENT_IDEMPOTENCY_CONFLICT`.
+
+Capital movement `cashEffect` is restricted to `NONE` in EF-05 (the database CHECK also enforces it); EF-09 will extend it for cash inflows. Debt analytics (`monthly-summary`, `debt-summary`, `debt-analytics`) report CURRENT balances and states at `generatedAt`, not the balance at the close of the queried period.

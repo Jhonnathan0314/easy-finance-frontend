@@ -509,6 +509,11 @@ export class DebtsStore {
     });
   }
 
+  /** Descarta el error del panel cuando un diálogo o formulario ya lo muestra junto a su acción (un solo mensaje por error). */
+  clearError(): void {
+    this.error.set(null);
+  }
+
   private handleError(error: unknown): Observable<never> {
     this.error.set(toApiError(error));
     return throwError(() => error);

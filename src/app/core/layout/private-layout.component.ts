@@ -1,6 +1,7 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { take } from 'rxjs';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, take } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
 import { AuthStore } from '../auth/auth.store';
@@ -14,6 +15,21 @@ import { ThemeService } from '../theme/theme.service';
 interface NavigationItem {
   label: string;
   segment: string | null;
+}
+
+function isDebtsRoute(url: string): boolean {
+  return /\/debts(\/|\?|#|$)/.test(url);
+}
+
+/**
+ * Los errores de las operaciones de deudas se muestran una sola vez, en la página de Deudas (panel con role="alert" o
+ * mensaje junto al formulario). La comprobación de posibles duplicados es una ayuda opcional sin mensaje propio, así que
+ * se queda en el aviso global.
+ */
+export function isHandledByDebtsPage(errorPath: string | undefined, url: string): boolean {
+  const path = errorPath ?? '';
+
+  return /\/debts(\/|\?|$)/.test(path) && !path.includes('/duplicate-check') && isDebtsRoute(url);
 }
 
 @Component({
@@ -67,7 +83,7 @@ interface NavigationItem {
           </div>
         </header>
 
-        @if (errorStore.error(); as error) {
+        @if (bannerError(); as error) {
           <section class="error-banner" role="alert">
             <strong class="error-text">{{ bannerMessage(error) }}</strong>
             <small class="error-ref">Código de referencia: {{ error.code }}</small>
@@ -112,9 +128,19 @@ export class PrivateLayoutComponent implements OnInit {
     );
   }
   protected readonly themeService = inject(ThemeService);
+
+  /** Ruta actual: la página de Deudas muestra sus propios errores junto a la acción, así que el aviso global no los repite. */
+  private readonly currentUrl = signal('');
+
+  protected readonly bannerError = computed(() => {
+    const error = this.errorStore.error();
+
+    return error && !isHandledByDebtsPage(error.path, this.currentUrl()) ? error : null;
+  });
   protected readonly enumLabel = enumLabel;
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly navigation: NavigationItem[] = [
     { label: 'Cuentas', segment: null },
@@ -130,6 +156,20 @@ export class PrivateLayoutComponent implements OnInit {
   ];
 
   ngOnInit(): void {
+    this.currentUrl.set(this.router.url);
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((event) => {
+        this.currentUrl.set(event.urlAfterRedirects);
+        // Un error de Deudas ya mostrado (o descartado) en su página no debe reaparecer como aviso global en otra pantalla.
+        const error = this.errorStore.error();
+        if (error && isHandledByDebtsPage(error.path, '/debts') && !isDebtsRoute(event.urlAfterRedirects)) {
+          this.errorStore.clear();
+        }
+      });
     this.accountStore.loadAccounts().pipe(take(1)).subscribe({ error: () => undefined });
   }
 

@@ -1,4 +1,4 @@
-import { interestOnlyErrorMessage, formatPercent, fractionToPercent, isInterestOnly, movementDateText, paymentKindText, percentToFraction } from './interest-only.utils';
+import { interestOnlyErrorMessage, formatPercent, fractionToPercent, isInterestOnly, monthYearText, movementDateText, paymentKindText, percentToFraction } from './interest-only.utils';
 import { enumLabel } from '../../../shared/ui/enum-labels';
 
 describe('interest-only utils', () => {
@@ -44,10 +44,32 @@ describe('interest-only utils', () => {
 
   it('describes movement dates according to their precision', () => {
     expect(movementDateText('2025-12-10', 'EXACT')).toBe('2025-12-10');
-    expect(movementDateText('2025-12-01', 'APPROXIMATE')).toBe('Fecha aproximada: 2025-12-01');
+    expect(movementDateText('2025-12-01', 'APPROXIMATE')).toBe('Aprox. dic 2025');
     expect(movementDateText(null, 'APPROXIMATE')).toBe('Fecha aproximada');
     expect(movementDateText(null, 'UNKNOWN')).toBe('Fecha desconocida');
     expect(movementDateText('2025-12-01', 'UNKNOWN')).toBe('Fecha desconocida');
+  });
+
+  it('never presents an approximate date as an exact day (month and year only) nor invents one for UNKNOWN', () => {
+    // Aproximada: mes y año, sin el día, sea cual sea el día que llegue.
+    expect(movementDateText('2025-12-01', 'APPROXIMATE')).toBe('Aprox. dic 2025');
+    expect(movementDateText('2026-03-17', 'APPROXIMATE')).toBe('Aprox. mar 2026');
+    expect(movementDateText('2024-01-31', 'APPROXIMATE')).not.toMatch(/\d{4}-\d{2}-\d{2}|\b31\b/);
+    expect(movementDateText('fecha-rota', 'APPROXIMATE')).toBe('Fecha aproximada');
+    // Exacta: día completo.
+    expect(movementDateText('2025-12-10', 'EXACT')).toBe('2025-12-10');
+    expect(movementDateText('2024-02-29', 'EXACT')).toBe('2024-02-29');
+    // Desconocida: nunca una fecha, aunque el servidor envíe una.
+    expect(movementDateText(null, 'UNKNOWN')).toBe('Fecha desconocida');
+    expect(movementDateText('2025-12-01', 'UNKNOWN')).toBe('Fecha desconocida');
+    expect(movementDateText(undefined, undefined)).toBe('Fecha desconocida');
+  });
+
+  it('converts ISO dates to «mmm aaaa» without timezone drift', () => {
+    expect(monthYearText('2025-12-01')).toBe('dic 2025');
+    expect(monthYearText('2025-01-31')).toBe('ene 2025');
+    expect(monthYearText('2025-13-01')).toBeNull();
+    expect(monthYearText(null)).toBeNull();
   });
 
   it('labels payment kinds and EF-05 enums in Spanish', () => {

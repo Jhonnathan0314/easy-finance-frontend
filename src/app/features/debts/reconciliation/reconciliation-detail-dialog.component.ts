@@ -154,6 +154,7 @@ export class ReconciliationDetailDialogComponent implements OnInit, OnDestroy {
         next: () => this.unlinked.emit(),
         error: (error: unknown) => {
           this.errorMessage.set(apiErrorMessage(error, 'No fue posible desvincular la conciliación.'));
+          this.debtsStore.clearError();
 
           if (apiErrorCode(error) === 'RECONCILIATION_LINK_STALE') {
             this.reason.set('');

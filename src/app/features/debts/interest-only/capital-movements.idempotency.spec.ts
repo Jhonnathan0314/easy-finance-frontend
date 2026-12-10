@@ -129,6 +129,85 @@ describe('CapitalMovementsComponent idempotency, keyboard and focus', () => {
     });
   });
 
+  describe('idempotencyKey is mandatory (never a request without it)', () => {
+    const sentKeys = () => api.createCapitalMovement.calls.allArgs().map((args) => args[2].idempotencyKey);
+
+    it('always sends a non-empty key: first submit, retry after an error, and after reopening the form', () => {
+      api.createCapitalMovement.and.returnValues(throwError(() => ({ status: 503 })), throwError(() => ({ status: 503 })), of(created), of(created));
+      openAndFill();
+      click('Confirmar ampliación');
+      click('Continuar');
+      click('Confirmar ampliación');
+      click('Continuar');
+      click('Confirmar ampliación');
+      openAndFill();
+      click('Confirmar ampliación');
+
+      const keys = sentKeys();
+      expect(keys.length).toBe(4);
+      keys.forEach((key) => {
+        expect(typeof key).toBe('string');
+        expect((key as string).length).toBeGreaterThanOrEqual(8);
+        expect((key as string).length).toBeLessThanOrEqual(100);
+      });
+    });
+
+    it('still sends a key if the stored one was lost', () => {
+      openAndFill();
+      (component as unknown as { idempotencyKey: string }).idempotencyKey = '';
+      click('Confirmar ampliación');
+
+      expect(sentKeys()[0]).toBeTruthy();
+    });
+
+    it('shows a clear Spanish message for a 400 VALIDATION_ERROR about idempotencyKey', () => {
+      api.createCapitalMovement.and.returnValue(
+        throwError(() => ({ status: 400, error: { code: 'VALIDATION_ERROR', message: 'Validation failed', details: [{ field: 'idempotencyKey', message: 'must not be blank' }] } }))
+      );
+      openAndFill();
+      click('Confirmar ampliación');
+
+      expect(el().textContent).toContain('No se pudo identificar la solicitud. Cierra el formulario y vuelve a intentarlo.');
+      expect(el().textContent).not.toContain('must not be blank');
+    });
+  });
+
+  describe('approximate dates are not shown as exact days', () => {
+    it('confirmation shows «Aprox. mes año» for an approximate date, the full day for exact and «Fecha desconocida» otherwise', () => {
+      click('Registrar ampliación de capital');
+      component.form.patchValue({ amount: 5000, datePrecision: 'APPROXIMATE', movementDate: '2025-12-01' });
+      fixture.detectChanges();
+      click('Continuar');
+      expect(el().querySelector('.confirm-date')?.textContent).toContain('Aprox. dic 2025');
+      expect(el().querySelector('.confirm-date')?.textContent).not.toContain('2025-12-01');
+
+      click('Editar');
+      component.form.patchValue({ datePrecision: 'EXACT', movementDate: '2025-12-10' });
+      fixture.detectChanges();
+      click('Continuar');
+      expect(el().querySelector('.confirm-date')?.textContent).toContain('2025-12-10');
+
+      click('Editar');
+      component.form.patchValue({ datePrecision: 'UNKNOWN' });
+      fixture.detectChanges();
+      click('Continuar');
+      expect(el().querySelector('.confirm-date')?.textContent).toContain('Fecha desconocida');
+    });
+
+    it('the history never contains the ISO day of an approximate movement', () => {
+      expect(el().textContent).toContain('Aprox. dic 2025');
+      expect(el().textContent).not.toContain('2025-12-01');
+    });
+
+    it('explains in the form that an approximate date is shown as month and year', () => {
+      click('Registrar ampliación de capital');
+      component.form.patchValue({ datePrecision: 'APPROXIMATE' });
+      fixture.detectChanges();
+
+      expect(el().textContent).toContain('se mostrará solo el mes y el año');
+    });
+  });
+
   describe('double submission guard', () => {
     it('disables the confirm button while the request is in flight and ignores a second click', () => {
       const pending = new Subject<CreateCapitalMovementResponse>();

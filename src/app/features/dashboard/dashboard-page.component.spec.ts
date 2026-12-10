@@ -12,6 +12,7 @@ import {
   CashflowResponseDto,
   CashflowSummaryResponseDto,
   CategoryBreakdownResponseDto,
+  DebtAnalyticsResponse,
   ExpenseSummaryResponseDto,
   PaymentMethodBreakdownResponseDto,
   PaymentMethodTypeBreakdownResponseDto
@@ -116,6 +117,7 @@ describe('DashboardPageComponent', () => {
       expensesByPaymentMethodType?: PaymentMethodTypeBreakdownResponseDto | null;
       incomesByCategory?: CategoryBreakdownResponseDto | null;
       budgetVsExpensesByCategory?: BudgetVsExpensesByCategoryItemDto[] | null;
+      debtAnalytics?: DebtAnalyticsResponse | null;
       error?: ApiErrorResponse | null;
       empty?: boolean;
       archived?: boolean;
@@ -179,6 +181,7 @@ describe('DashboardPageComponent', () => {
                 ? options.budgetVsExpensesByCategory ?? null
                 : budgetVsExpensesByCategory
             ),
+            debtAnalytics: signal(options.debtAnalytics ?? null),
             filters: signal(defaultFilters),
             loading: signal(false),
             error: signal(options.error ?? null),
@@ -414,6 +417,26 @@ describe('DashboardPageComponent', () => {
 
     expect(fixture.nativeElement.querySelector('.filter-chip')).toBeNull();
     expect(store.applyFilters).toHaveBeenCalledWith(1, jasmine.objectContaining({ participantId: null }));
+  });
+
+  it('labels debt balances as CURRENT (today), not as the balance at the end of the queried period', () => {
+    const debtAnalytics: DebtAnalyticsResponse = {
+      accountId: 1, from: '2026-01-01', to: '2026-01-31', groupBy: 'MONTH', state: 'ALL',
+      summary: { originalAmount: 5000000, remainingAmount: 3000000, capitalPaid: 1000000, interestPaid: 100000, totalPaid: 1100000, activeDebtsCount: 2, paidDebtsCount: 1, cancelledDebtsCount: 0, debtsCount: 3 },
+      periods: [],
+      debts: [{ debtId: 1, name: 'Prestamo sintetico', state: 'ACTIVE', originalAmount: 5000000, capitalPaid: 1000000, interestPaid: 100000, totalPaid: 1100000, remainingAmount: 3000000, paidPercentage: 20, paymentsCount: 2 }],
+      generatedAt: '2026-05-15T12:00:00Z'
+    };
+    const fixture = configure({ debtAnalytics });
+
+    clickTab(fixture, 'Deudas');
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Saldo pendiente actual');
+    expect(text).toContain('A hoy; no es el saldo al cierre del período consultado.');
+    expect(text).toContain('Saldo actual');
+    expect(text).toContain('Estado actual: activas 2');
+    expect(text).not.toMatch(/Saldo pendiente(?! actual)/);
   });
 
   it('shows expense breakdowns in the expenses tab', () => {

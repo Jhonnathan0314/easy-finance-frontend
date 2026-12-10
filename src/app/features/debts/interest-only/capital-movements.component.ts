@@ -118,6 +118,9 @@ import { interestOnlyErrorMessage, movementDateText, newIdempotencyKey } from '.
               <label class="field">
                 <span>Fecha {{ form.controls.datePrecision.value === 'EXACT' ? '' : '(aproximada, opcional)' }}</span>
                 <input type="date" formControlName="movementDate">
+                @if (form.controls.datePrecision.value === 'APPROXIMATE') {
+                  <small class="meta">Aproximada: se mostrará solo el mes y el año.</small>
+                }
               </label>
             }
             <label class="field wide">
@@ -134,6 +137,7 @@ import { interestOnlyErrorMessage, movementDateText, newIdempotencyKey } from '.
               <div class="confirm-box wide" role="alertdialog" aria-labelledby="cm-confirm-title" aria-describedby="cm-confirm-desc">
                 <strong id="cm-confirm-title">Confirmar ampliación</strong>
                 <p id="cm-confirm-desc">Se registrará una ampliación histórica de {{ form.controls.amount.value | currency: 'COP':'symbol-narrow':'1.0-0' }}. Aumenta el capital prestado y el pendiente; no genera ingreso ni movimiento de caja.</p>
+                <p class="meta confirm-date">{{ confirmDateText() }}</p>
                 <div class="actions">
                   <button class="button btn-success btn-sm" type="button" [disabled]="submitting() || store.isSaving()" (click)="confirmCreate()">{{ submitting() ? 'Guardando…' : 'Confirmar ampliación' }}</button>
                   <button class="button secondary btn-sm cm-edit" type="button" [disabled]="submitting() || store.isSaving()" (click)="backToEdit()">Editar</button>
@@ -231,6 +235,13 @@ export class CapitalMovementsComponent {
     return enumLabel(movement.movementType);
   }
 
+  /** Fecha que se enviará, según la precisión elegida (aproximada sin día; desconocida sin fecha). */
+  confirmDateText(): string {
+    const raw = this.form.getRawValue();
+
+    return movementDateText(raw.datePrecision === 'UNKNOWN' ? null : raw.movementDate || null, raw.datePrecision);
+  }
+
   dateText(movement: CapitalMovementResponse): string {
     return movementDateText(movement.movementDate, movement.datePrecision);
   }
@@ -305,6 +316,8 @@ export class CapitalMovementsComponent {
     }
 
     const raw = this.form.getRawValue();
+    // La clave es obligatoria en el contrato: nunca se envía una petición sin ella.
+    this.idempotencyKey ||= newIdempotencyKey();
     const request: CreateCapitalMovementRequest = {
       movementType: 'ADDITIONAL_DISBURSEMENT',
       amount: Number(raw.amount),

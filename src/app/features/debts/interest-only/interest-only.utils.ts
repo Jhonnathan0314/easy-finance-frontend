@@ -40,14 +40,29 @@ export function formatPercent(fraction: number | null | undefined): string {
   return `${formatted} %`;
 }
 
-/** Fecha de un movimiento según su precisión (nunca inventa una fecha). */
+const MONTHS_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/** «2025-12-01» -> «dic 2025» (sin el día, para no sugerir una fecha exacta); null si el texto no es una fecha ISO. */
+export function monthYearText(date: string | null | undefined): string | null {
+  const match = /^(\d{4})-(\d{2})(?:-\d{2})?/.exec(date ?? '');
+  const month = match ? Number(match[2]) : 0;
+
+  return match && month >= 1 && month <= 12 ? `${MONTHS_ES[month - 1]} ${match[1]}` : null;
+}
+
+/**
+ * Fecha de un movimiento según su precisión (nunca inventa una fecha ni muestra el día de una fecha aproximada):
+ * exacta -> día completo; aproximada -> «Aprox. dic 2025» (mes y año); desconocida -> «Fecha desconocida».
+ */
 export function movementDateText(date: string | null | undefined, precision: DatePrecision | null | undefined): string {
   if (precision === 'UNKNOWN' || (!date && precision !== 'APPROXIMATE')) {
     return 'Fecha desconocida';
   }
 
   if (precision === 'APPROXIMATE') {
-    return date ? `Fecha aproximada: ${date}` : 'Fecha aproximada';
+    const approximate = monthYearText(date);
+
+    return approximate ? `Aprox. ${approximate}` : 'Fecha aproximada';
   }
 
   return date ?? 'Fecha desconocida';

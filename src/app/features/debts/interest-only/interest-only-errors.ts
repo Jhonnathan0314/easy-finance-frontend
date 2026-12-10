@@ -51,8 +51,26 @@ export function interestOnlyMessage(code: string | null | undefined): string | n
 }
 
 /** Mensaje en español para un error HTTP: código EF-05 o EF-03 conocido; si no, el texto de respaldo (siempre en español). */
+export const IDEMPOTENCY_KEY_MISSING_MESSAGE = 'No se pudo identificar la solicitud. Cierra el formulario y vuelve a intentarlo.';
+
+/** 400 VALIDATION_ERROR cuyo detalle apunta a `idempotencyKey` (clave obligatoria ausente o inválida). */
+function isIdempotencyKeyValidationError(error: unknown, code: string | null): boolean {
+  if (code !== 'VALIDATION_ERROR') {
+    return false;
+  }
+
+  const body = (error as { error?: { details?: { field?: unknown; message?: unknown }[] | null; message?: unknown } } | null)?.error;
+  const fields = Array.isArray(body?.details) ? body.details.map((detail) => String(detail?.field ?? '')) : [];
+
+  return fields.some((field) => /idempotencyKey/i.test(field)) || (fields.length === 0 && /idempotencyKey/i.test(String(body?.message ?? '')));
+}
+
 export function interestOnlyErrorMessage(error: unknown, fallback: string): string {
   const code = apiErrorCode(error);
+
+  if (isIdempotencyKeyValidationError(error, code)) {
+    return IDEMPOTENCY_KEY_MISSING_MESSAGE;
+  }
 
   return interestOnlyMessage(code) ?? reconciliationMessage(code) ?? (code ? COMMON_DEBT_MESSAGES[code] ?? GENERAL_DEBT_MESSAGES[code] : undefined) ?? fallback;
 }

@@ -62,4 +62,14 @@ describe('EF-05 error translations', () => {
   it('still translates EF-03 reconciliation codes through the same function', () => {
     expect(interestOnlyErrorMessage({ error: { code: 'RECONCILIATION_LINK_STALE' } }, 'x')).toContain('conciliación');
   });
+
+  it('maps a 400 VALIDATION_ERROR about idempotencyKey to a clear message without breaking the generic VALIDATION_ERROR text', () => {
+    const idem = { status: 400, error: { code: 'VALIDATION_ERROR', message: 'Validation failed', details: [{ field: 'idempotencyKey', message: 'must not be blank' }] } };
+    const other = { status: 400, error: { code: 'VALIDATION_ERROR', message: 'Validation failed', details: [{ field: 'amount', message: 'must be positive' }] } };
+
+    expect(interestOnlyErrorMessage(idem, 'x')).toBe('No se pudo identificar la solicitud. Cierra el formulario y vuelve a intentarlo.');
+    expect(interestOnlyErrorMessage({ status: 400, error: { code: 'VALIDATION_ERROR', message: 'idempotencyKey is required' } }, 'x')).toContain('No se pudo identificar la solicitud');
+    expect(interestOnlyErrorMessage(other, 'x')).toBe('Revisa los datos del formulario e inténtalo de nuevo.');
+    expect(interestOnlyErrorMessage({ status: 400, error: { code: 'CAPITAL_MOVEMENT_DATE_INVALID', message: 'x', details: [{ field: 'idempotencyKey', message: 'x' }] } }, 'y')).toContain('fecha');
+  });
 });

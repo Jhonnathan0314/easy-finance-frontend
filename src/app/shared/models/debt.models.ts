@@ -198,10 +198,10 @@ export interface CreateCapitalMovementRequest {
   cashEffect?: 'NONE';
   notes?: string | null;
   /**
-   * Opcional, 8–100 caracteres. Misma clave + mismo contenido => 200 con el movimiento existente (sin duplicar);
+   * OBLIGATORIA, 8–100 caracteres (el backend responde 400 VALIDATION_ERROR si falta). Misma clave + mismo contenido => 200 con el movimiento existente (sin duplicar);
    * misma clave con contenido distinto => 409 CAPITAL_MOVEMENT_IDEMPOTENCY_CONFLICT.
    */
-  idempotencyKey?: string | null;
+  idempotencyKey: string;
 }
 
 export interface CreateCapitalMovementResponse {

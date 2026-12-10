@@ -75,7 +75,7 @@ describe('DebtsStore EF-05', () => {
     api.createCapitalMovement.and.returnValue(of({ movement: { ...movement, id: 2, movementType: 'ADDITIONAL_DISBURSEMENT', amount: 20000000 }, debt: updated }));
     store.loadDebts(10).subscribe();
 
-    store.createCapitalMovement(10, 5, { movementType: 'ADDITIONAL_DISBURSEMENT', amount: 20000000, cashEffect: 'NONE' }).subscribe();
+    store.createCapitalMovement(10, 5, { movementType: 'ADDITIONAL_DISBURSEMENT', amount: 20000000, cashEffect: 'NONE', idempotencyKey: 'key-0001-synthetic' }).subscribe();
 
     expect(store.selectedDebt()).toEqual(updated);
     expect(store.debts()[0]).toEqual(updated);
@@ -89,7 +89,7 @@ describe('DebtsStore EF-05', () => {
     api.createCapitalMovement.and.returnValue(throwError(() => error));
     let received: unknown;
 
-    store.createCapitalMovement(10, 5, { movementType: 'ADDITIONAL_DISBURSEMENT', amount: 1 }).subscribe({ error: (e) => (received = e) });
+    store.createCapitalMovement(10, 5, { movementType: 'ADDITIONAL_DISBURSEMENT', amount: 1, idempotencyKey: 'key-0002-synthetic' }).subscribe({ error: (e) => (received = e) });
 
     expect(received).toBe(error);
     expect(store.error()).toBeNull();
