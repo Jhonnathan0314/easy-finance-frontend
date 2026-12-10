@@ -7,6 +7,7 @@ import {
   CashflowResponseDto,
   CashflowSummaryResponseDto,
   CategoryBreakdownResponseDto,
+  DebtAnalyticsResponseDto,
   ExpenseSummaryResponseDto,
   PaymentMethodBreakdownResponseDto,
   PaymentMethodTypeBreakdownResponseDto
@@ -37,6 +38,7 @@ describe('AnalyticsStore', () => {
     totalDebtPaymentOutflow: 200000,
     totalOutflow: 700000,
     netCashflow: 2300000,
+    totalDebtPaymentAlreadyWithheld: 0,
     generatedAt: '2026-05-14T00:00:00Z'
   };
   const expenseSummary: ExpenseSummaryResponseDto = {
@@ -108,6 +110,18 @@ describe('AnalyticsStore', () => {
     items: budgetVsExpensesByCategory
   };
 
+  const debtAnalytics: DebtAnalyticsResponseDto = {
+    accountId: 1,
+    from: '2026-05-01',
+    to: '2026-05-31',
+    groupBy: 'WEEK',
+    state: 'ACTIVE',
+    summary: { originalAmount: 1000, remainingAmount: 900, capitalPaid: 100, interestPaid: 0, totalPaid: 100, activeDebtsCount: 1, paidDebtsCount: 0, cancelledDebtsCount: 0, debtsCount: 1 },
+    periods: [],
+    debts: [],
+    generatedAt: '2026-05-31T00:00:00Z'
+  };
+
   let service: jasmine.SpyObj<AnalyticsApiService>;
   let store: AnalyticsStore;
 
@@ -121,7 +135,8 @@ describe('AnalyticsStore', () => {
       'getExpensesByPaymentMethod',
       'getExpensesByPaymentMethodType',
       'getIncomesByCategory',
-      'getBudgetVsExpensesByCategory'
+      'getBudgetVsExpensesByCategory',
+      'getDebtAnalytics'
     ]);
     service.getCashflowSummary.and.returnValue(of(cashflowSummary));
     service.getExpenseSummary.and.returnValue(of(expenseSummary));
@@ -131,6 +146,7 @@ describe('AnalyticsStore', () => {
     service.getExpensesByPaymentMethodType.and.returnValue(of(expensesByPaymentMethodType));
     service.getIncomesByCategory.and.returnValue(of(incomesByCategory));
     service.getBudgetVsExpensesByCategory.and.returnValue(of(budgetVsExpensesByCategoryResponse));
+    service.getDebtAnalytics.and.returnValue(of(debtAnalytics));
 
     TestBed.configureTestingModule({
       providers: [AnalyticsStore, { provide: AnalyticsApiService, useValue: service }]
@@ -151,6 +167,8 @@ describe('AnalyticsStore', () => {
       expect(store.expensesByPaymentMethodType()).toEqual(expensesByPaymentMethodType);
       expect(store.incomesByCategory()).toEqual(incomesByCategory);
       expect(store.budgetVsExpensesByCategory()).toEqual(budgetVsExpensesByCategory);
+      expect(store.debtAnalytics()).toEqual(debtAnalytics);
+      expect(service.getDebtAnalytics).toHaveBeenCalledWith(1, '2026-05-01', '2026-05-31', 'WEEK', store.filters());
       expect(service.getCashflow).toHaveBeenCalledWith(1, '2026-05-01', '2026-05-31', 'WEEK', store.filters());
       expect(service.getExpensesByPaymentMethodType).toHaveBeenCalledWith(
         1,

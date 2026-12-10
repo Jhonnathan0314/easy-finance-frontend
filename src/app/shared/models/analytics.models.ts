@@ -4,7 +4,10 @@ export interface MonthlySummaryResponse {
   month: number;
   totalIncome: number;
   totalExpenses: number;
+  /** Ingresos - todos los gastos activos (concepto contable, sin cambios). */
   netBalance: number;
+  /** Ingresos - salidas de caja registradas. No es un saldo bancario real. */
+  netCashBalance: number;
   totalDebtRemaining: number;
   totalDebtPaidInMonth: number;
   activeDebtsCount: number;
@@ -52,6 +55,8 @@ export interface CashflowSummaryResponse {
   totalDebtPaymentOutflow: number;
   totalOutflow: number;
   netCashflow: number;
+  /** Pagos de deuda ya descontados del ingreso: no restan del neto, pero siguen en los indicadores de deuda. */
+  totalDebtPaymentAlreadyWithheld: number;
   generatedAt: string;
 }
 

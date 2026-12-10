@@ -1,5 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { take } from 'rxjs';
@@ -13,6 +14,7 @@ import {
   AccountMemberResponseDto,
   CategoryResponseDto,
   CreateManualDebtRequest,
+  DebtPaymentCashflowTreatment,
   DebtPaymentResponseDto,
   DebtPaymentStatus,
   DebtPaymentType,
@@ -309,6 +311,14 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                 }
                 @if (!editingPayment()) {
                 <label class="checkbox-field wide">
+                  <input type="checkbox" formControlName="alreadyWithheld">
+                  <span>Este pago ya fue descontado de mis ingresos</span>
+                </label>
+                <p class="hint wide">Activa esta opción si el importe del pago fue descontado antes de recibir el ingreso que registraste en Easy Finance, como ocurre con una libranza descontada de nómina.</p>
+                @if (paymentForm.controls.alreadyWithheld.value) {
+                  <p class="hint wide">El pago actualizará la deuda, pero no se contabilizará nuevamente como salida de caja. Por eso no se puede crear un gasto asociado.</p>
+                }
+                <label class="checkbox-field wide">
                   <input type="checkbox" formControlName="createExpense">
                   <span>Crear gasto asociado</span>
                 </label>
@@ -407,8 +417,12 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                     </div>
                     <div class="payment-row-side">
                       <strong>{{ payment.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                      @if (payment.cashflowTreatment === 'ALREADY_WITHHELD') {
+                        <span class="payment-breakdown">Ya descontado de ingresos</span>
+                      }
                       @if (canAdjustPayment(debt, payment)) {
                         <div class="payment-row-actions">
+                          <button type="button" [disabled]="debtsStore.isSaving()" (click)="startReclassify(payment)">Cambiar tratamiento de caja</button>
                           <button class="btn-info" type="button" [disabled]="debtsStore.isSaving()" (click)="startEditPayment(payment)">Editar</button>
                           <button type="button" class="danger btn-danger" [disabled]="debtsStore.isSaving()" (click)="deletePayment(payment)">Eliminar</button>
                         </div>
@@ -422,6 +436,49 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
           </aside>
         }
       </div>
+      @if (reclassifyingPayment(); as payment) {
+        <div class="modal-backdrop" (click)="closeReclassify()">
+          <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="reclassify-title" (click)="$event.stopPropagation()">
+            <h2 id="reclassify-title">Cambiar tratamiento de caja</h2>
+            <dl class="reclassify-summary">
+              <div><dt>Fecha del pago</dt><dd>{{ payment.paymentDate }}</dd></div>
+              <div><dt>Importe total</dt><dd>{{ payment.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+              <div><dt>Tratamiento actual</dt><dd>{{ treatmentLabel(payment.cashflowTreatment) }}</dd></div>
+            </dl>
+            <form [formGroup]="reclassifyForm" (ngSubmit)="confirmReclassify()">
+              <label class="field">
+                <span>Nuevo tratamiento</span>
+                <select formControlName="cashflowTreatment">
+                  <option value="CASH_OUTFLOW">{{ treatmentLabel('CASH_OUTFLOW') }}</option>
+                  <option value="ALREADY_WITHHELD" [disabled]="payment.hasAssociatedExpense">{{ treatmentLabel('ALREADY_WITHHELD') }}</option>
+                </select>
+              </label>
+              @if (payment.hasAssociatedExpense) {
+                <p class="hint">No se puede marcar como "ya descontado" porque este pago tiene un gasto asociado activo: se contaría dos veces.</p>
+              }
+              <p class="hint">
+                "Salida de caja" resta el pago del neto de caja. "Ya descontado de mis ingresos" no lo resta de nuevo (el ingreso registrado ya viene sin ese importe).
+                Cambia solo los análisis de caja; los indicadores de deuda y el presupuesto no cambian.
+              </p>
+              <label class="field">
+                <span>Motivo (5 a 500 caracteres)</span>
+                <textarea rows="3" maxlength="500" formControlName="reason"></textarea>
+              </label>
+              @if (reclassifyForm.controls.reason.touched && reclassifyForm.controls.reason.invalid) {
+                <p class="form-error">El motivo es obligatorio y debe tener entre 5 y 500 caracteres.</p>
+              }
+              <p class="hint"><strong>Esta operación no modifica el capital, los intereses ni el saldo pendiente.</strong></p>
+              @if (reclassifyError(); as message) {
+                <p class="form-error" role="alert">{{ message }}</p>
+              }
+              <div class="form-actions">
+                <button class="button btn-success" type="submit" [disabled]="reclassifyForm.invalid || debtsStore.isSaving()">Confirmar cambio</button>
+                <button type="button" [disabled]="debtsStore.isSaving()" (click)="closeReclassify()">Cancelar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
     </section>
   `
 })
@@ -433,6 +490,7 @@ export class DebtsPageComponent implements OnInit {
   private readonly accountsApi = inject(AccountsApiService);
   private readonly catalogsApi = inject(CatalogsApiService);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
 
   readonly accountId = computed(() => this.accountStore.selectedAccountId() ?? 0);
@@ -444,6 +502,12 @@ export class DebtsPageComponent implements OnInit {
   readonly editingPayment = signal<DebtPaymentResponseDto | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly paymentFormError = signal<string | null>(null);
+  readonly reclassifyingPayment = signal<DebtPaymentResponseDto | null>(null);
+  readonly reclassifyError = signal<string | null>(null);
+  readonly reclassifyForm = this.fb.group({
+    cashflowTreatment: ['ALREADY_WITHHELD' as DebtPaymentCashflowTreatment, [Validators.required]],
+    reason: ['', [Validators.required, reasonLengthValidator]]
+  });
   readonly expenseCategories = signal<CategoryResponseDto[]>([]);
   readonly paymentMethods = signal<PaymentMethodResponseDto[]>([]);
   readonly accountMembers = signal<AccountMemberResponseDto[]>([]);
@@ -501,6 +565,7 @@ export class DebtsPageComponent implements OnInit {
       paymentDate: [today(), [Validators.required]],
       notes: ['', [Validators.maxLength(1000)]],
       createExpense: [false],
+      alreadyWithheld: [false],
       categoryId: [0],
       paymentMethodId: [0],
       expenseDescription: ['', [Validators.maxLength(500)]]
@@ -509,6 +574,15 @@ export class DebtsPageComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    this.paymentForm.controls.alreadyWithheld.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((withheld) => {
+      const createExpense = this.paymentForm.controls.createExpense;
+      if (withheld) {
+        createExpense.setValue(false);
+        createExpense.disable();
+      } else {
+        createExpense.enable();
+      }
+    });
     this.loadCatalogs();
     this.loadMembers();
     this.patchFilterForms(this.debtsStore.loadPersistedFilters(this.accountId()));
@@ -644,11 +718,74 @@ export class DebtsPageComponent implements OnInit {
       paymentDate: today(),
       notes: '',
       createExpense: false,
+      alreadyWithheld: false,
       categoryId: 0,
       paymentMethodId: 0,
       expenseDescription: ''
     });
+    this.paymentForm.controls.createExpense.enable();
     this.showPaymentForm.set(true);
+  }
+
+  treatmentLabel(treatment: DebtPaymentCashflowTreatment | undefined): string {
+    return treatment === 'ALREADY_WITHHELD' ? 'Ya descontado de mis ingresos' : 'Salida de caja';
+  }
+
+  startReclassify(payment: DebtPaymentResponseDto): void {
+    const debt = this.selectedDebt();
+
+    if (!debt || !this.canAdjustPayment(debt, payment)) {
+      return;
+    }
+
+    const current = payment.cashflowTreatment ?? 'CASH_OUTFLOW';
+    this.reclassifyError.set(null);
+    this.reclassifyForm.reset({
+      cashflowTreatment: current === 'ALREADY_WITHHELD' ? 'CASH_OUTFLOW' : payment.hasAssociatedExpense ? 'CASH_OUTFLOW' : 'ALREADY_WITHHELD',
+      reason: ''
+    });
+    this.reclassifyingPayment.set(payment);
+  }
+
+  closeReclassify(): void {
+    if (this.debtsStore.isSaving()) {
+      return;
+    }
+
+    this.reclassifyingPayment.set(null);
+    this.reclassifyError.set(null);
+  }
+
+  confirmReclassify(): void {
+    const debt = this.selectedDebt();
+    const payment = this.reclassifyingPayment();
+
+    if (!debt || !payment || this.reclassifyForm.invalid || !this.canAdjustPayment(debt, payment)) {
+      this.reclassifyForm.markAllAsTouched();
+      return;
+    }
+
+    const raw = this.reclassifyForm.getRawValue();
+
+    if (raw.cashflowTreatment === 'ALREADY_WITHHELD' && payment.hasAssociatedExpense) {
+      this.reclassifyError.set('Un pago con gasto asociado activo no puede marcarse como ya descontado.');
+      return;
+    }
+
+    this.debtsStore
+      .reclassifyPaymentCashflowTreatment(this.accountId(), debt.id, payment.id, {
+        cashflowTreatment: raw.cashflowTreatment,
+        reason: raw.reason.trim()
+      })
+      .pipe(take(1))
+      .subscribe({
+        next: () => {
+          this.successMessage.set('Tratamiento de caja actualizado.');
+          this.reclassifyingPayment.set(null);
+          this.reclassifyError.set(null);
+        },
+        error: () => this.reclassifyError.set(this.debtsStore.error()?.message ?? 'No se pudo cambiar el tratamiento de caja.')
+      });
   }
 
   startEditPayment(payment: DebtPaymentResponseDto): void {
@@ -668,6 +805,7 @@ export class DebtsPageComponent implements OnInit {
       paymentDate: payment.paymentDate,
       notes: payment.notes ?? '',
       createExpense: false,
+      alreadyWithheld: false,
       categoryId: 0,
       paymentMethodId: 0,
       expenseDescription: ''
@@ -736,10 +874,11 @@ export class DebtsPageComponent implements OnInit {
       interestAmount,
       paymentDate: raw.paymentDate,
       notes: raw.notes || null,
-      createExpense: raw.createExpense
+      createExpense: raw.alreadyWithheld ? false : raw.createExpense,
+      cashflowTreatment: raw.alreadyWithheld ? 'ALREADY_WITHHELD' : 'CASH_OUTFLOW'
     };
 
-    if (raw.createExpense) {
+    if (request.createExpense) {
       request.categoryId = raw.categoryId;
       request.paymentMethodId = raw.paymentMethodId;
       request.expenseDescription = raw.expenseDescription.trim();
@@ -982,6 +1121,12 @@ export function debtPaymentAmountValidator(control: AbstractControl): Validation
   const interestAmount = paymentType === 'CAPITAL_PAYMENT' ? 0 : Number(control.get('interestAmount')?.value) || 0;
 
   return capitalAmount + interestAmount > 0 ? null : { paymentAmountRequired: true };
+}
+
+export function reasonLengthValidator(control: AbstractControl): ValidationErrors | null {
+  const length = typeof control.value === 'string' ? control.value.trim().length : 0;
+
+  return length >= 5 && length <= 500 ? null : { reasonLength: true };
 }
 
 export function associatedExpenseValidator(control: AbstractControl): ValidationErrors | null {

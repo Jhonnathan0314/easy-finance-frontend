@@ -72,6 +72,15 @@ describe('DebtsApiService', () => {
     cancelRequest.flush(null);
   });
 
+  it('builds the PATCH cashflow-treatment endpoint with treatment and reason', () => {
+    service.reclassifyPaymentCashflowTreatment(5, 8, 13, { cashflowTreatment: 'ALREADY_WITHHELD', reason: 'Descuento de nómina' }).subscribe();
+
+    const request = httpTesting.expectOne((req) => req.method === 'PATCH');
+    expect(request.request.url).toBe('http://localhost:8080/api/v1/accounts/5/debts/8/payments/13/cashflow-treatment');
+    expect(request.request.body).toEqual({ cashflowTreatment: 'ALREADY_WITHHELD', reason: 'Descuento de nómina' });
+    request.flush({});
+  });
+
   it('builds payment endpoints with query params', () => {
     service
       .listPayments(5, 8, {

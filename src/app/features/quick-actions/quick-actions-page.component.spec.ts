@@ -9,6 +9,7 @@ import { BudgetsApiService } from '../../core/budgets/budgets-api.service';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
 import { ExpensesStore } from '../../core/expenses/expenses.store';
 import { IncomeStore } from '../../core/income/income.store';
+import { PersonalNoteApiService } from '../../core/notes/personal-note-api.service';
 import { AccountStore } from '../../core/state/account.store';
 import { AccountMemberResponseDto, CategoryResponseDto, PaymentMethodResponseDto } from '../../shared/models';
 import { QuickActionsPageComponent } from './quick-actions-page.component';
@@ -136,6 +137,7 @@ describe('QuickActionsPageComponent', () => {
             createIncome
           }
         },
+        { provide: PersonalNoteApiService, useValue: { getNote: () => of({ content: '', updatedAt: null }), saveNote: () => of({ content: '', updatedAt: null }) } },
         {
           provide: BudgetsApiService,
           useValue: {
@@ -325,5 +327,24 @@ describe('QuickActionsPageComponent', () => {
 
     expect(component.activeAction()).toBe('none');
     expect(component.showCurrentMonthBudget()).toBeTrue();
+  });
+
+  it('opens personal notes exclusively', () => {
+    const { fixture } = configure();
+    const component = fixture.componentInstance;
+
+    findButton(fixture, 'Ver presupuesto mes actual')?.click();
+    fixture.detectChanges();
+    findButton(fixture, 'Notas personales')?.click();
+    fixture.detectChanges();
+
+    expect(component.showPersonalNote()).toBeTrue();
+    expect(component.showCurrentMonthBudget()).toBeFalse();
+
+    findButton(fixture, 'Gasto simple')?.click();
+    fixture.detectChanges();
+
+    expect(component.showPersonalNote()).toBeFalse();
+    expect(component.activeAction()).toBe('simple-expense');
   });
 });

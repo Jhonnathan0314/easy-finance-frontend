@@ -8,6 +8,7 @@ import {
   DebtPaymentResponseDto,
   DebtResponseDto,
   PageResponseDto,
+  ReclassifyDebtPaymentCashflowTreatmentRequest,
   RegisterDebtPaymentRequest,
   RegisterDebtPaymentResponseDto,
   UpdateDebtPaymentRequest
@@ -70,6 +71,18 @@ export class DebtsApiService {
 
   cancelPayment(accountId: number, debtId: number, paymentId: number): Observable<void> {
     return this.api.delete<void>(`/accounts/${accountId}/debts/${debtId}/payments/${paymentId}`);
+  }
+
+  reclassifyPaymentCashflowTreatment(
+    accountId: number,
+    debtId: number,
+    paymentId: number,
+    request: ReclassifyDebtPaymentCashflowTreatmentRequest
+  ): Observable<DebtPaymentResponseDto> {
+    return this.api.patch<DebtPaymentResponseDto, ReclassifyDebtPaymentCashflowTreatmentRequest>(
+      `/accounts/${accountId}/debts/${debtId}/payments/${paymentId}/cashflow-treatment`,
+      request
+    );
   }
 
   getPayment(accountId: number, debtId: number, paymentId: number): Observable<DebtPaymentResponseDto> {

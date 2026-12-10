@@ -9,3 +9,4 @@ export * from './enums';
 export * from './expense.models';
 export * from './import.models';
 export * from './income.models';
+export * from './personal-note.models';

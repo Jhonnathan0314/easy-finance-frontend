@@ -28,6 +28,7 @@ describe('DashboardPageComponent', () => {
     totalDebtPaymentOutflow: 200000,
     totalOutflow: 800000,
     netCashflow: 2200000,
+    totalDebtPaymentAlreadyWithheld: 0,
     generatedAt: '2026-05-14T00:00:00Z'
   };
   const expenseSummary: ExpenseSummaryResponseDto = {
@@ -204,7 +205,18 @@ describe('DashboardPageComponent', () => {
     fixture.detectChanges();
   }
 
-  afterEach(() => TestBed.resetTestingModule());
+  // The component derives its period presets and the detected period mode from the current date, so every spec
+  // runs against a frozen clock (15 May 2026, matching the fixed 2026-05 filters used below). The clock is always
+  // uninstalled afterwards so other specs keep the real Date.
+  beforeEach(() => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2026, 4, 15, 12, 0, 0));
+  });
+
+  afterEach(() => {
+    jasmine.clock().uninstall();
+    TestBed.resetTestingModule();
+  });
 
   it('renders local tabs and shows summary by default', () => {
     const fixture = configure();
@@ -346,6 +358,20 @@ describe('DashboardPageComponent', () => {
 
     expect(store.clearPersistedFilters).toHaveBeenCalledWith(1);
     expect(store.applyFilters).toHaveBeenCalledWith(1, jasmine.objectContaining({ groupBy: 'WEEK' }), { persist: false });
+  });
+
+  it('resolves last-month and last-3-months presets across a year boundary', () => {
+    jasmine.clock().mockDate(new Date(2027, 0, 15, 12, 0, 0));
+    const fixture = configure();
+    const store = TestBed.inject(AnalyticsStore) as jasmine.SpyObj<AnalyticsStore>;
+    store.applyFilters.calls.reset();
+
+    fixture.componentInstance.selectPeriod('last-month');
+    expect(store.applyFilters).toHaveBeenCalledWith(1, jasmine.objectContaining({ from: '2026-12-01', to: '2026-12-31' }));
+
+    store.applyFilters.calls.reset();
+    fixture.componentInstance.selectPeriod('last-3-months');
+    expect(store.applyFilters).toHaveBeenCalledWith(1, jasmine.objectContaining({ from: '2026-11-01', to: '2027-01-31' }));
   });
 
   it('applies a period preset immediately', () => {
