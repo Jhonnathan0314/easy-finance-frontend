@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { DebtPaymentResponseDto, DebtResponseDto } from '../../shared/models';
+import { AnalyticsStore } from '../analytics/analytics.store';
 import { DebtsApiService } from './debts-api.service';
 import { DebtsStore } from './debts.store';
 
@@ -48,6 +49,7 @@ describe('DebtsStore', () => {
 
   let service: jasmine.SpyObj<DebtsApiService>;
   let store: DebtsStore;
+  let analyticsStore: jasmine.SpyObj<AnalyticsStore>;
 
   beforeEach(() => {
     localStorage.clear();
@@ -60,7 +62,8 @@ describe('DebtsStore', () => {
       'registerPayment',
       'updatePayment',
       'cancelPayment',
-      'getPayment'
+      'getPayment',
+      'reclassifyPaymentCashflowTreatment'
     ]);
     service.listDebts.and.returnValue(of({ content: [debt], page: 0, size: 20, totalElements: 1, totalPages: 1 }));
     service.createManualDebt.and.returnValue(of(debt));
@@ -71,9 +74,11 @@ describe('DebtsStore', () => {
     service.updatePayment.and.returnValue(of({ payment, debt: { ...debt, remainingAmount: 650000 } }));
     service.cancelPayment.and.returnValue(of(undefined));
     service.getPayment.and.returnValue(of(payment));
+    service.reclassifyPaymentCashflowTreatment.and.returnValue(of({ ...payment, cashflowTreatment: 'ALREADY_WITHHELD' }));
+    analyticsStore = jasmine.createSpyObj<AnalyticsStore>('AnalyticsStore', ['clear']);
 
     TestBed.configureTestingModule({
-      providers: [DebtsStore, { provide: DebtsApiService, useValue: service }]
+      providers: [DebtsStore, { provide: DebtsApiService, useValue: service }, { provide: AnalyticsStore, useValue: analyticsStore }]
     });
 
     store = TestBed.inject(DebtsStore);
@@ -92,6 +97,33 @@ describe('DebtsStore', () => {
         done();
       });
     });
+  });
+
+  it('reclassifies a payment, refreshes the history and drops stale analytics', (done) => {
+    store.reclassifyPaymentCashflowTreatment(10, 1, 2, { cashflowTreatment: 'ALREADY_WITHHELD', reason: 'Descuento de nómina' }).subscribe((result) => {
+      expect(service.reclassifyPaymentCashflowTreatment).toHaveBeenCalledWith(10, 1, 2, { cashflowTreatment: 'ALREADY_WITHHELD', reason: 'Descuento de nómina' });
+      expect(result.cashflowTreatment).toBe('ALREADY_WITHHELD');
+      expect(analyticsStore.clear).toHaveBeenCalled();
+      expect(service.listPayments).toHaveBeenCalled();
+      done();
+    });
+    expect(store.isSaving()).toBeFalse();
+  });
+
+  it('keeps analytics and history untouched and exposes the error when reclassification fails', (done) => {
+    service.reclassifyPaymentCashflowTreatment.and.returnValue(
+      throwError(() => ({ error: { code: 'DEBT_PAYMENT_ALREADY_WITHHELD_EXPENSE_NOT_ALLOWED', message: 'No permitido', status: 422 } }))
+    );
+
+    store.reclassifyPaymentCashflowTreatment(10, 1, 2, { cashflowTreatment: 'ALREADY_WITHHELD', reason: 'Descuento de nómina' }).subscribe({
+      error: () => {
+        expect(analyticsStore.clear).not.toHaveBeenCalled();
+        expect(service.listPayments).not.toHaveBeenCalled();
+        expect(store.error()).not.toBeNull();
+        done();
+      }
+    });
+    expect(store.isSaving()).toBeFalse();
   });
 
   it('creates a manual debt and refreshes the list', (done) => {

@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -125,6 +125,7 @@ describe('DebtsPageComponent', () => {
       members?: AccountMemberResponseDto[];
       queryParams?: Record<string, string>;
       payments?: DebtPaymentResponseDto[];
+      reclassifyFails?: boolean;
     } = {}
   ): ComponentFixture<DebtsPageComponent> {
     const account: AccountResponseDto = {
@@ -177,6 +178,9 @@ describe('DebtsPageComponent', () => {
               payments.set(currentPayments);
               return of(currentPayments);
             }),
+            reclassifyPaymentCashflowTreatment: jasmine
+              .createSpy('reclassifyPaymentCashflowTreatment')
+              .and.callFake(() => (options.reclassifyFails ? throwError(() => new Error('422')) : of({ ...payment, cashflowTreatment: 'ALREADY_WITHHELD' }))),
             registerPayment: jasmine
               .createSpy('registerPayment')
               .and.returnValue(of({ payment, debt: { ...debt, remainingAmount: 700000 }, createdExpenseId: options.createdExpenseId ?? null }))
@@ -541,6 +545,150 @@ describe('DebtsPageComponent', () => {
         expenseDescription: 'Pago deuda laptop'
       })
     );
+  });
+
+  it('sends CASH_OUTFLOW explicitly for normal payments', () => {
+    const fixture = configure({ selectedDebt: debt });
+    const component = fixture.componentInstance;
+    const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
+
+    component.startPayment(debt);
+    component.paymentForm.patchValue({ capitalAmount: 100000 });
+    component.savePayment();
+
+    expect(store.registerPayment.calls.mostRecent().args[2].cashflowTreatment).toBe('CASH_OUTFLOW');
+  });
+
+  it('already-withheld option disables the associated expense and sends ALREADY_WITHHELD', () => {
+    const fixture = configure({ selectedDebt: debt });
+    const component = fixture.componentInstance;
+    const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
+
+    component.startPayment(debt);
+    component.paymentForm.patchValue({ createExpense: true });
+    component.paymentForm.patchValue({ alreadyWithheld: true });
+    fixture.detectChanges();
+
+    expect(component.paymentForm.controls.createExpense.disabled).toBeTrue();
+    expect(component.paymentForm.controls.createExpense.value).toBeFalse();
+    expect(fixture.nativeElement.textContent).toContain('Este pago ya fue descontado de mis ingresos');
+    expect(fixture.nativeElement.textContent).toContain('no se contabilizará nuevamente como salida de caja');
+
+    component.paymentForm.patchValue({ capitalAmount: 100000 });
+    component.savePayment();
+
+    const request = store.registerPayment.calls.mostRecent().args[2];
+    expect(request.cashflowTreatment).toBe('ALREADY_WITHHELD');
+    expect(request.createExpense).toBeFalse();
+    expect(request.categoryId).toBeUndefined();
+  });
+
+  it('turning the withheld option off re-enables the associated expense', () => {
+    const fixture = configure({ selectedDebt: debt });
+    const component = fixture.componentInstance;
+
+    component.startPayment(debt);
+    component.paymentForm.patchValue({ alreadyWithheld: true });
+    component.paymentForm.patchValue({ alreadyWithheld: false });
+
+    expect(component.paymentForm.controls.createExpense.enabled).toBeTrue();
+  });
+
+  it('opens the reclassification modal with payment data and the no-impact notice', () => {
+    const fixture = configure({ selectedDebt: debt });
+    const component = fixture.componentInstance;
+
+    component.startReclassify(payment);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Cambiar tratamiento de caja');
+    expect(text).toContain('2026-05-12');
+    expect(text).toContain('Salida de caja');
+    expect(text).toContain('no modifica el capital, los intereses ni el saldo pendiente');
+    expect(component.reclassifyForm.controls.cashflowTreatment.value).toBe('ALREADY_WITHHELD');
+  });
+
+  it('requires a reason of 5 to 500 characters after trimming', () => {
+    const fixture = configure({ selectedDebt: debt });
+    const component = fixture.componentInstance;
+    const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
+
+    component.startReclassify(payment);
+    component.reclassifyForm.patchValue({ reason: '  abc  ' });
+    component.confirmReclassify();
+    expect(component.reclassifyForm.invalid).toBeTrue();
+    expect(store.reclassifyPaymentCashflowTreatment).not.toHaveBeenCalled();
+
+    component.reclassifyForm.patchValue({ reason: 'x'.repeat(501) });
+    expect(component.reclassifyForm.invalid).toBeTrue();
+  });
+
+  it('sends the trimmed reason, closes the modal and confirms on success', () => {
+    const fixture = configure({ selectedDebt: debt });
+    const component = fixture.componentInstance;
+    const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
+
+    component.startReclassify(payment);
+    component.reclassifyForm.patchValue({ reason: '  Pago descontado directamente de nómina  ' });
+    component.confirmReclassify();
+
+    expect(store.reclassifyPaymentCashflowTreatment).toHaveBeenCalledWith(1, 1, 2, {
+      cashflowTreatment: 'ALREADY_WITHHELD',
+      reason: 'Pago descontado directamente de nómina'
+    });
+    expect(component.reclassifyingPayment()).toBeNull();
+    expect(component.successMessage()).toBe('Tratamiento de caja actualizado.');
+  });
+
+  it('blocks ALREADY_WITHHELD when the payment has an active associated expense', () => {
+    const withExpense = { ...payment, hasAssociatedExpense: true };
+    const fixture = configure({ selectedDebt: debt, payments: [withExpense] });
+    const component = fixture.componentInstance;
+    const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
+
+    component.startReclassify(withExpense);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('option[value="ALREADY_WITHHELD"]')?.hasAttribute('disabled')).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('gasto asociado activo');
+    component.reclassifyForm.patchValue({ cashflowTreatment: 'ALREADY_WITHHELD', reason: 'Intento con gasto' });
+    component.confirmReclassify();
+    expect(store.reclassifyPaymentCashflowTreatment).not.toHaveBeenCalled();
+    expect(component.reclassifyError()).toContain('gasto asociado activo');
+  });
+
+  it('proposes the opposite direction for an already withheld payment', () => {
+    const withheld = { ...payment, cashflowTreatment: 'ALREADY_WITHHELD' as const };
+    const fixture = configure({ selectedDebt: debt, payments: [withheld] });
+    const component = fixture.componentInstance;
+
+    component.startReclassify(withheld);
+
+    expect(component.reclassifyForm.controls.cashflowTreatment.value).toBe('CASH_OUTFLOW');
+  });
+
+  it('keeps the modal open and shows an error when the backend rejects the change', () => {
+    const fixture = configure({ selectedDebt: debt, reclassifyFails: true });
+    const component = fixture.componentInstance;
+
+    component.startReclassify(payment);
+    component.reclassifyForm.patchValue({ reason: 'Motivo suficiente' });
+    component.confirmReclassify();
+    fixture.detectChanges();
+
+    expect(component.reclassifyingPayment()).not.toBeNull();
+    expect(component.reclassifyError()).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('hides the reclassification action for cancelled payments and archived accounts', () => {
+    const cancelled = { ...payment, status: 'CANCELLED' as const };
+    const fixture = configure({ selectedDebt: debt, payments: [cancelled] });
+    expect(fixture.nativeElement.textContent).not.toContain('Cambiar tratamiento de caja');
+    TestBed.resetTestingModule();
+    const archived = configure({ selectedDebt: debt, archived: true });
+    expect(archived.nativeElement.textContent).not.toContain('Cambiar tratamiento de caja');
   });
 
   it('shows success message when backend creates associated expense', () => {

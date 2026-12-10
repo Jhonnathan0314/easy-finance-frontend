@@ -37,6 +37,7 @@ describe('AnalyticsStore', () => {
     totalDebtPaymentOutflow: 200000,
     totalOutflow: 700000,
     netCashflow: 2300000,
+    totalDebtPaymentAlreadyWithheld: 0,
     generatedAt: '2026-05-14T00:00:00Z'
   };
   const expenseSummary: ExpenseSummaryResponseDto = {

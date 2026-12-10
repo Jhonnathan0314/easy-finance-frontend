@@ -13,6 +13,14 @@ export interface CreateManualDebtRequest {
   participantId?: number | null;
 }
 
+export type DebtPaymentCashflowTreatment = 'CASH_OUTFLOW' | 'ALREADY_WITHHELD';
+
+export interface ReclassifyDebtPaymentCashflowTreatmentRequest {
+  cashflowTreatment: DebtPaymentCashflowTreatment;
+  /** Trimmed by the backend; 5 to 500 characters. */
+  reason: string;
+}
+
 export interface RegisterDebtPaymentRequest {
   paymentType: DebtPaymentType;
   capitalAmount: number;
@@ -23,6 +31,8 @@ export interface RegisterDebtPaymentRequest {
   categoryId?: number | null;
   paymentMethodId?: number | null;
   expenseDescription?: string | null;
+  /** Omitido = CASH_OUTFLOW. ALREADY_WITHHELD no admite createExpense=true. */
+  cashflowTreatment?: DebtPaymentCashflowTreatment | null;
 }
 
 export type UpdateDebtPaymentRequest = Pick<
@@ -72,6 +82,7 @@ export interface DebtPaymentResponse {
   createdAt: string;
   updatedAt: string;
   hasAssociatedExpense?: boolean;
+  cashflowTreatment?: DebtPaymentCashflowTreatment;
 }
 
 export type DebtPaymentResponseDto = DebtPaymentResponse;

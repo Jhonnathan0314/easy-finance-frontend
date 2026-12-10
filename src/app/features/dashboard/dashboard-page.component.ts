@@ -306,6 +306,11 @@ type AdvancedFilter =
                   <strong>{{ cashflow.totalDebtPaymentOutflow | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
                 </article>
                 <article class="metric-card">
+                  <span>Pagos deuda ya descontados del ingreso</span>
+                  <strong>{{ cashflow.totalDebtPaymentAlreadyWithheld | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  <small>Reducen la deuda pero no se restan de nuevo del neto.</small>
+                </article>
+                <article class="metric-card">
                   <span>Salida total</span>
                   <strong>{{ cashflow.totalOutflow | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
                 </article>

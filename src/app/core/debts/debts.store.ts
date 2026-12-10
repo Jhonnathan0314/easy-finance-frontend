@@ -12,11 +12,13 @@ import {
   DebtResponseDto,
   DebtSourceType,
   DebtState,
+  ReclassifyDebtPaymentCashflowTreatmentRequest,
   RegisterDebtPaymentRequest,
   RegisterDebtPaymentResponseDto,
   UpdateDebtPaymentRequest
 } from '../../shared/models';
 import { FeatureFilterStorageService } from '../filters/feature-filter-storage.service';
+import { AnalyticsStore } from '../analytics/analytics.store';
 import { DebtsApiService } from './debts-api.service';
 
 export interface DebtFilters {
@@ -82,6 +84,7 @@ export interface DebtsPersistedFilters {
 export class DebtsStore {
   private readonly debtsApi = inject(DebtsApiService);
   private readonly filterStorage = inject(FeatureFilterStorageService);
+  private readonly analyticsStore = inject(AnalyticsStore);
   private readonly currentAccountId = signal<number | null>(null);
 
   readonly debts = signal<DebtResponseDto[]>([]);
@@ -236,6 +239,28 @@ export class DebtsStore {
     return this.debtsApi.cancelPayment(accountId, debtId, paymentId).pipe(
       switchMap(() => this.refreshAfterPaymentChange(accountId, debtId)),
       map(() => undefined),
+      catchError((error: unknown) => this.handleError(error)),
+      finalize(() => this.isSaving.set(false))
+    );
+  }
+
+  /**
+   * Changes only the cash-flow treatment of a payment. Cash analytics change, so the cached dashboard data is dropped
+   * (the dashboard reloads when opened) and the payment history is refreshed from the server.
+   */
+  reclassifyPaymentCashflowTreatment(
+    accountId: number,
+    debtId: number,
+    paymentId: number,
+    request: ReclassifyDebtPaymentCashflowTreatmentRequest
+  ): Observable<DebtPaymentResponseDto> {
+    this.ensureAccount(accountId);
+    this.isSaving.set(true);
+    this.error.set(null);
+
+    return this.debtsApi.reclassifyPaymentCashflowTreatment(accountId, debtId, paymentId, request).pipe(
+      tap(() => this.analyticsStore.clear()),
+      switchMap((payment) => this.loadPayments(accountId, debtId).pipe(map(() => payment))),
       catchError((error: unknown) => this.handleError(error)),
       finalize(() => this.isSaving.set(false))
     );

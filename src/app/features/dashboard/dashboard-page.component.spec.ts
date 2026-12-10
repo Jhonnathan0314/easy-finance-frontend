@@ -28,6 +28,7 @@ describe('DashboardPageComponent', () => {
     totalDebtPaymentOutflow: 200000,
     totalOutflow: 800000,
     netCashflow: 2200000,
+    totalDebtPaymentAlreadyWithheld: 0,
     generatedAt: '2026-05-14T00:00:00Z'
   };
   const expenseSummary: ExpenseSummaryResponseDto = {
