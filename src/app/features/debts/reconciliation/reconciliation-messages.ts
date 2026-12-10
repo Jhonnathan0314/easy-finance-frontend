@@ -50,28 +50,33 @@ export function reconciliationReasonText(code: string): string {
 
 export function acknowledgementLabel(value: ReconciliationAcknowledgement): string {
   const labels: Record<ReconciliationAcknowledgement, string> = {
-    AMOUNT: 'Confirmo que el importe del gasto y el del pago son distintos.',
-    DATE: 'Confirmo que las fechas del gasto y del pago son distintas.',
-    MONTH_DIFFERENT: 'Confirmo que el gasto y el pago pertenecen a meses distintos y entiendo el impacto en cada periodo.',
-    PARTICIPANT: 'Confirmo que el participante del gasto y el del pago son distintos.',
-    PAYMENT_METHOD: 'Confirmo que el medio de pago del gasto y el del pago son distintos.'
+    AMOUNT: 'Entiendo que el gasto y el pago tienen importes distintos.',
+    DATE: 'Entiendo que el gasto y el pago tienen fechas distintas.',
+    MONTH_DIFFERENT: 'Entiendo que el gasto y el pago son de meses distintos, así que cada mes se verá afectado.',
+    PARTICIPANT: 'Entiendo que el gasto y el pago son de participantes distintos.',
+    PAYMENT_METHOD: 'Entiendo que el gasto y el pago usan medios de pago distintos.'
   };
 
   return labels[value];
 }
 
+/** Short everyday label of the "what is the difference" choice. The technical code stays as a secondary detail only. */
 export function treatmentOptionLabel(value: ReconciliationDifferenceTreatment): string {
+  return value === 'PAYMENT_PLUS_EXCESS' ? 'Dinero adicional que sí pagué' : 'Diferencia al registrar el movimiento';
+}
+
+export function treatmentOptionDescription(value: ReconciliationDifferenceTreatment): string {
   return value === 'PAYMENT_PLUS_EXCESS'
-    ? 'El excedente se pagó realmente (seguro, comisión u otro): conservarlo como salida de caja adicional'
-    : 'El pago de deuda es el importe real desembolsado: la diferencia es solo de registro';
+    ? 'Además del pago de la deuda, esa diferencia sí salió de tu cuenta (por ejemplo un seguro o una comisión). Se cuenta como dinero adicional pagado.'
+    : 'El pago es lo que realmente pagaste. La diferencia fue un error de digitación o de redondeo y no se cuenta como salida de dinero.';
 }
 
 export function treatmentShortLabel(value: ReconciliationDifferenceTreatment | null | undefined): string {
   if (value === 'PAYMENT_PLUS_EXCESS') {
-    return 'Pago + excedente pagado';
+    return 'Dinero adicional que sí se pagó';
   }
 
-  return value === 'PAYMENT_ONLY' ? 'Solo el pago (la diferencia es de registro)' : '';
+  return value === 'PAYMENT_ONLY' ? 'Diferencia al registrar el movimiento (no es dinero pagado)' : '';
 }
 
 export function apiErrorCode(error: unknown): string | null {
@@ -94,4 +99,33 @@ export function addDays(date: string, days: number): string {
   const result = new Date(Date.UTC(year, month - 1, day + days));
 
   return result.toISOString().slice(0, 10);
+}
+
+const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+/** Keeps Tab / Shift+Tab inside a modal panel (the panel itself is focusable with tabindex="-1"). */
+export function trapTabKey(event: KeyboardEvent, panel: HTMLElement | null): void {
+  if (event.key !== 'Tab' || !panel) {
+    return;
+  }
+
+  const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((item) => item.offsetParent !== null || item === document.activeElement);
+  const active = document.activeElement;
+
+  if (!items.length) {
+    event.preventDefault();
+    panel.focus();
+    return;
+  }
+
+  const first = items[0];
+  const last = items[items.length - 1];
+
+  if (event.shiftKey && (active === first || active === panel || !panel.contains(active))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (active === last || !panel.contains(active))) {
+    event.preventDefault();
+    first.focus();
+  }
 }

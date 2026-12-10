@@ -184,6 +184,7 @@ describe('DebtsPageComponent', () => {
             reclassifyPaymentCashflowTreatment: jasmine
               .createSpy('reclassifyPaymentCashflowTreatment')
               .and.callFake(() => (options.reclassifyFails ? throwError(() => new Error('422')) : of({ ...payment, cashflowTreatment: 'ALREADY_WITHHELD' }))),
+            listProposedPaymentReconciliationCandidates: jasmine.createSpy('listProposedPaymentReconciliationCandidates').and.returnValue(of({ paymentBlockingReasons: [], from: '', to: '', candidates: [] })),
             listReconciliationCandidates: jasmine.createSpy('listReconciliationCandidates').and.returnValue(of({ paymentBlockingReasons: [], from: '', to: '', candidates: [] })),
             getPaymentReconciliation: jasmine.createSpy('getPaymentReconciliation').and.returnValue(of({ expenseId: 21, expense: { id: 21, amount: 100000, expenseDate: '2026-05-12', description: 'x' }, differenceTreatment: 'PAYMENT_ONLY', differences: { amountDifference: 0, daysDifference: 0 }, amounts: { cashOutflowAmount: 100000, excessCashAmount: 0, recordDifferenceAmount: 0, paymentAmountAboveExpenseAmount: 0 }, paymentAmount: 100000, paymentDate: '2026-05-12', reconciledAt: '' })),
             updatePayment: jasmine.createSpy('updatePayment').and.returnValue(of({ payment, debt })),
@@ -1140,6 +1141,116 @@ describe('DebtsPageComponent', () => {
 
       expect(fixture.nativeElement.querySelector('.duplicate-warning')).toBeNull();
     }));
+
+    describe('three exclusive expense options when registering a payment', () => {
+      function openForm() {
+        const fixture = configure({ selectedDebt: debt });
+        const component = fixture.componentInstance;
+        component.startPayment(debt);
+        component.paymentForm.patchValue({ capitalAmount: 100000 });
+        fixture.detectChanges();
+        return { fixture, component };
+      }
+      const radios = (fixture: ComponentFixture<DebtsPageComponent>) => Array.from(fixture.nativeElement.querySelectorAll('.expense-mode input[type=radio]')) as HTMLInputElement[];
+
+      it('shows the three clear options with "solo registrar" selected by default', () => {
+        const { fixture } = openForm();
+        const text = fixture.nativeElement.querySelector('.expense-mode').textContent as string;
+
+        expect(radios(fixture).length).toBe(3);
+        expect(text).toContain('Solo registrar el pago');
+        expect(text).toContain('Registrar el pago y crear un gasto asociado');
+        expect(text).toContain('Registrar el pago y vincular un gasto que ya tengo');
+        expect(radios(fixture).map((radio) => radio.checked)).toEqual([true, false, false]);
+        expect(fixture.nativeElement.querySelector('input[formControlName=alreadyWithheld]')).toBeTruthy();
+      });
+
+      it('creating an associated expense and linking an existing one exclude each other', () => {
+        const { fixture, component } = openForm();
+
+        component.setExpenseMode('CREATE');
+        fixture.detectChanges();
+        expect(component.paymentForm.controls.createExpense.value).toBeTrue();
+        expect(fixture.nativeElement.textContent).toContain('Categoria del gasto');
+        expect(radios(fixture).map((radio) => radio.checked)).toEqual([false, true, false]);
+
+        component.setExpenseMode('LINK');
+        fixture.detectChanges();
+        expect(component.paymentForm.controls.createExpense.value).toBeFalse();
+        expect(component.selectingExistingExpense()).toBeTrue(); // opens the selector of the server's candidates
+        expect(radios(fixture).map((radio) => radio.checked)).toEqual([false, false, true]);
+
+        component.setExpenseMode('NONE');
+        expect(component.selectedReconciliation()).toBeNull();
+        expect(component.expenseMode()).toBe('NONE');
+      });
+
+      it('shows the chosen expense with options to change or remove it', () => {
+        const { fixture, component } = openForm();
+        component.setExpenseMode('LINK');
+        component.onExistingExpenseSelected(selection);
+        fixture.detectChanges();
+        const block = fixture.nativeElement.querySelector('.selected-existing-expense') as HTMLElement;
+
+        expect(block.textContent).toContain('Se vinculará el gasto existente #21');
+        expect(block.textContent).toContain('Cambiar gasto');
+        expect(block.textContent).toContain('Quitar');
+
+        component.clearSelectedReconciliation();
+        fixture.detectChanges();
+        expect(component.expenseMode()).toBe('NONE');
+      });
+
+      it('"ya descontado" disables creating and linking with an explanation', () => {
+        const { fixture, component } = openForm();
+        component.setExpenseMode('CREATE');
+
+        component.paymentForm.patchValue({ alreadyWithheld: true });
+        fixture.detectChanges();
+
+        expect(component.expenseMode()).toBe('NONE');
+        expect(radios(fixture).map((radio) => radio.disabled)).toEqual([false, true, true]);
+        expect(fixture.nativeElement.querySelector('.expense-mode').textContent).toContain('No disponible porque el pago ya fue descontado de tus ingresos');
+        component.setExpenseMode('LINK');
+        expect(component.selectingExistingExpense()).toBeFalse();
+      });
+
+      it('warns when changing the payment data discards the chosen expense', () => {
+        const { fixture, component } = openForm();
+        component.setExpenseMode('LINK');
+        component.onExistingExpenseSelected(selection);
+
+        component.paymentForm.patchValue({ capitalAmount: 120000 });
+        fixture.detectChanges();
+
+        expect(component.selectedReconciliation()).toBeNull();
+        expect(fixture.nativeElement.textContent).toContain('el gasto elegido se descartó');
+        expect(component.expenseMode()).toBe('LINK');
+      });
+
+      it('does not save while "vincular" is chosen without an expense', () => {
+        const { component } = openForm();
+        const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
+        component.setExpenseMode('LINK');
+        component.selectingExistingExpense.set(false);
+
+        component.savePayment();
+
+        expect(store.registerPayment).not.toHaveBeenCalled();
+        expect(component.paymentFormError()).toContain('vincular un gasto que ya tienes');
+      });
+    });
+
+    it('payment history actions use the app button classes with a compact size', () => {
+      const fixture = openHistory({ payments: [payment] });
+      const buttons = Array.from(fixture.nativeElement.querySelectorAll('.payment-row-actions button')) as HTMLButtonElement[];
+
+      expect(buttons.length).toBeGreaterThan(0);
+      for (const button of buttons) {
+        expect(button.classList.contains('btn-sm')).withContext(button.textContent ?? '').toBeTrue();
+        expect(button.classList.contains('button') || button.className.includes('btn-')).withContext(button.textContent ?? '').toBeTrue();
+      }
+    });
 
     it('maps EF-03 error codes to Spanish messages', () => {
       const component = configure().componentInstance;

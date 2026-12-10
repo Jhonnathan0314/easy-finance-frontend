@@ -51,8 +51,8 @@ describe('reconciliation messages (EF-03)', () => {
   });
 
   it('labels treatments and acknowledgements', () => {
-    expect(treatmentOptionLabel('PAYMENT_PLUS_EXCESS')).toContain('excedente');
-    expect(treatmentOptionLabel('PAYMENT_ONLY')).toContain('solo de registro');
+    expect(treatmentOptionLabel('PAYMENT_PLUS_EXCESS')).toBe('Dinero adicional que sí pagué');
+    expect(treatmentOptionLabel('PAYMENT_ONLY')).toBe('Diferencia al registrar el movimiento');
     expect(treatmentShortLabel('PAYMENT_ONLY')).toBeTruthy();
     expect(treatmentShortLabel(null)).toBe('');
     expect(acknowledgementLabel('MONTH_DIFFERENT')).toContain('meses distintos');

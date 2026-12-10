@@ -1,3 +1,5 @@
+/* Layout común de los diálogos EF-03: encabezado fijo, cuerpo con scroll interno y pie siempre visible.
+   Los botones usan las clases globales (.button, .button.secondary, .btn-*). */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -9,38 +11,110 @@
   z-index: 100;
 }
 
-.modal-panel {
-  display: grid;
-  gap: 0.75rem;
+.dlg {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 46rem);
-  max-height: 90vh;
-  overflow-y: auto;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-bg-panel);
-  padding: 1.5rem;
+  color: var(--color-text);
 }
 
-.modal-panel h2,
-.modal-panel h3 {
+.dlg-header,
+.dlg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex: 0 0 auto;
+  padding: 0.85rem 1.25rem;
+}
+
+.dlg-header {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.dlg-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.dlg-close {
+  min-width: 2.75rem;
+}
+
+.dlg-body {
+  display: grid;
+  gap: 0.85rem;
+  align-content: start;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+}
+
+.dlg-footer {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-panel);
+}
+
+.footer-hint {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}
+
+.dlg h3,
+.dlg p {
   margin: 0;
 }
 
-.reclassify-summary {
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.steps li {
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0.15rem 0.7rem;
+  color: var(--color-text-secondary);
+}
+
+.steps li.current {
+  border-color: var(--color-accent);
+  background: var(--color-info-bg);
+  color: var(--color-text);
+}
+
+.summary {
   display: grid;
   gap: 0.25rem;
   margin: 0;
 }
 
-.reclassify-summary div {
+.summary div {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
 }
 
-.reclassify-summary dd {
+.summary dd {
   margin: 0;
   font-weight: 600;
+  text-align: right;
 }
 
 .candidate-search {
@@ -48,6 +122,23 @@
   flex-wrap: wrap;
   align-items: end;
   gap: 0.75rem;
+}
+
+.candidate-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.candidate-filter .field {
+  flex: 1 1 14rem;
+}
+
+.counter,
+.option-card small {
+  color: var(--color-text-secondary);
 }
 
 .candidate-list,
@@ -68,13 +159,19 @@
   padding: 0.75rem;
 }
 
-.candidate.ineligible {
-  opacity: 0.8;
-}
-
 .candidate-main {
   display: grid;
   gap: 0.15rem;
+}
+
+.tag {
+  display: inline-block;
+  justify-self: start;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  padding: 0.05rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
 .differences {
@@ -86,12 +183,53 @@
   font-weight: 700;
 }
 
+.preview-card {
+  display: grid;
+  gap: 0.75rem;
+  border: 2px solid var(--color-accent);
+  border-radius: 8px;
+  padding: 1rem;
+  background: var(--color-bg);
+}
+
+.preview-card[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.updating {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text-secondary);
+}
+
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--color-border-strong);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.before-after,
 .impact-table {
   width: 100%;
   border-collapse: collapse;
+}
+
+.impact-table {
   font-size: 0.85rem;
 }
 
+.before-after th,
+.before-after td,
 .impact-table th,
 .impact-table td {
   border-bottom: 1px solid var(--color-border);
@@ -99,9 +237,15 @@
   text-align: right;
 }
 
+.before-after th:first-child,
+.before-after td:first-child,
 .impact-table th:first-child,
 .impact-table td:first-child {
   text-align: left;
+}
+
+details summary {
+  cursor: pointer;
 }
 
 fieldset {
@@ -111,13 +255,70 @@ fieldset {
   border-radius: 8px;
 }
 
-.radio-field,
+.option-card,
 .checkbox-field {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
-.reconcile-notice {
-  margin: 0;
+.fixed-explanation,
+.option-card {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  cursor: pointer;
+}
+
+.option-card.selected {
+  border-color: var(--color-accent);
+  background: var(--color-info-bg);
+}
+
+.option-card span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+@media (max-width: 480px) {
+  .modal-backdrop {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .dlg {
+    width: 100%;
+    max-height: 100vh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+
+  .dlg-header,
+  .dlg-body,
+  .dlg-footer {
+    padding-inline: 0.85rem;
+  }
+
+  .dlg-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .footer-hint {
+    flex: none;
+  }
+
+  .dlg-footer button {
+    width: 100%;
+    min-height: 3rem;
+  }
+
+  .dlg-footer .secondary {
+    order: 2;
+  }
+
+  .candidate-search > * {
+    flex: 1 1 100%;
+  }
 }
