@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { DebtsStore } from '../../../core/debts/debts.store';
 import {
@@ -133,7 +133,7 @@ describe('ReconcileExpenseDialogComponent (EF-03)', () => {
 
     expect(store.previewReconciliation).toHaveBeenCalledWith(1, 1, 2, { expenseId: 21, differenceTreatment: null });
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('¿Cómo se trata la diferencia de importe?');
+    expect(text).toContain('¿Qué representa la diferencia de importe?');
     expect(fixture.nativeElement.querySelectorAll('input[type=radio]').length).toBe(2);
     component.reason.set('Es la misma cuota de la hipoteca');
     component.toggleAcknowledgement('AMOUNT');
@@ -160,7 +160,7 @@ describe('ReconcileExpenseDialogComponent (EF-03)', () => {
     expect(text).toContain('Salida de caja conciliada');
   }));
 
-  it('offers only PAYMENT_ONLY when the payment is greater than the expense and explains it', fakeAsync(() => {
+  it('asks no decision when the payment is greater than the expense: fixed explanation and treatment chosen automatically', fakeAsync(() => {
     const fixture = create();
     flushMicrotasks();
     store.previewReconciliation.and.returnValue(of(preview({
@@ -173,9 +173,10 @@ describe('ReconcileExpenseDialogComponent (EF-03)', () => {
     fixture.componentInstance.selectCandidate(candidate(expense(21, 1699251)));
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('input[type=radio]').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('input[type=radio]').length).toBe(0);
+    expect(fixture.componentInstance.canConfirm()).toBeFalse(); // only reason/acknowledgements missing
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('El pago es mayor que el gasto');
+    expect(text).toContain('Pagaste más de lo que registraste como gasto; esa diferencia sigue contando en tu caja y en el servicio de la deuda');
     expect(text).toContain('Pago mayor que el gasto (queda en caja y servicio de deuda)');
   }));
 
@@ -366,4 +367,269 @@ describe('ReconcileExpenseDialogComponent (EF-03)', () => {
     const button = fixture.nativeElement.querySelector('.candidate button') as HTMLButtonElement;
     expect(button.disabled).toBeTrue();
   }));
+
+  describe('keyboard and accessibility', () => {
+    it('declares dialog semantics and focuses the panel on open', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+      fixture.detectChanges();
+      const panel = fixture.nativeElement.querySelector('.dlg') as HTMLElement;
+
+      expect(panel.getAttribute('role')).toBe('dialog');
+      expect(panel.getAttribute('aria-modal')).toBe('true');
+      expect(panel.getAttribute('aria-labelledby')).toBe('reconcile-title');
+      expect(fixture.nativeElement.querySelector('#reconcile-title')).toBeTruthy();
+      expect(panel.getAttribute('tabindex')).toBe('-1');
+    }));
+
+    it('keeps Tab and Shift+Tab inside the dialog', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+      fixture.detectChanges();
+      document.body.appendChild(fixture.nativeElement);
+      const panel = fixture.nativeElement.querySelector('.dlg') as HTMLElement;
+      const items = Array.from(panel.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea, select')) as HTMLElement[];
+      const first = items[0];
+      const last = items[items.length - 1];
+
+      last.focus();
+      const forward = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      panel.dispatchEvent(forward);
+      expect(forward.defaultPrevented).toBeTrue();
+      expect(document.activeElement).toBe(first);
+
+      const backward = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+      panel.dispatchEvent(backward);
+      expect(backward.defaultPrevented).toBeTrue();
+      expect(document.activeElement).toBe(last);
+      fixture.nativeElement.remove();
+    }));
+
+    it('returns focus to the element that opened it when destroyed', fakeAsync(() => {
+      const opener = document.createElement('button');
+      document.body.appendChild(opener);
+      opener.focus();
+      const fixture = create();
+      flushMicrotasks();
+
+      fixture.destroy();
+
+      expect(document.activeElement).toBe(opener);
+      opener.remove();
+    }));
+  });
+
+  describe('usability redesign', () => {
+    it('shows "Global" for an expense without participant and never "Participante null"', fakeAsync(() => {
+      const fixture = create({ candidates: [candidate(expense(21, 1699633, { participantId: null as unknown as undefined }))] });
+      flushMicrotasks();
+      fixture.detectChanges();
+
+      const text = fixture.nativeElement.querySelector('.candidate').textContent as string;
+      expect(text).toContain('Global');
+      expect(text).not.toContain('Participante null');
+      expect(text).not.toContain('Participante undefined');
+      expect(fixture.componentInstance.participantName(undefined)).toBe('Global');
+    }));
+
+    it('hides technical treatment codes also after confirming with a treatment and in the preview card', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+      fixture.componentInstance.selectCandidate(candidate(expense(21, 1699633)));
+      fixture.componentInstance.chooseTreatment('PAYMENT_PLUS_EXCESS');
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).not.toMatch(/PAYMENT_(ONLY|PLUS_EXCESS)/);
+      expect(fixture.nativeElement.querySelectorAll('[title*=PAYMENT_]').length).toBe(0);
+    }));
+
+    it('has a fixed header with a close button, a scrollable body and an always-present footer', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+      fixture.detectChanges();
+      const panel = fixture.nativeElement.querySelector('.dlg') as HTMLElement;
+      const children = Array.from(panel.children).map((child) => child.className);
+
+      expect(children).toEqual(['dlg-header', 'dlg-body', 'dlg-footer']);
+      expect(panel.querySelector('.dlg-header button[aria-label="Cerrar"]')).toBeTruthy();
+      expect(panel.querySelector('.dlg-footer button')?.textContent).toContain('Cancelar');
+    }));
+
+    it('closes with the X button, with Escape and by clicking the backdrop, but not while saving', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+      const closed = jasmine.createSpy('closed');
+      fixture.componentInstance.closed.subscribe(closed);
+
+      (fixture.nativeElement.querySelector('.dlg-close') as HTMLButtonElement).click();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      (fixture.nativeElement.querySelector('.modal-backdrop') as HTMLElement).click();
+      expect(closed).toHaveBeenCalledTimes(3);
+
+      store.isSaving.set(true);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(closed).toHaveBeenCalledTimes(3);
+    }));
+
+    it('lists eligible candidates first, pages them with a visible counter and never drops any', fakeAsync(() => {
+      const many = Array.from({ length: 25 }, (_, index) =>
+        index % 5 === 0
+          ? candidate(expense(100 + index, 500, { description: `Compra ${index}` }), { eligible: false, blockingReasons: ['EXPENSE_RECONCILIATION_EXPENSE_NOT_PAID'] })
+          : candidate(expense(100 + index, 1699442 + index, { description: `Compra ${index}` }))
+      );
+      const fixture = create({ candidates: many });
+      flushMicrotasks();
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      const items = () => fixture.nativeElement.querySelectorAll('.candidate').length;
+
+      expect(items()).toBe(10);
+      expect(fixture.nativeElement.querySelector('.counter').textContent).toContain('Mostrando 10 de 25');
+      expect(component.visibleCandidates().every((item) => item.eligible)).toBeTrue();
+
+      component.showMore();
+      component.showMore();
+      fixture.detectChanges();
+      expect(items()).toBe(25);
+      expect(fixture.nativeElement.textContent).not.toContain('Mostrar más');
+      const tags = fixture.nativeElement.querySelectorAll('.candidate.ineligible .tag');
+      expect(tags.length).toBe(5);
+      expect(fixture.nativeElement.querySelector('.candidate.ineligible').textContent).toContain('Solo se concilian gastos pagados');
+
+      component.setFilter('compra 7');
+      fixture.detectChanges();
+      expect(items()).toBe(1);
+      expect(fixture.nativeElement.querySelector('.counter').textContent).toContain('Mostrando 1 de 1 (filtrados de 25)');
+      component.setFilter('1699444');
+      expect(component.filteredCandidates().length).toBe(1);
+      component.setFilter('');
+      expect(component.filteredCandidates().length).toBe(25);
+    }));
+
+    it('loads the server preview automatically on selection and explains it in everyday language', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+      fixture.detectChanges();
+
+      (fixture.nativeElement.querySelector('.candidate button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(store.previewReconciliation).toHaveBeenCalledTimes(1);
+      const card = fixture.nativeElement.querySelector('.preview-card') as HTMLElement;
+      const text = card.textContent as string;
+      expect(text).toContain('Así quedaría');
+      expect(text).toContain('Registraste este gasto por');
+      expect(text).toContain('Registraste este pago de deuda por');
+      expect(text).toContain('La diferencia es');
+      expect(text).toContain('$191');
+      expect(text).toContain('Qué representa esa diferencia');
+    }));
+
+    it('shows before/after money, the net flow improvement, debt and budget notes once the difference is defined', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+      store.previewReconciliation.and.returnValue(of(preview({ differenceTreatment: 'PAYMENT_ONLY' })));
+
+      fixture.componentInstance.selectCandidate(candidate(expense(21, 1699633)));
+      fixture.detectChanges();
+
+      const text = fixture.nativeElement.querySelector('.preview-card').textContent as string;
+      expect(text).toContain('Dinero contabilizado');
+      expect(text).toContain('Antes');
+      expect(text).toContain('Después');
+      expect(text).toContain('Mejora de tu flujo neto: $1,699,633');
+      expect(text).toContain('El saldo y los intereses de la deuda no cambian.');
+      expect(text).toContain('Tu presupuesto no cambia.');
+    }));
+
+    it('presents the treatments as everyday-language cards and never shows the technical codes (PAYMENT_ONLY / PAYMENT_PLUS_EXCESS) anywhere', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+
+      fixture.componentInstance.selectCandidate(candidate(expense(21, 1699633)));
+      fixture.detectChanges();
+
+      const titles = Array.from(fixture.nativeElement.querySelectorAll('.option-card strong')).map((node) => (node as HTMLElement).textContent);
+      expect(titles).toEqual(['Diferencia al registrar el movimiento', 'Dinero adicional que sí pagué']);
+      expect(fixture.nativeElement.textContent).toContain('error de digitación o de redondeo');
+      expect(fixture.nativeElement.textContent).toContain('sí salió de tu cuenta');
+      const html = fixture.nativeElement.textContent as string; // visible text (radio value attributes are not shown)
+      expect(html).not.toContain('PAYMENT_ONLY');
+      expect(html).not.toContain('PAYMENT_PLUS_EXCESS');
+      expect(fixture.nativeElement.querySelectorAll('.option-card [title]').length).toBe(0);
+    }));
+
+    it('shows an updating state while the server refreshes the preview after a treatment change', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+      fixture.componentInstance.selectCandidate(candidate(expense(21, 1699633)));
+      const pending = new Subject<ReconciliationPreview>();
+      store.previewReconciliation.and.returnValue(pending);
+
+      fixture.componentInstance.chooseTreatment('PAYMENT_PLUS_EXCESS');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.loadingPreview()).toBeTrue();
+      expect(fixture.nativeElement.querySelector('.preview-card').getAttribute('aria-busy')).toBe('true');
+      expect(fixture.nativeElement.textContent).toContain('Actualizando');
+      expect(fixture.componentInstance.confirmBlockReason()).toContain('Actualizando');
+
+      pending.next(preview({ differenceTreatment: 'PAYMENT_PLUS_EXCESS' }));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.preview-card').getAttribute('aria-busy')).toBe('false');
+    }));
+
+    it('with a single allowed treatment (payment above expense) picks it without asking and refreshes the preview', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+      store.previewReconciliation.and.callFake((_a: number, _d: number, _p: number, body: { differenceTreatment?: 'PAYMENT_ONLY' | null }) =>
+        of(preview({
+          differences: { amountDifference: -191, daysDifference: 0, monthDifferent: false, participantDifferent: false, paymentMethodDifferent: false },
+          allowedTreatments: ['PAYMENT_ONLY'], treatmentRequired: true, differenceTreatment: body.differenceTreatment ?? null
+        })));
+      store.previewReconciliation.calls.reset();
+
+      fixture.componentInstance.selectCandidate(candidate(expense(21, 1699251)));
+      fixture.detectChanges();
+
+      expect(store.previewReconciliation).toHaveBeenCalledTimes(2);
+      expect(store.previewReconciliation.calls.mostRecent().args[3]).toEqual({ expenseId: 21, differenceTreatment: 'PAYMENT_ONLY' });
+      expect(fixture.nativeElement.querySelectorAll('input[type=radio]').length).toBe(0);
+    }));
+
+    it('explains in the footer why Confirm is disabled, step by step', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+      const component = fixture.componentInstance;
+      component.selectCandidate(candidate(expense(21, 1699633)));
+      fixture.detectChanges();
+      const confirm = () => fixture.nativeElement.querySelector('.dlg-footer .btn-success') as HTMLButtonElement;
+
+      expect(component.confirmBlockReason()).toContain('Falta elegir qué representa la diferencia');
+      component.chooseTreatment('PAYMENT_ONLY');
+      expect(component.confirmBlockReason()).toContain('Falta confirmar: el gasto y el pago tienen importes distintos');
+      component.toggleAcknowledgement('AMOUNT');
+      expect(component.confirmBlockReason()).toContain('Falta explicar por qué son el mismo movimiento');
+      fixture.detectChanges();
+      expect(confirm().disabled).toBeTrue();
+      expect(fixture.nativeElement.querySelector('.footer-hint').textContent).toContain('Falta explicar');
+
+      component.reason.set('Es la misma cuota');
+      fixture.detectChanges();
+      expect(component.confirmBlockReason()).toBeNull();
+      expect(confirm().disabled).toBeFalse();
+      expect(component.step()).toBe(3);
+    }));
+
+    it('uses human wording for the required confirmations', fakeAsync(() => {
+      const fixture = create();
+      flushMicrotasks();
+      fixture.componentInstance.selectCandidate(candidate(expense(21, 1699633)));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.acknowledgements').textContent).toContain('Entiendo que el gasto y el pago tienen importes distintos.');
+      expect(fixture.nativeElement.querySelector('textarea').getAttribute('placeholder')).toContain('Ej.:');
+      expect(fixture.nativeElement.textContent).toContain('¿Por qué son el mismo movimiento?');
+    }));
+  });
 });

@@ -45,7 +45,8 @@ describe('ReconciliationDetailDialogComponent (EF-03)', () => {
     expect(store.getPaymentReconciliation).toHaveBeenCalledWith(1, 1, 2);
     expect(text).toContain('Gasto #21');
     expect(text).toContain('Pago #2');
-    expect(text).toContain('Pago + excedente pagado');
+    expect(text).toContain('Dinero adicional que sí se pagó');
+    expect(fixture.nativeElement.innerHTML).not.toMatch(/PAYMENT_(ONLY|PLUS_EXCESS)/);
     expect(text).toContain('Excedente pagado (caja adicional)');
     expect(text).toContain('Conciliar no elimina registros ni modifica el saldo de la deuda');
   });

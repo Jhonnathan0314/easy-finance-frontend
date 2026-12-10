@@ -320,22 +320,44 @@ import { reconciliationMessage, treatmentShortLabel } from './reconciliation/rec
                   <p class="hint wide">Este pago tiene un gasto asociado: su monto y fecha se actualizarán con los nuevos valores.</p>
                 }
                 @if (!editingPayment()) {
+                <fieldset class="wide expense-mode" aria-label="Gasto asociado al pago">
+                  <legend>¿Cómo quieres tratar el gasto de este pago?</legend>
+                  <label class="mode-option" [class.selected]="expenseMode() === 'NONE'">
+                    <input type="radio" name="expenseMode" value="NONE" [checked]="expenseMode() === 'NONE'" (change)="setExpenseMode('NONE')">
+                    <span><strong>Solo registrar el pago</strong><small>Sin gasto asociado.</small></span>
+                  </label>
+                  <label class="mode-option" [class.selected]="expenseMode() === 'CREATE'" [class.unavailable]="paymentForm.controls.alreadyWithheld.value">
+                    <input type="radio" name="expenseMode" value="CREATE" [checked]="expenseMode() === 'CREATE'" [disabled]="paymentForm.controls.alreadyWithheld.value" (change)="setExpenseMode('CREATE')">
+                    <span>
+                      <strong>Registrar el pago y crear un gasto asociado</strong>
+                      <small>Se crea un gasto nuevo con el total pagado.</small>
+                      @if (paymentForm.controls.alreadyWithheld.value) { <small class="unavailable-reason">No disponible porque el pago ya fue descontado de tus ingresos.</small> }
+                    </span>
+                  </label>
+                  <label class="mode-option" [class.selected]="expenseMode() === 'LINK'" [class.unavailable]="paymentForm.controls.alreadyWithheld.value">
+                    <input type="radio" name="expenseMode" value="LINK" [checked]="expenseMode() === 'LINK'" [disabled]="paymentForm.controls.alreadyWithheld.value" (change)="setExpenseMode('LINK')">
+                    <span>
+                      <strong>Registrar el pago y vincular un gasto que ya tengo</strong>
+                      <small>Elige un gasto ya registrado para no contar dos veces la misma salida de dinero.</small>
+                      @if (paymentForm.controls.alreadyWithheld.value) { <small class="unavailable-reason">No disponible porque el pago ya fue descontado de tus ingresos.</small> }
+                    </span>
+                  </label>
+                </fieldset>
                 <label class="checkbox-field wide">
                   <input type="checkbox" formControlName="alreadyWithheld">
                   <span>Este pago ya fue descontado de mis ingresos</span>
                 </label>
                 <p class="hint wide">Activa esta opción si el importe del pago fue descontado antes de recibir el ingreso que registraste en Easy Finance, como ocurre con una libranza descontada de nómina.</p>
                 @if (paymentForm.controls.alreadyWithheld.value) {
-                  <p class="hint wide">El pago actualizará la deuda, pero no se contabilizará nuevamente como salida de caja. Por eso no se puede crear un gasto asociado.</p>
+                  <p class="hint wide">El pago actualizará la deuda, pero no se contabilizará nuevamente como salida de caja. Por eso no se puede crear ni vincular un gasto.</p>
                 }
-                <label class="checkbox-field wide">
-                  <input type="checkbox" formControlName="createExpense">
-                  <span>Crear gasto asociado</span>
-                </label>
+                @if (selectionInvalidated()) {
+                  <p class="hint wide" role="status">Cambiaste los datos del pago, así que el gasto elegido se descartó. Vuelve a elegirlo para ver cómo quedaría.</p>
+                }
                 @if (duplicateMatches().length && !selectedReconciliation()) {
                   <div class="hint wide duplicate-warning" role="note" aria-label="Posibles coincidencias">
                     <strong>Posibles coincidencias (solo informativo):</strong>
-                    <span>Hay gastos existentes con fecha e importe parecidos. No se consideran duplicados ni impiden registrar el pago; si corresponden a la misma operación puede seleccionar uno abajo.</span>
+                    <span>Hay gastos existentes con fecha e importe parecidos. No se consideran duplicados ni impiden registrar el pago; si corresponden a la misma operación elige «vincular un gasto que ya tengo».</span>
                     <ul>
                       @for (match of duplicateMatches(); track match.expense.id) {
                         <li>#{{ match.expense.id }} · {{ match.expense.description }} · {{ match.expense.expenseDate }} · {{ match.expense.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</li>
@@ -343,17 +365,20 @@ import { reconciliationMessage, treatmentShortLabel } from './reconciliation/rec
                     </ul>
                   </div>
                 }
-                @if (selectedReconciliation(); as selection) {
-                  <p class="hint wide selected-existing-expense">
-                    Se vinculará el gasto existente #{{ selection.expenseId }} al guardar el pago (no se crea otro gasto asociado). {{ treatmentLabel2(selection) }}
-                    <button type="button" (click)="clearSelectedReconciliation()">Quitar</button>
-                  </p>
-                } @else {
-                  <button class="wide" type="button" [disabled]="paymentForm.controls.alreadyWithheld.value || paymentForm.controls.createExpense.value" (click)="startSelectExistingExpense()">
-                    Seleccionar gasto existente
-                  </button>
-                  @if (paymentForm.controls.alreadyWithheld.value || paymentForm.controls.createExpense.value) {
-                    <p class="hint wide">Para seleccionar un gasto existente, desmarque «Crear gasto asociado» y «ya descontado de mis ingresos».</p>
+                @if (expenseMode() === 'LINK') {
+                  @if (selectedReconciliation(); as selection) {
+                    <div class="hint wide selected-existing-expense">
+                      <span>Se vinculará el gasto existente #{{ selection.expenseId }} al guardar el pago (no se crea otro gasto). {{ treatmentLabel2(selection) }}</span>
+                      <span class="inline-actions">
+                        <button class="button secondary" type="button" (click)="startSelectExistingExpense()">Cambiar gasto</button>
+                        <button class="btn-danger" type="button" (click)="clearSelectedReconciliation()">Quitar</button>
+                      </span>
+                    </div>
+                  } @else {
+                    <div class="hint wide selected-existing-expense">
+                      <span>Aún no elegiste el gasto. Completa capital y fecha del pago y busca el gasto que ya registraste.</span>
+                      <button class="button btn-info" type="button" (click)="startSelectExistingExpense()">Elegir gasto existente</button>
+                    </div>
                   }
                 }
                 }
@@ -460,15 +485,15 @@ import { reconciliationMessage, treatmentShortLabel } from './reconciliation/rec
                       @if (canAdjustPayment(debt, payment)) {
                         <div class="payment-row-actions">
                           @if (payment.reconciledExpenseId) {
-                            <button type="button" (click)="viewReconciliation(payment)">Ver conciliación</button>
+                            <button class="button secondary btn-sm" type="button" (click)="viewReconciliation(payment)">Ver conciliación</button>
                           } @else if (canLinkPayment(debt, payment)) {
-                            <button type="button" [disabled]="debtsStore.isSaving()" (click)="startLinkExpense(payment)">Vincular gasto existente</button>
+                            <button class="button secondary btn-sm" type="button" [disabled]="debtsStore.isSaving()" (click)="startLinkExpense(payment)">Vincular gasto existente</button>
                           } @else if (linkBlockedReason(debt, payment); as blocked) {
-                            <button type="button" disabled [attr.title]="blocked">Vincular gasto existente</button>
+                            <button class="button secondary btn-sm" type="button" disabled [attr.title]="blocked">Vincular gasto existente</button>
                           }
-                          <button type="button" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="startReclassify(payment)">Cambiar tratamiento de caja</button>
-                          <button class="btn-info" type="button" [disabled]="debtsStore.isSaving()" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: solo se pueden editar las notas' : null" (click)="startEditPayment(payment)">{{ payment.reconciledExpenseId ? 'Editar notas' : 'Editar' }}</button>
-                          <button type="button" class="danger btn-danger" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="deletePayment(payment)">Eliminar</button>
+                          <button class="button secondary btn-sm" type="button" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="startReclassify(payment)">Cambiar tratamiento de caja</button>
+                          <button class="btn-info btn-sm" type="button" [disabled]="debtsStore.isSaving()" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: solo se pueden editar las notas' : null" (click)="startEditPayment(payment)">{{ payment.reconciledExpenseId ? 'Editar notas' : 'Editar' }}</button>
+                          <button type="button" class="btn-danger btn-sm" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="deletePayment(payment)">Eliminar</button>
                         </div>
                       }
                     </div>
@@ -586,6 +611,11 @@ export class DebtsPageComponent implements OnInit {
   readonly linkingPayment = signal<DebtPaymentResponseDto | null>(null);
   readonly viewingReconciliationPayment = signal<DebtPaymentResponseDto | null>(null);
   readonly selectingExistingExpense = signal(false);
+  /** EF-03: third option of the expense choice ("vincular un gasto que ya tengo"). */
+  readonly linkMode = signal(false);
+  readonly selectionInvalidated = signal(false);
+  readonly expenseMode = computed<'NONE' | 'CREATE' | 'LINK'>(() => (this.linkMode() ? 'LINK' : this.createExpenseValue() ? 'CREATE' : 'NONE'));
+  private readonly createExpenseValue = signal(false);
   readonly proposedPayment = signal<ProposedPayment | null>(null);
   readonly selectedReconciliation = signal<ReconcileExpenseRequest | null>(null);
   readonly duplicateMatches = signal<DuplicatePaymentMatch[]>([]);
@@ -672,13 +702,16 @@ export class DebtsPageComponent implements OnInit {
       if (withheld) {
         createExpense.setValue(false);
         createExpense.disable();
+        this.linkMode.set(false);
         this.selectedReconciliation.set(null);
       } else {
         createExpense.enable();
       }
     });
     this.paymentForm.controls.createExpense.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((create) => {
+      this.createExpenseValue.set(!!create);
       if (create) {
+        this.linkMode.set(false);
         this.selectedReconciliation.set(null);
       }
     });
@@ -690,7 +723,12 @@ export class DebtsPageComponent implements OnInit {
       this.paymentForm.controls.paymentDate.valueChanges
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.selectedReconciliation.set(null));
+      .subscribe(() => {
+        if (this.selectedReconciliation()) {
+          this.selectionInvalidated.set(true);
+        }
+        this.selectedReconciliation.set(null);
+      });
     // Informational duplicate warning: never blocks and never selects anything.
     merge(
       this.paymentForm.controls.capitalAmount.valueChanges,
@@ -831,6 +869,9 @@ export class DebtsPageComponent implements OnInit {
     this.paymentFormError.set(null);
     this.editingPayment.set(null);
     this.selectedReconciliation.set(null);
+    this.linkMode.set(false);
+    this.createExpenseValue.set(false);
+    this.selectionInvalidated.set(false);
     this.duplicateMatches.set([]);
     this.detailTab.set('summary');
     this.paymentForm.reset({
@@ -912,7 +953,34 @@ export class DebtsPageComponent implements OnInit {
     this.selectingExistingExpense.set(true);
   }
 
+  setExpenseMode(mode: 'NONE' | 'CREATE' | 'LINK'): void {
+    const control = this.paymentForm.controls.createExpense;
+
+    if (this.paymentForm.controls.alreadyWithheld.value && mode !== 'NONE') {
+      return;
+    }
+
+    this.selectionInvalidated.set(false);
+
+    if (mode === 'LINK') {
+      control.setValue(false);
+      this.linkMode.set(true);
+
+      if (!this.selectedReconciliation()) {
+        this.startSelectExistingExpense();
+      }
+
+      return;
+    }
+
+    this.linkMode.set(false);
+    this.selectedReconciliation.set(null);
+    control.setValue(mode === 'CREATE');
+  }
+
   onExistingExpenseSelected(request: ReconcileExpenseRequest): void {
+    this.linkMode.set(true);
+    this.selectionInvalidated.set(false);
     this.selectedReconciliation.set(request);
     this.selectingExistingExpense.set(false);
     this.paymentForm.controls.createExpense.setValue(false, { emitEvent: false });
@@ -921,6 +989,7 @@ export class DebtsPageComponent implements OnInit {
 
   clearSelectedReconciliation(): void {
     this.selectedReconciliation.set(null);
+    this.linkMode.set(false);
   }
 
   treatmentLabel2(selection: ReconcileExpenseRequest): string {
@@ -1042,6 +1111,8 @@ export class DebtsPageComponent implements OnInit {
     this.showPaymentForm.set(false);
     this.editingPayment.set(null);
     this.paymentFormError.set(null);
+    this.linkMode.set(false);
+    this.selectionInvalidated.set(false);
   }
 
   deletePayment(payment: DebtPaymentResponseDto): void {
@@ -1090,6 +1161,11 @@ export class DebtsPageComponent implements OnInit {
 
     if (toCents(raw.capitalAmount) > toCents(debt.remainingAmount)) {
       this.paymentFormError.set('El pago no puede superar el saldo pendiente.');
+      return;
+    }
+
+    if (this.linkMode() && !raw.alreadyWithheld && !raw.createExpense && !this.selectedReconciliation()) {
+      this.paymentFormError.set('Elegiste vincular un gasto que ya tienes: selecciónalo o cambia la opción a «Solo registrar el pago».');
       return;
     }
 
