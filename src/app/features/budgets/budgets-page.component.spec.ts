@@ -919,26 +919,120 @@ describe('BudgetsPageComponent', () => {
     expect(fixture.nativeElement.querySelector('.error-panel')).toBeNull();
   });
 
-  it('filters the sub budgets list by participant selection', () => {
-    const subBudgetWithParticipant: SubBudgetResponseDto = { ...manualSubBudget, participantId: 9 };
-    const fixture = configure({
-      selectedDetail: { ...detail, subBudgets: [manualSubBudget, { ...subBudgetWithParticipant, id: 5, name: 'Aseo' }] }
+  describe('participant filter (all selected by default; unchecking a participant excludes it)', () => {
+    function setup() {
+      const withParticipant: SubBudgetResponseDto = { ...manualSubBudget, participantId: 9, id: 5, name: 'Aseo' };
+      const fixture = configure({
+        selectedDetail: { ...detail, subBudgets: [manualSubBudget, withParticipant] }
+      });
+      const component = fixture.componentInstance;
+      component.viewMode.set('monthlyDetail');
+      fixture.detectChanges();
+      return { fixture, component };
+    }
+
+    const cardTexts = (fixture: ReturnType<typeof setup>['fixture']): string[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('.subbudget-list .subbudget-card') as NodeListOf<HTMLElement>)
+        .map((card) => card.textContent ?? '');
+    const checkedStates = (fixture: ReturnType<typeof setup>['fixture']): boolean[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('.participant-filter-option input') as NodeListOf<HTMLInputElement>)
+        .map((input) => input.checked);
+
+    it('starts with every participant selected and every sub budget visible', () => {
+      const { fixture, component } = setup();
+
+      expect(component.participantFilterOptions().map((option) => option.key)).toEqual(['GLOBAL', '7', '9']);
+      expect(checkedStates(fixture)).toEqual([true, true, true]);
+      expect(cardTexts(fixture).length).toBe(2);
     });
-    const component = fixture.componentInstance;
-    component.viewMode.set('monthlyDetail');
-    fixture.detectChanges();
 
-    component.toggleParticipantFilter('9');
-    fixture.detectChanges();
+    it('excludes a participant when it is unchecked and includes it again when checked', () => {
+      const { fixture, component } = setup();
 
-    const cards = fixture.nativeElement.querySelectorAll('.subbudget-list .subbudget-card');
-    expect(cards.length).toBe(1);
-    expect((cards[0] as HTMLElement).textContent).toContain('Aseo');
+      component.toggleParticipantFilter('9');
+      fixture.detectChanges();
 
-    component.clearParticipantFilter();
-    fixture.detectChanges();
+      expect(cardTexts(fixture).length).toBe(1);
+      expect(cardTexts(fixture)[0]).toContain('Mercado');
+      expect(cardTexts(fixture)[0]).not.toContain('Aseo');
+      expect(checkedStates(fixture)).toEqual([true, true, false]);
 
-    expect(fixture.nativeElement.querySelectorAll('.subbudget-list .subbudget-card').length).toBe(2);
+      component.toggleParticipantFilter('9');
+      fixture.detectChanges();
+
+      expect(cardTexts(fixture).length).toBe(2);
+      expect(checkedStates(fixture)).toEqual([true, true, true]);
+    });
+
+    it('treats sub budgets without participant as GLOBAL and hides them when GLOBAL is unchecked', () => {
+      const { fixture, component } = setup();
+
+      component.toggleParticipantFilter('GLOBAL');
+      fixture.detectChanges();
+
+      expect(cardTexts(fixture).length).toBe(1);
+      expect(cardTexts(fixture)[0]).toContain('Aseo');
+      expect(checkedStates(fixture)).toEqual([false, true, true]);
+    });
+
+    it('shows no sub budgets when every participant is unchecked, one by one', () => {
+      const { fixture, component } = setup();
+
+      component.toggleParticipantFilter('GLOBAL');
+      component.toggleParticipantFilter('7');
+      component.toggleParticipantFilter('9');
+      fixture.detectChanges();
+
+      expect(cardTexts(fixture).length).toBe(0);
+      expect(checkedStates(fixture)).toEqual([false, false, false]);
+    });
+
+    it('distinguishes an empty selection from the uninitialized filter', () => {
+      const { component } = setup();
+
+      expect(component.participantFilter()).toBeNull();
+
+      ['GLOBAL', '7', '9'].forEach((key) => component.toggleParticipantFilter(key));
+
+      expect(component.participantFilter()).not.toBeNull();
+      expect(component.participantFilter()?.size).toBe(0);
+    });
+
+    it('includes a participant again after an empty selection', () => {
+      const { fixture, component } = setup();
+      ['GLOBAL', '7', '9'].forEach((key) => component.toggleParticipantFilter(key));
+
+      component.toggleParticipantFilter('9');
+      fixture.detectChanges();
+
+      expect(cardTexts(fixture).length).toBe(1);
+      expect(cardTexts(fixture)[0]).toContain('Aseo');
+      expect(checkedStates(fixture)).toEqual([false, false, true]);
+    });
+
+    it('selects everything again with "Todos" after an empty selection', () => {
+      const { fixture, component } = setup();
+      ['GLOBAL', '7', '9'].forEach((key) => component.toggleParticipantFilter(key));
+
+      component.clearParticipantFilter();
+      fixture.detectChanges();
+
+      expect(cardTexts(fixture).length).toBe(2);
+      expect(checkedStates(fixture)).toEqual([true, true, true]);
+      expect(component.participantFilter()).toBeNull();
+    });
+
+    it('restores the unfiltered state with the "Todos" action', () => {
+      const { fixture, component } = setup();
+
+      component.toggleParticipantFilter('9');
+      component.toggleParticipantFilter('GLOBAL');
+      component.clearParticipantFilter();
+      fixture.detectChanges();
+
+      expect(cardTexts(fixture).length).toBe(2);
+      expect(checkedStates(fixture)).toEqual([true, true, true]);
+    });
   });
 
   it('opens the monthly consolidated view with one table per participant plus category totals', () => {

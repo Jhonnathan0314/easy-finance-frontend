@@ -632,7 +632,8 @@ export class BudgetsPageComponent implements OnInit {
   readonly viewMode = signal<'annualList' | 'monthlyDetail'>('annualList');
   readonly showMonthlyConsolidated = signal(false);
   readonly subBudgetFilters = signal<BudgetSubBudgetFilters>({ search: '', categoryId: null });
-  readonly participantFilter = signal<Set<string>>(new Set());
+  // null = filter not initialized (every participant and GLOBAL selected). An empty Set is an explicit empty selection.
+  readonly participantFilter = signal<Set<string> | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly duplicateBudgetError = signal<string | null>(null);
   readonly annualBudgetError = signal<string | null>(null);
@@ -1079,14 +1080,14 @@ export class BudgetsPageComponent implements OnInit {
   isParticipantSelected(key: string): boolean {
     const selected = this.participantFilter();
 
-    return selected.size === 0 || selected.has(key);
+    return selected === null || selected.has(key);
   }
 
   toggleParticipantFilter(key: string): void {
     const allKeys = this.participantFilterOptions().map((option) => option.key);
 
     this.participantFilter.update((current) => {
-      const next = current.size === 0 ? new Set(allKeys) : new Set(current);
+      const next = current === null ? new Set(allKeys) : new Set(current);
 
       if (next.has(key)) {
         next.delete(key);
@@ -1094,18 +1095,18 @@ export class BudgetsPageComponent implements OnInit {
         next.add(key);
       }
 
-      return next.size === allKeys.length ? new Set() : next;
+      return next;
     });
   }
 
   clearParticipantFilter(): void {
-    this.participantFilter.set(new Set());
+    this.participantFilter.set(null);
   }
 
   matchesParticipantFilter(participantId?: number | null): boolean {
     const selected = this.participantFilter();
 
-    if (selected.size === 0) {
+    if (selected === null) {
       return true;
     }
 
