@@ -20,6 +20,13 @@ describe('IncomeApiService', () => {
 
   afterEach(() => httpTesting.verify());
 
+  function expectGet(url: string) {
+    const request = httpTesting.expectOne(url);
+    expect(request.request.method).toBe('GET');
+    return request;
+  }
+
+
   it('builds list endpoint with query params', () => {
     service
       .listIncomes(3, {
@@ -87,5 +94,25 @@ describe('IncomeApiService', () => {
       description: 'Nomina junio'
     });
     request.flush({});
+  });
+  it('does not add period params in calendar mode', () => {
+    service.listIncomes(3, { year: 2026, month: 5, periodType: 'CALENDAR_MONTH' }).subscribe();
+
+    expectGet('http://localhost:8080/api/v1/accounts/3/incomes?year=2026&month=5&status=ACTIVE&page=0&size=20&sort=incomeDate,desc')
+      .flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+  });
+
+  it('sends periodType for a financial cycle and cycleStartDay for retrospective, only with year and month', () => {
+    service.listIncomes(3, { year: 2026, month: 12, periodType: 'FINANCIAL_CYCLE' }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/3/incomes?year=2026&month=12&periodType=FINANCIAL_CYCLE&status=ACTIVE&page=0&size=20&sort=incomeDate,desc')
+      .flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+
+    service.listIncomes(3, { year: 2026, month: 12, periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 15 }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/3/incomes?year=2026&month=12&periodType=RETROSPECTIVE_CYCLE&cycleStartDay=15&status=ACTIVE&page=0&size=20&sort=incomeDate,desc')
+      .flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+
+    service.listIncomes(3, { year: 2026, periodType: 'FINANCIAL_CYCLE' }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/3/incomes?year=2026&status=ACTIVE&page=0&size=20&sort=incomeDate,desc')
+      .flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
   });
 });

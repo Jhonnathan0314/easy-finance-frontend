@@ -374,8 +374,9 @@ describe('IncomePageComponent', () => {
   it('renders description search input in filters', () => {
     const fixture = configure();
     const searchInput = fixture.nativeElement.querySelector('input[formcontrolname="search"]') as HTMLInputElement | null;
-    const yearSelect = fixture.nativeElement.querySelector('select[formcontrolname="year"]') as HTMLSelectElement | null;
-    const monthSelect = fixture.nativeElement.querySelector('select[formcontrolname="month"]') as HTMLSelectElement | null;
+    // EF-07: año y mes los aporta el selector de período compartido.
+    const yearSelect = fixture.nativeElement.querySelector('ef-period-selector select[id$="-year"]') as HTMLSelectElement | null;
+    const monthSelect = fixture.nativeElement.querySelector('ef-period-selector select[id$="-month"]') as HTMLSelectElement | null;
 
     expect(fixture.nativeElement.textContent).toContain('Buscar descripcion');
     expect(searchInput?.placeholder).toBe('Buscar ingreso por descripcion');
@@ -680,5 +681,50 @@ describe('IncomePageComponent', () => {
     const fixture = configure({ incomes: [] });
 
     expect(fixture.nativeElement.textContent).toContain('No hay ingresos para los filtros actuales');
+  });
+  describe('period selector (EF-07)', () => {
+    it('keeps the calendar request unchanged (no periodType) when applying filters', () => {
+      const fixture = configure();
+      const component = fixture.componentInstance;
+      const store = TestBed.inject(IncomeStore) as jasmine.SpyObj<IncomeStore>;
+      store.loadIncomes.calls.reset();
+
+      component.onPeriodSelection({ periodType: 'CALENDAR_MONTH', year: 2026, month: 5, cycleStartDay: 15 });
+      component.applyFilters();
+
+      const args = store.loadIncomes.calls.mostRecent().args[1] as Record<string, unknown>;
+      expect(args['year']).toBe(2026);
+      expect(args['month']).toBe(5);
+      expect(args['periodType']).toBeUndefined();
+    });
+
+    it('sends the retrospective period type with its start day', () => {
+      const fixture = configure();
+      const component = fixture.componentInstance;
+      const store = TestBed.inject(IncomeStore) as jasmine.SpyObj<IncomeStore>;
+      store.loadIncomes.calls.reset();
+
+      component.onPeriodSelection({ periodType: 'RETROSPECTIVE_CYCLE', year: 2026, month: 12, cycleStartDay: 20 });
+      component.applyFilters();
+
+      expect(store.loadIncomes).toHaveBeenCalledWith(
+        1,
+        jasmine.objectContaining({ year: 2026, month: 12, periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 20 }),
+        { persist: true }
+      );
+    });
+
+    it('restores the persisted period type into the selector', () => {
+      const fixture = configure({
+        persistedFilters: { ...defaultFilters, year: 2026, month: 12, periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 18 }
+      });
+
+      expect(fixture.componentInstance.periodSelection()).toEqual({
+        periodType: 'RETROSPECTIVE_CYCLE',
+        year: 2026,
+        month: 12,
+        cycleStartDay: 18
+      });
+    });
   });
 });

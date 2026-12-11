@@ -1,9 +1,13 @@
 import { CurrencyCode } from './common.models';
 import { IncomeStatus } from './enums';
+import { PeriodType } from './period.models';
 
 export interface IncomeListFilters {
   year?: number | null;
   month?: number | null;
+  /** EF-07: opcionales; sin ellos el backend usa mes calendario. */
+  periodType?: PeriodType | null;
+  cycleStartDay?: number | null;
   from?: string | null;
   to?: string | null;
   search?: string | null;

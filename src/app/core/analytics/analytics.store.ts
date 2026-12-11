@@ -14,9 +14,13 @@ import {
   DebtAnalyticsResponseDto,
   DebtAnalyticsState,
   PaymentMethodBreakdownResponseDto,
-  PaymentMethodTypeBreakdownResponseDto
+  PaymentMethodTypeBreakdownResponseDto,
+  PeriodType
 } from '../../shared/models';
 import { FeatureFilterStorageService } from '../filters/feature-filter-storage.service';
+import { PeriodStore } from '../periods/period.store';
+import { monthDateRange as monthDateRangeUtil, monthPeriodFromRange as monthPeriodFromRangeUtil } from '../periods/period-dates';
+import { PeriodQuery } from '../periods/period-query';
 import { AnalyticsApiService } from './analytics-api.service';
 
 export interface MonthDateRange {
@@ -37,7 +41,7 @@ export interface AdvancedDashboardResponse {
 }
 
 const ANALYTICS_FILTERS_FEATURE = 'analytics';
-const GROUP_BY_OPTIONS: CashflowGroupBy[] = ['DAY', 'WEEK', 'MONTH'];
+const GROUP_BY_OPTIONS: CashflowGroupBy[] = ['DAY', 'WEEK', 'MONTH', 'CYCLE'];
 const EXPENSE_PAYMENT_STATES = [null, 'PENDING', 'PARTIAL', 'IN_POCKET', 'PAID'];
 const STATUSES = [null, 'ACTIVE', 'CANCELLED'];
 const EXPENSE_TYPES = [null, 'SIMPLE', 'INSTALLMENT'];
@@ -46,9 +50,9 @@ const EXPENSE_TYPES = [null, 'SIMPLE', 'INSTALLMENT'];
 export class AnalyticsStore {
   private readonly analyticsApi = inject(AnalyticsApiService);
   private readonly filterStorage = inject(FeatureFilterStorageService);
+  private readonly periodStore = inject(PeriodStore);
   private readonly currentAccountId = signal<number | null>(null);
   private readonly activeRequestKey = signal<string | null>(null);
-  private readonly today = new Date();
 
   readonly cashflowSummary = signal<CashflowSummaryResponseDto | null>(null);
   readonly expenseSummary = signal<ExpenseSummaryResponseDto | null>(null);
@@ -59,6 +63,8 @@ export class AnalyticsStore {
   readonly incomesByCategory = signal<CategoryBreakdownResponseDto | null>(null);
   readonly budgetVsExpensesByCategory = signal<BudgetVsExpensesByCategoryItemDto[] | null>(null);
   readonly debtAnalytics = signal<DebtAnalyticsResponseDto | null>(null);
+  /** EF-07: período que devolvió el backend para Presupuesto vs gastos (el snapshot del presupuesto manda). */
+  readonly budgetVsExpensesMeta = signal<{ periodType: PeriodType | null; periodStart: string; periodEnd: string } | null>(null);
   readonly filters = signal<AnalyticsDashboardFilters>(this.defaultFilters());
   readonly loading = signal(false);
   readonly isLoading = this.loading;
@@ -122,7 +128,10 @@ export class AnalyticsStore {
     this.loading.set(true);
     this.activeRequestKey.set(requestKey);
     this.error.set(null);
-    const monthlyPeriod = monthPeriodFromRange(normalized.from, normalized.to);
+    // EF-07: el panel Presupuesto vs gastos se habilita si el rango coincide con un período resuelto
+    // (mes calendario o ciclo operativo), no solo con un mes calendario exacto.
+    const budgetPeriod = this.periodStore.periodForRange(normalized.from, normalized.to);
+    const cashflowPeriod = this.cashflowPeriodQuery(normalized);
 
     return forkJoin({
       cashflowSummary: this.analyticsApi.getCashflowSummary(accountId, normalized.from, normalized.to, normalized),
@@ -132,7 +141,8 @@ export class AnalyticsStore {
         normalized.from,
         normalized.to,
         normalized.groupBy,
-        normalized
+        normalized,
+        ...(cashflowPeriod ? [cashflowPeriod] : [])
       ),
       expensesByCategory: this.analyticsApi.getExpensesByCategory(accountId, normalized.from, normalized.to, normalized),
       expensesByPaymentMethod: this.analyticsApi.getExpensesByPaymentMethod(accountId, normalized.from, normalized.to, normalized),
@@ -143,11 +153,22 @@ export class AnalyticsStore {
         normalized
       ),
       incomesByCategory: this.analyticsApi.getIncomesByCategory(accountId, normalized.from, normalized.to, normalized),
-      budgetVsExpensesByCategory: monthlyPeriod
-        ? this.analyticsApi.getBudgetVsExpensesByCategory(accountId, monthlyPeriod.year, monthlyPeriod.month)
+      budgetVsExpensesByCategory: budgetPeriod
+        ? this.analyticsApi.getBudgetVsExpensesByCategory(
+            accountId,
+            budgetPeriod.year,
+            budgetPeriod.month,
+            ...(budgetPeriod.periodType === 'CALENDAR_MONTH' ? [] : [{ periodType: budgetPeriod.periodType }])
+          )
         : of(null)
       ,debts: this.analyticsApi
-        .getDebtAnalytics(accountId, normalized.from, normalized.to, normalized.groupBy, normalized)
+        .getDebtAnalytics(
+          accountId,
+          normalized.from,
+          normalized.to,
+          normalized.groupBy === 'CYCLE' ? 'MONTH' : normalized.groupBy,
+          normalized
+        )
         .pipe(catchError(() => of(null)))
     }).pipe(
       tap((response) => this.setDashboard(response)),
@@ -255,6 +276,12 @@ export class AnalyticsStore {
     this.expensesByPaymentMethodType.set(response.expensesByPaymentMethodType);
     this.incomesByCategory.set(response.incomesByCategory);
     this.budgetVsExpensesByCategory.set(response.budgetVsExpensesByCategory?.items ?? null);
+    const budget = response.budgetVsExpensesByCategory;
+    this.budgetVsExpensesMeta.set(
+      budget?.periodStart && budget.periodEnd
+        ? { periodType: budget.periodType ?? null, periodStart: budget.periodStart, periodEnd: budget.periodEnd }
+        : null
+    );
     this.debtAnalytics.set(response.debts);
   }
 
@@ -267,15 +294,29 @@ export class AnalyticsStore {
     this.expensesByPaymentMethodType.set(null);
     this.incomesByCategory.set(null);
     this.budgetVsExpensesByCategory.set(null);
+    this.budgetVsExpensesMeta.set(null);
     this.debtAnalytics.set(null);
     this.loading.set(false);
     this.activeRequestKey.set(null);
     this.error.set(null);
   }
 
+  /** groupBy=CYCLE exige periodType; por defecto el ciclo operativo de la cuenta. */
+  private cashflowPeriodQuery(filters: AnalyticsDashboardFilters): PeriodQuery | undefined {
+    if (filters.groupBy !== 'CYCLE') {
+      return undefined;
+    }
+
+    return {
+      periodType: filters.periodType && filters.periodType !== 'CALENDAR_MONTH' ? filters.periodType : 'FINANCIAL_CYCLE',
+      cycleStartDay: filters.cycleStartDay
+    };
+  }
+
+  /** Rango por defecto: período actual de la cuenta (ciclo si usa ciclos; mes calendario si no). */
   private defaultFilters(): AnalyticsDashboardFilters {
     return {
-      ...monthDateRange(this.today.getFullYear(), this.today.getMonth() + 1),
+      ...this.periodStore.currentRange(),
       groupBy: 'MONTH'
       ,debtState: 'ACTIVE'
     };
@@ -287,32 +328,11 @@ export class AnalyticsStore {
   }
 }
 
-export function monthDateRange(year: number, month: number): MonthDateRange {
-  const from = new Date(Date.UTC(year, month - 1, 1));
-  const to = new Date(Date.UTC(year, month, 0));
+/** @deprecated Usa `core/periods/period-dates`; se mantiene como re-exportación por compatibilidad. */
+export const monthDateRange = monthDateRangeUtil;
 
-  return {
-    from: from.toISOString().slice(0, 10),
-    to: to.toISOString().slice(0, 10)
-  };
-}
-
-export function monthPeriodFromRange(fromValue: string, toValue: string): { year: number; month: number } | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromValue) || !/^\d{4}-\d{2}-\d{2}$/.test(toValue)) {
-    return null;
-  }
-
-  const [fromYear, fromMonth, fromDay] = fromValue.split('-').map(Number);
-  const [toYear, toMonth, toDay] = toValue.split('-').map(Number);
-
-  if (fromYear !== toYear || fromMonth !== toMonth || fromDay !== 1) {
-    return null;
-  }
-
-  const lastDay = new Date(Date.UTC(fromYear, fromMonth, 0)).getUTCDate();
-
-  return toDay === lastDay ? { year: fromYear, month: fromMonth } : null;
-}
+/** @deprecated Usa `PeriodStore.periodForRange` o `core/periods/period-dates`. */
+export const monthPeriodFromRange = monthPeriodFromRangeUtil;
 
 export function normalizeFilters(filters: AnalyticsDashboardFilters): AnalyticsDashboardFilters {
   return {
@@ -327,7 +347,9 @@ export function normalizeFilters(filters: AnalyticsDashboardFilters): AnalyticsD
     incomeStatus: filters.incomeStatus || null,
     expenseType: filters.expenseType || null,
     groupBy: filters.groupBy || 'MONTH'
-    ,debtState: filters.debtState || 'ACTIVE'
+    ,debtState: filters.debtState || 'ACTIVE',
+    ...(filters.periodType && filters.periodType !== 'CALENDAR_MONTH' ? { periodType: filters.periodType } : {}),
+    ...(filters.periodType === 'RETROSPECTIVE_CYCLE' && filters.cycleStartDay ? { cycleStartDay: filters.cycleStartDay } : {})
   };
 }
 

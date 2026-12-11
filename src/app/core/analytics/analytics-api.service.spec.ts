@@ -20,6 +20,13 @@ describe('AnalyticsApiService', () => {
 
   afterEach(() => httpTesting.verify());
 
+  function expectGet(url: string) {
+    const request = httpTesting.expectOne(url);
+    expect(request.request.method).toBe('GET');
+    return request;
+  }
+
+
   it('builds cashflow summary endpoint with supported filters', () => {
     service
       .getCashflowSummary(3, '2026-05-01', '2026-05-31', {
@@ -101,5 +108,32 @@ describe('AnalyticsApiService', () => {
       to: '2026-05-31',
       items: []
     });
+  });
+  it('keeps monthly-summary and budget endpoints unchanged in calendar mode', () => {
+    service.getMonthlySummary(3, 2026, 5).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/3/analytics/monthly-summary?year=2026&month=5').flush({});
+
+    service.getBudgetSummary(3, 2026, 5, { periodType: 'CALENDAR_MONTH' }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/3/analytics/budget-summary?year=2026&month=5').flush({});
+  });
+
+  it('adds periodType/cycleStartDay to monthly-summary and budget endpoints (A.3)', () => {
+    service.getMonthlySummary(3, 2026, 12, { periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 15 }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/3/analytics/monthly-summary?year=2026&month=12&periodType=RETROSPECTIVE_CYCLE&cycleStartDay=15')
+      .flush({ periodStart: '2026-11-15', periodEnd: '2026-12-14', periodType: 'RETROSPECTIVE_CYCLE' });
+
+    service.getBudgetVsExpensesByCategory(3, 2027, 1, { periodType: 'FINANCIAL_CYCLE' }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/3/analytics/budget-vs-expenses-by-category?year=2027&month=1&periodType=FINANCIAL_CYCLE')
+      .flush({});
+  });
+
+  it('sends groupBy=CYCLE with period params and ignores them for other groupings', () => {
+    service.getCashflow(3, '2026-12-01', '2027-02-14', 'CYCLE', {}, { periodType: 'FINANCIAL_CYCLE' }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/3/analytics/cashflow?from=2026-12-01&to=2027-02-14&groupBy=CYCLE&periodType=FINANCIAL_CYCLE')
+      .flush({ items: [] });
+
+    service.getCashflow(3, '2026-12-01', '2027-02-14', 'MONTH', {}, { periodType: 'FINANCIAL_CYCLE' }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/3/analytics/cashflow?from=2026-12-01&to=2027-02-14&groupBy=MONTH')
+      .flush({ items: [] });
   });
 });

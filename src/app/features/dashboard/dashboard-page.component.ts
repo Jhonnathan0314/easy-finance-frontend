@@ -4,7 +4,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EMPTY, Subject, catchError, debounceTime, merge, switchMap } from 'rxjs';
 
-import { AnalyticsStore, monthDateRange, monthPeriodFromRange } from '../../core/analytics/analytics.store';
+import { AnalyticsStore } from '../../core/analytics/analytics.store';
+import { localIsoDate, monthDateRange, monthsBetweenIso, parseIsoDate } from '../../core/periods/period-dates';
+import { PeriodStore } from '../../core/periods/period.store';
+import { formatPeriodLabel, formatPeriodRange, resolveSelectionPeriod } from '../../core/periods/period-resolver';
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
 import { AccountStore } from '../../core/state/account.store';
@@ -19,11 +22,22 @@ import {
   PaymentMethodAmountItemDto,
   PaymentMethodResponseDto,
   PaymentMethodTypeAmountItemDto,
-  ReconciliationAnalyticsSummary
+  PeriodSelection,
+  PeriodType,
+  ReconciliationAnalyticsSummary,
+  ResolvedPeriod
 } from '../../shared/models';
 import { enumLabel } from '../../shared/ui/enum-labels';
+import { PeriodSelectorComponent } from '../../shared/ui/period-selector/period-selector.component';
 
-type PeriodPreset = 'this-month' | 'last-month' | 'this-year' | 'last-3-months';
+type PeriodPreset =
+  | 'this-month'
+  | 'last-month'
+  | 'this-year'
+  | 'last-3-months'
+  | 'this-cycle'
+  | 'last-cycle'
+  | 'last-3-cycles';
 type PeriodMode = PeriodPreset | 'custom';
 type AdvancedFilterKey =
   | 'participantId'
@@ -52,7 +66,7 @@ type AdvancedFilter =
 @Component({
   selector: 'ef-dashboard-page',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, PeriodSelectorComponent],
   styleUrl: './dashboard-page.component.scss',
   template: `
     <section class="page-shell">
@@ -115,24 +129,13 @@ type AdvancedFilter =
 
         @if (periodMode() === 'custom') {
           <div class="filters custom-period" aria-label="Periodo personalizado">
-            <label>
-              <span>Año</span>
-              <select formControlName="specificYear">
-                <option value="">Seleccionar</option>
-                @for (year of yearOptions; track year) {
-                  <option [value]="year">{{ year }}</option>
-                }
-              </select>
-            </label>
-            <label>
-              <span>Mes</span>
-              <select formControlName="specificMonth">
-                <option value="">Todo el año</option>
-                @for (month of monthOptions; track month.value) {
-                  <option [value]="month.value">{{ month.label }}</option>
-                }
-              </select>
-            </label>
+            <ef-period-selector
+              class="custom-period-selector"
+              [nullable]="true"
+              ariaLabel="Período específico"
+              [selection]="customSelection()"
+              (selectionChange)="onCustomSelection($event)"
+            />
             <label>
               <span>Desde</span>
               <input type="date" formControlName="from">
@@ -512,10 +515,13 @@ type AdvancedFilter =
               <div class="section-heading">
                 <div>
                   <h2>Presupuesto vs gastos por categoria</h2>
-                  <span>{{ periodLabel(period.year, period.month) }}</span>
+                  <span>{{ budgetPeriodDetail(period) }}</span>
                 </div>
-                <span class="badge">Mensual</span>
+                <span class="badge">{{ budgetPeriodBadge(period) }}</span>
               </div>
+              @if (budgetMismatchNotice(period); as notice) {
+                <p class="panel warning-panel budget-mismatch" role="alert">{{ notice }}</p>
+              }
 
               @if (analyticsStore.loading()) {
                 <p class="muted">Cargando comparacion de presupuesto...</p>
@@ -601,36 +607,36 @@ export class DashboardPageComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly accountsApi = inject(AccountsApiService);
   private readonly catalogsApi = inject(CatalogsApiService);
-  private readonly now = new Date();
+  private readonly periodStore = inject(PeriodStore);
   private readonly loadRequests = new Subject<{ filters: AnalyticsDashboardFilters; persist: boolean }>();
 
-  readonly periodPresets: { id: PeriodPreset; label: string }[] = [
+  private readonly calendarPresets: { id: PeriodPreset; label: string }[] = [
     { id: 'this-month', label: 'Este mes' },
     { id: 'last-month', label: 'Mes anterior' },
     { id: 'last-3-months', label: 'Últimos 3 meses' },
     { id: 'this-year', label: 'Este año' }
   ];
+  private readonly cyclePresets: { id: PeriodPreset; label: string }[] = [
+    { id: 'this-cycle', label: 'Ciclo actual' },
+    { id: 'last-cycle', label: 'Ciclo anterior' },
+    { id: 'last-3-cycles', label: 'Últimos 3 ciclos' },
+    { id: 'this-year', label: 'Este año' }
+  ];
+
+  /** Cuentas con ciclo financiero ven presets de ciclo; en modo calendario nada cambia. */
+  get periodPresets(): { id: PeriodPreset; label: string }[] {
+    return this.periodStore.usesCycles() ? this.cyclePresets : this.calendarPresets;
+  }
   readonly periodMode = signal<PeriodMode>('this-month');
   readonly members = signal<AccountMemberResponseDto[]>([]);
   readonly expenseCategories = signal<CategoryResponseDto[]>([]);
   readonly incomeCategories = signal<CategoryResponseDto[]>([]);
   readonly paymentMethods = signal<PaymentMethodResponseDto[]>([]);
-  readonly groupByOptions: CashflowGroupBy[] = ['DAY', 'WEEK', 'MONTH'];
-  readonly yearOptions = Array.from({ length: 101 }, (_, index) => 2000 + index);
-  readonly monthOptions = [
-    { value: 1, label: 'Enero' },
-    { value: 2, label: 'Febrero' },
-    { value: 3, label: 'Marzo' },
-    { value: 4, label: 'Abril' },
-    { value: 5, label: 'Mayo' },
-    { value: 6, label: 'Junio' },
-    { value: 7, label: 'Julio' },
-    { value: 8, label: 'Agosto' },
-    { value: 9, label: 'Septiembre' },
-    { value: 10, label: 'Octubre' },
-    { value: 11, label: 'Noviembre' },
-    { value: 12, label: 'Diciembre' }
-  ];
+  private readonly baseGroupByOptions: CashflowGroupBy[] = ['DAY', 'WEEK', 'MONTH'];
+
+  get groupByOptions(): CashflowGroupBy[] {
+    return this.periodStore.usesCycles() ? [...this.baseGroupByOptions, 'CYCLE'] : this.baseGroupByOptions;
+  }
   readonly dashboardTabs: { id: DashboardTab; label: string }[] = [
     { id: 'summary', label: 'Resumen' },
     { id: 'expenses', label: 'Gastos' },
@@ -638,6 +644,13 @@ export class DashboardPageComponent implements OnInit {
     { id: 'budget', label: 'Presupuesto' }
   ];
   readonly skeletonItems = Array.from({ length: 6 }, (_, index) => index);
+  /** Selección del selector de período del bloque «Personalizado» (calendario / ciclo / retrospectivo). */
+  readonly customSelection = signal<PeriodSelection>({
+    periodType: 'CALENDAR_MONTH',
+    year: null,
+    month: null,
+    cycleStartDay: 15
+  });
   readonly advancedOpen = signal(false);
   readonly activeDashboardTab = signal<DashboardTab>('summary');
   readonly localError = signal<string | null>(null);
@@ -716,7 +729,7 @@ export class DashboardPageComponent implements OnInit {
       return;
     }
 
-    const range = presetRange(mode, this.now);
+    const range = this.presetRange(mode);
     this.filtersForm.patchValue(range, { emitEvent: false });
     this.syncSpecificMonthFromRange();
     this.periodMode.set(mode);
@@ -789,6 +802,18 @@ export class DashboardPageComponent implements OnInit {
     this.loadDashboard();
   }
 
+  onCustomSelection(selection: PeriodSelection): void {
+    this.customSelection.set(selection);
+    this.filtersForm.patchValue({
+      specificYear: selection.year ? String(selection.year) : '',
+      specificMonth: selection.month ? String(selection.month) : ''
+    });
+    // Cambiar solo el tipo/día (sin año) no dispara la valueChanges de año/mes: se aplica explícitamente.
+    if (selection.year) {
+      this.applySpecificPeriod();
+    }
+  }
+
   applySpecificPeriod(): void {
     const raw = this.filtersForm.getRawValue();
     const year = nullableNumber(raw.specificYear);
@@ -799,13 +824,35 @@ export class DashboardPageComponent implements OnInit {
       return;
     }
 
-    const range = month ? monthDateRange(year, month) : {
-      from: `${year}-01-01`,
-      to: `${year}-12-31`
-    };
+    const selection = { ...this.customSelection(), year, month };
+    const range = this.specificRange(selection);
     this.filtersForm.patchValue({ from: range.from, to: range.to }, { emitEvent: false });
     this.localError.set(null);
     this.loadDashboard();
+  }
+
+  private specificRange(selection: PeriodSelection): { from: string; to: string } {
+    const { year, month, periodType } = selection;
+
+    if (!year) {
+      return { from: '', to: '' };
+    }
+
+    if (periodType === 'CALENDAR_MONTH') {
+      return month ? monthDateRange(year, month) : { from: `${year}-01-01`, to: `${year}-12-31` };
+    }
+
+    const entries = this.periodStore.entries();
+    const resolve = (label: number) =>
+      resolveSelectionPeriod({ ...selection, year, month: label }, entries) as ResolvedPeriod;
+
+    if (month) {
+      const period = resolve(month);
+      return { from: period.start, to: period.end };
+    }
+
+    // Año completo de ciclos: del inicio del primer ciclo al fin del último.
+    return { from: resolve(1).start, to: resolve(12).end };
   }
 
   applySpecificMonth(): void {
@@ -903,10 +950,10 @@ export class DashboardPageComponent implements OnInit {
 
   private detectPeriodMode(): PeriodMode {
     const raw = this.filtersForm.getRawValue();
-    const presets: PeriodPreset[] = ['this-month', 'last-month', 'last-3-months', 'this-year'];
+    const presets: PeriodPreset[] = this.periodPresets.map((preset) => preset.id);
 
     return presets.find((preset) => {
-      const range = presetRange(preset, this.now);
+      const range = this.presetRange(preset);
       return range.from === raw.from && range.to === raw.to;
     }) ?? 'custom';
   }
@@ -932,7 +979,12 @@ export class DashboardPageComponent implements OnInit {
 
   syncSpecificMonthFromRange(): void {
     const raw = this.filtersForm.getRawValue();
-    const period = monthPeriodFromRange(raw.from, raw.to);
+    const period = this.periodStore.periodForRange(raw.from, raw.to);
+    const current = this.customSelection();
+    // Un ciclo de cuenta solo se reconoce como tal si es FINANCIAL_CYCLE; el resto equivale a mes calendario.
+    const type: PeriodType = period
+      ? period.periodType === 'FINANCIAL_CYCLE' ? 'FINANCIAL_CYCLE' : 'CALENDAR_MONTH'
+      : current.periodType;
 
     this.filtersForm.patchValue(
       {
@@ -941,6 +993,12 @@ export class DashboardPageComponent implements OnInit {
       },
       { emitEvent: false }
     );
+    this.customSelection.set({
+      ...current,
+      periodType: type,
+      year: period ? period.year : null,
+      month: period ? period.month : null
+    });
   }
 
   validateFilters(): string | null {
@@ -950,18 +1008,15 @@ export class DashboardPageComponent implements OnInit {
     }
 
     const raw = this.filtersForm.getRawValue();
-    const from = parseDate(raw.from);
-    const to = parseDate(raw.to);
-
-    if (!from || !to) {
+    if (!parseIsoDate(raw.from) || !parseIsoDate(raw.to)) {
       return 'Selecciona un rango de fechas valido.';
     }
 
-    if (from.getTime() > to.getTime()) {
+    if (raw.from > raw.to) {
       return 'La fecha inicial no puede ser mayor que la fecha final.';
     }
 
-    if (monthsBetween(from, to) > 24) {
+    if (monthsBetweenIso(raw.from, raw.to) > 24) {
       return 'El rango maximo permitido es de 24 meses.';
     }
 
@@ -980,13 +1035,87 @@ export class DashboardPageComponent implements OnInit {
     return amountPercent(item.amount, items.map((entry) => entry.amount));
   }
 
-  monthlyBudgetComparisonPeriod(): { year: number; month: number } | null {
+  /** El panel se habilita si el rango coincide con un período resuelto (mes calendario o ciclo operativo). */
+  monthlyBudgetComparisonPeriod(): ResolvedPeriod | null {
     const raw = this.filtersForm.getRawValue();
-    return monthPeriodFromRange(raw.from, raw.to);
+    return this.periodStore.periodForRange(raw.from, raw.to);
   }
 
   periodLabel(year: number, month: number): string {
     return `${year}-${String(month).padStart(2, '0')}`;
+  }
+
+  /** Período devuelto por el backend (snapshot del presupuesto); null si la respuesta no trae los campos. */
+  private budgetActual(): { type: PeriodType; start: string; end: string } | null {
+    const meta = this.analyticsStore.budgetVsExpensesMeta?.();
+    return meta ? { type: meta.periodType ?? 'CALENDAR_MONTH', start: meta.periodStart, end: meta.periodEnd } : null;
+  }
+
+  budgetPeriodDetail(period: ResolvedPeriod): string {
+    const actual = this.budgetActual();
+
+    if (actual) {
+      return formatPeriodLabel(
+        { ...period, start: actual.start, end: actual.end, periodType: actual.type },
+        { alwaysRange: actual.type !== 'CALENDAR_MONTH' }
+      );
+    }
+
+    return period.periodType === 'FINANCIAL_CYCLE'
+      ? formatPeriodLabel(period, { alwaysRange: true })
+      : this.periodLabel(period.year, period.month);
+  }
+
+  budgetPeriodBadge(period: ResolvedPeriod): string {
+    const type = this.budgetActual()?.type ?? period.periodType;
+    return type === 'CALENDAR_MONTH' ? 'Mensual' : type === 'RETROSPECTIVE_CYCLE' ? 'Retrospectivo' : 'Ciclo';
+  }
+
+  budgetMismatchNotice(period: ResolvedPeriod): string | null {
+    const actual = this.budgetActual();
+    const raw = this.filtersForm.getRawValue();
+
+    if (!actual || (actual.start === raw.from && actual.end === raw.to)) {
+      return null;
+    }
+
+    const typeName = actual.type === 'FINANCIAL_CYCLE' ? 'Ciclo financiero' : actual.type === 'RETROSPECTIVE_CYCLE' ? 'Retrospectivo' : 'Calendario';
+    const range = (start: string, end: string) => formatPeriodRange({ start, end });
+
+    return `El presupuesto de esta etiqueta es de tipo ${typeName} (${range(actual.start, actual.end)}) y no coincide con el período seleccionado (${range(raw.from, raw.to)}); los importes corresponden al rango del presupuesto.`;
+  }
+
+  /** Rango de un preset; los de ciclo usan el resolver de la cuenta, los de mes el calendario local. */
+  private presetRange(preset: PeriodPreset): { from: string; to: string } {
+    const [yearText, monthText] = localIsoDate(new Date()).split('-');
+    const year = Number(yearText);
+    const month = Number(monthText) - 1;
+
+    switch (preset) {
+      case 'this-cycle':
+        return this.periodStore.lastPeriodsRange(1);
+      case 'last-cycle': {
+        const period = this.periodStore.previousPeriod();
+        return { from: period.start, to: period.end };
+      }
+      case 'last-3-cycles':
+        return this.periodStore.lastPeriodsRange(3);
+      case 'last-month': {
+        const start = new Date(year, month - 1, 1);
+        return monthDateRange(start.getFullYear(), start.getMonth() + 1);
+      }
+      case 'last-3-months': {
+        const start = new Date(year, month - 2, 1);
+        return {
+          from: monthDateRange(start.getFullYear(), start.getMonth() + 1).from,
+          to: monthDateRange(year, month + 1).to
+        };
+      }
+      case 'this-year':
+        return { from: `${year}-01-01`, to: `${year}-12-31` };
+      default:
+        return monthDateRange(year, month + 1);
+    }
   }
 
   executionBarPercent(item: BudgetVsExpensesByCategoryItemDto): number {
@@ -1011,43 +1140,6 @@ export class DashboardPageComponent implements OnInit {
 
     return messages[code] ?? fallback;
   }
-}
-
-function presetRange(preset: PeriodPreset, now: Date): { from: string; to: string } {
-  const year = now.getFullYear();
-  const month = now.getMonth();
-
-  switch (preset) {
-    case 'last-month': {
-      const start = new Date(year, month - 1, 1);
-      return monthDateRange(start.getFullYear(), start.getMonth() + 1);
-    }
-    case 'last-3-months': {
-      const start = new Date(year, month - 2, 1);
-      return {
-        from: monthDateRange(start.getFullYear(), start.getMonth() + 1).from,
-        to: monthDateRange(year, month + 1).to
-      };
-    }
-    case 'this-year':
-      return { from: `${year}-01-01`, to: `${year}-12-31` };
-    default:
-      return monthDateRange(year, month + 1);
-  }
-}
-
-function parseDate(value: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return null;
-  }
-
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function monthsBetween(from: Date, to: Date): number {
-  const months = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
-  return months + (to.getDate() >= from.getDate() ? 0 : -1);
 }
 
 function nullableNumber(value: string | number | null | undefined): number | null {

@@ -10,6 +10,7 @@ import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
 import { ExpensesStore } from '../../core/expenses/expenses.store';
 import { IncomeStore } from '../../core/income/income.store';
 import { PersonalNoteApiService } from '../../core/notes/personal-note-api.service';
+import { PeriodStore } from '../../core/periods/period.store';
 import { AccountStore } from '../../core/state/account.store';
 import { AccountMemberResponseDto, CategoryResponseDto, PaymentMethodResponseDto } from '../../shared/models';
 import { QuickActionsPageComponent } from './quick-actions-page.component';
@@ -61,6 +62,7 @@ describe('QuickActionsPageComponent', () => {
       hasExpenseCategories?: boolean;
       hasPaymentMethods?: boolean;
       hasIncomeCategories?: boolean;
+      cycleStartDay?: number;
     } = {}
   ) {
     const role = options.role ?? 'ACCOUNT_ADMIN';
@@ -148,6 +150,17 @@ describe('QuickActionsPageComponent', () => {
         }
       ]
     });
+
+    if (options.cycleStartDay) {
+      (TestBed.inject(PeriodStore) as unknown as { setState(state: object): void }).setState({
+        accountId: 1,
+        mode: 'FINANCIAL_CYCLE',
+        businessDate: null,
+        currentPeriod: null,
+        configs: [{ cycleStartDay: options.cycleStartDay, effectiveYear: 2027, effectiveMonth: 1 }],
+        pendingConfig: null
+      });
+    }
 
     const fixture = TestBed.createComponent(QuickActionsPageComponent);
     fixture.detectChanges();
@@ -346,5 +359,29 @@ describe('QuickActionsPageComponent', () => {
 
     expect(component.showPersonalNote()).toBeFalse();
     expect(component.activeAction()).toBe('simple-expense');
+  });
+  describe('financial cycles (EF-07)', () => {
+    afterEach(() => jasmine.clock().uninstall());
+
+    it('uses the cycle label of today for the current budget (20 ene 2027, S=15 => febrero 2027)', () => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date(2027, 0, 20, 12, 0, 0));
+      const { fixture } = configure({ cycleStartDay: 15 });
+
+      expect(fixture.componentInstance.currentYear).toBe(2027);
+      expect(fixture.componentInstance.currentMonthNumber).toBe(2);
+      expect(findButton(fixture, 'Ver presupuesto del ciclo actual')).toBeDefined();
+      expect(findButton(fixture, 'Ver presupuesto mes actual')).toBeUndefined();
+    });
+
+    it('keeps calendar behavior and button text for accounts without cycles', () => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date(2026, 11, 31, 23, 30, 0));
+      const { fixture } = configure();
+
+      expect(fixture.componentInstance.currentYear).toBe(2026);
+      expect(fixture.componentInstance.currentMonthNumber).toBe(12);
+      expect(findButton(fixture, 'Ver presupuesto mes actual')).toBeDefined();
+    });
   });
 });

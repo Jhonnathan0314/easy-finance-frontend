@@ -1,4 +1,5 @@
 import { CurrencyCode } from './common.models';
+import { PeriodType } from './period.models';
 import { BudgetImpactSourceType, BudgetImpactStatus, BudgetStatus, SubBudgetSourceType, SubBudgetStatus } from './enums';
 
 export interface BudgetListFilters {
@@ -54,6 +55,11 @@ export interface BudgetResponse {
   month: number;
   name?: string | null;
   status: BudgetStatus;
+  /** EF-07: ausentes si el backend aún no los devuelve (se interpreta calendario). */
+  periodType?: PeriodType | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  transition?: boolean | null;
   createdAt: string;
   updatedAt: string;
 }

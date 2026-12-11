@@ -117,4 +117,25 @@ describe('BudgetsApiService', () => {
     expect(applyRequest.request.body).toEqual({ action: 'UPDATE', subBudgetId: 12, name: 'Mercado', plannedAmount: 600000, categoryId: 2, months: [6, 7] });
     applyRequest.flush({ months: [] });
   });
+  it('sends periodType only as an optional disambiguation and parses budgets without period fields', () => {
+    let response: unknown;
+    service.getBudgetDetail(4, 2026, 12, { periodType: 'FINANCIAL_CYCLE' }).subscribe((value) => (response = value));
+
+    const request = httpTesting.expectOne('http://localhost:8080/api/v1/accounts/4/budgets/2026/12?periodType=FINANCIAL_CYCLE');
+    request.flush({
+      budget: { id: 1, accountId: 4, year: 2026, month: 12, status: 'ACTIVE', createdAt: '', updatedAt: '', periodType: 'FINANCIAL_CYCLE', periodStart: '2026-12-01', periodEnd: '2026-12-14', transition: true },
+      subBudgets: [],
+      impacts: []
+    });
+
+    expect((response as { budget: { periodStart: string } }).budget.periodStart).toBe('2026-12-01');
+  });
+
+  it('keeps the legacy URL for calendar budgets (no query string)', () => {
+    service.getBudgetDetail(4, 2026, 5).subscribe();
+
+    const request = httpTesting.expectOne('http://localhost:8080/api/v1/accounts/4/budgets/2026/5');
+    expect(request.request.params.keys()).toEqual([]);
+    request.flush({ budget: {}, subBudgets: [], impacts: [] });
+  });
 });

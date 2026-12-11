@@ -12,6 +12,7 @@ import {
   PaymentMethodBreakdownResponseDto,
   PaymentMethodTypeBreakdownResponseDto
 } from '../../shared/models';
+import { PeriodStore } from '../periods/period.store';
 import { AnalyticsApiService } from './analytics-api.service';
 import { AnalyticsStore, monthDateRange, monthPeriodFromRange } from './analytics.store';
 
@@ -239,5 +240,100 @@ describe('AnalyticsStore', () => {
     expect(monthDateRange(2028, 2)).toEqual({ from: '2028-02-01', to: '2028-02-29' });
     expect(monthPeriodFromRange('2026-05-01', '2026-05-31')).toEqual({ year: 2026, month: 5 });
     expect(monthPeriodFromRange('2026-05-02', '2026-05-31')).toBeNull();
+  });
+  describe('financial cycles (EF-07)', () => {
+    function useCycles(): void {
+      (TestBed.inject(PeriodStore) as unknown as { setState(state: object): void }).setState({
+        accountId: 1,
+        mode: 'FINANCIAL_CYCLE',
+        businessDate: null,
+        currentPeriod: null,
+        configs: [{ cycleStartDay: 15, effectiveYear: 2027, effectiveMonth: 1 }],
+        pendingConfig: null
+      });
+    }
+
+    it('keeps calendar requests identical (no extra period arguments)', (done) => {
+      store.loadDashboard(1, filters).subscribe(() => {
+        expect(service.getBudgetVsExpensesByCategory.calls.mostRecent().args).toEqual([1, 2026, 5]);
+        expect(service.getCashflow.calls.mostRecent().args.length).toBe(5);
+        done();
+      });
+    });
+
+    it('loads budget vs expenses when the range is a resolved financial cycle', (done) => {
+      useCycles();
+
+      store.loadDashboard(1, { ...filters, from: '2026-12-15', to: '2027-01-14' }).subscribe(() => {
+        expect(service.getBudgetVsExpensesByCategory).toHaveBeenCalledWith(1, 2027, 1, { periodType: 'FINANCIAL_CYCLE' });
+        done();
+      });
+    });
+
+    it('treats the transition cycle as a resolved period too', (done) => {
+      useCycles();
+
+      store.loadDashboard(1, { ...filters, from: '2026-12-01', to: '2026-12-14' }).subscribe(() => {
+        expect(service.getBudgetVsExpensesByCategory).toHaveBeenCalledWith(1, 2026, 12, { periodType: 'FINANCIAL_CYCLE' });
+        done();
+      });
+    });
+
+    it('still accepts an exact calendar month on a cycle account without sending periodType', (done) => {
+      useCycles();
+
+      store.loadDashboard(1, { ...filters, from: '2026-11-01', to: '2026-11-30' }).subscribe(() => {
+        expect(service.getBudgetVsExpensesByCategory.calls.mostRecent().args).toEqual([1, 2026, 11]);
+        done();
+      });
+    });
+
+    it('groups by cycle sending periodType and debts fall back to MONTH', (done) => {
+      useCycles();
+
+      store.loadDashboard(1, { ...filters, groupBy: 'CYCLE' }).subscribe(() => {
+        expect(service.getCashflow.calls.mostRecent().args[5]).toEqual({ periodType: 'FINANCIAL_CYCLE', cycleStartDay: undefined });
+        expect(service.getDebtAnalytics.calls.mostRecent().args[3]).toBe('MONTH');
+        done();
+      });
+    });
+
+    it('keeps the period metadata returned by budget-vs-expenses and null when absent', (done) => {
+      service.getBudgetVsExpensesByCategory.and.returnValue(
+        of({ ...budgetVsExpensesByCategoryResponse, periodType: 'CALENDAR_MONTH', periodStart: '2026-05-01', periodEnd: '2026-05-31' })
+      );
+      store.loadDashboard(1, filters).subscribe(() => {
+        expect(store.budgetVsExpensesMeta()).toEqual({ periodType: 'CALENDAR_MONTH', periodStart: '2026-05-01', periodEnd: '2026-05-31' });
+        service.getBudgetVsExpensesByCategory.and.returnValue(of(budgetVsExpensesByCategoryResponse));
+        store.loadDashboard(1, { ...filters, groupBy: 'DAY' }).subscribe(() => {
+          expect(store.budgetVsExpensesMeta()).toBeNull();
+          done();
+        });
+      });
+    });
+
+    it('uses the current cycle as the default range', () => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date(2026, 11, 10, 12, 0, 0));
+      useCycles();
+
+      try {
+        const defaults = store.clearPersistedFilters(1);
+
+        expect(defaults.from).toBe('2026-12-01');
+        expect(defaults.to).toBe('2026-12-14');
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
+    it('reads persisted filters from the versioned key and ignores stale calendar filters', () => {
+      useCycles();
+      localStorage.setItem('easyFinance.filters.analytics.1', JSON.stringify(filters));
+
+      const restored = store.loadPersistedFilters(1);
+
+      expect(restored.from).not.toBe('2026-05-01');
+    });
   });
 });

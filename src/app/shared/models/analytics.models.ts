@@ -1,9 +1,15 @@
+import { PeriodType } from './period.models';
 import type { ReconciliationAnalyticsSummary } from './reconciliation.models';
 
 export interface MonthlySummaryResponse {
   accountId: number;
   year: number;
   month: number;
+  /** EF-07: opcionales, ausentes si el backend aún no los devuelve. */
+  periodType?: PeriodType | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  transition?: boolean | null;
   totalIncome: number;
   totalExpenses: number;
   /** Ingresos - todos los gastos activos (concepto contable, sin cambios). */
@@ -26,7 +32,7 @@ export interface MonthlySummaryResponse {
 
 export type MonthlySummaryResponseDto = MonthlySummaryResponse;
 
-export type CashflowGroupBy = 'DAY' | 'WEEK' | 'MONTH';
+export type CashflowGroupBy = 'DAY' | 'WEEK' | 'MONTH' | 'CYCLE';
 export type DebtAnalyticsState = 'ACTIVE' | 'PAID' | 'CANCELLED' | 'ALL';
 export interface DebtAnalyticsResponse {
   accountId: number; from: string; to: string; groupBy: CashflowGroupBy; state: DebtAnalyticsState;
@@ -50,6 +56,9 @@ export interface AnalyticsDashboardFilters {
   expenseType?: string | null;
   groupBy: CashflowGroupBy;
   debtState?: DebtAnalyticsState;
+  /** EF-07: solo para groupBy=CYCLE. */
+  periodType?: PeriodType | null;
+  cycleStartDay?: number | null;
 }
 
 export interface CashflowSummaryResponse {
@@ -175,6 +184,11 @@ export interface BudgetSummaryResponse {
   accountId: number;
   year: number;
   month: number;
+  /** EF-07: opcionales, ausentes si el backend aún no los devuelve. */
+  periodType?: PeriodType | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  transition?: boolean | null;
   budgetId?: number | null;
   expectedAmount: number;
   paidAmount: number;
@@ -202,6 +216,11 @@ export interface BudgetVsExpensesByCategoryResponse {
   accountId: number;
   year: number;
   month: number;
+  /** EF-07: opcionales, ausentes si el backend aún no los devuelve. */
+  periodType?: PeriodType | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  transition?: boolean | null;
   from: string;
   to: string;
   items: BudgetVsExpensesByCategoryItem[];

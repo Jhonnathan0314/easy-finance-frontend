@@ -17,6 +17,7 @@ import {
   PaymentMethodTypeBreakdownResponseDto
 } from '../../shared/models';
 import { ApiClient } from '../http/api-client';
+import { PeriodQuery, periodQueryParams } from '../periods/period-query';
 
 type QueryParams = Record<string, string | number | boolean | null | undefined>;
 
@@ -24,8 +25,17 @@ type QueryParams = Record<string, string | number | boolean | null | undefined>;
 export class AnalyticsApiService {
   private readonly api = inject(ApiClient);
 
-  getMonthlySummary(accountId: number, year: number, month: number): Observable<MonthlySummaryResponseDto> {
-    return this.api.get<MonthlySummaryResponseDto>(`/accounts/${accountId}/analytics/monthly-summary`, { year, month });
+  getMonthlySummary(
+    accountId: number,
+    year: number,
+    month: number,
+    period?: PeriodQuery
+  ): Observable<MonthlySummaryResponseDto> {
+    return this.api.get<MonthlySummaryResponseDto>(`/accounts/${accountId}/analytics/monthly-summary`, {
+      year,
+      month,
+      ...periodQueryParams(period)
+    });
   }
 
   getCashflowSummary(
@@ -61,13 +71,16 @@ export class AnalyticsApiService {
     from: string,
     to: string,
     groupBy: CashflowGroupBy,
-    filters: Partial<AnalyticsDashboardFilters> = {}
+    filters: Partial<AnalyticsDashboardFilters> = {},
+    period?: PeriodQuery
   ): Observable<CashflowResponseDto> {
     return this.api.get<CashflowResponseDto>(`/accounts/${accountId}/analytics/cashflow`, {
       from,
       to,
       groupBy,
-      participantId: filters.participantId
+      participantId: filters.participantId,
+      // groupBy=CYCLE requiere periodType (FINANCIAL_CYCLE o RETROSPECTIVE_CYCLE) y, en retrospectivo, cycleStartDay.
+      ...(groupBy === 'CYCLE' ? periodQueryParams(period) : {})
     });
   }
 
@@ -139,18 +152,28 @@ export class AnalyticsApiService {
     });
   }
 
-  getBudgetSummary(accountId: number, year: number, month: number): Observable<BudgetSummaryResponseDto> {
-    return this.api.get<BudgetSummaryResponseDto>(`/accounts/${accountId}/analytics/budget-summary`, { year, month });
+  getBudgetSummary(
+    accountId: number,
+    year: number,
+    month: number,
+    period?: PeriodQuery
+  ): Observable<BudgetSummaryResponseDto> {
+    return this.api.get<BudgetSummaryResponseDto>(`/accounts/${accountId}/analytics/budget-summary`, {
+      year,
+      month,
+      ...periodQueryParams(period)
+    });
   }
 
   getBudgetVsExpensesByCategory(
     accountId: number,
     year: number,
-    month: number
+    month: number,
+    period?: PeriodQuery
   ): Observable<BudgetVsExpensesByCategoryResponseDto> {
     return this.api.get<BudgetVsExpensesByCategoryResponseDto>(
       `/accounts/${accountId}/analytics/budget-vs-expenses-by-category`,
-      { year, month }
+      { year, month, ...periodQueryParams(period) }
     );
   }
 }
