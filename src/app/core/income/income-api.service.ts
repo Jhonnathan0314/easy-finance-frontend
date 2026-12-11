@@ -10,6 +10,7 @@ import {
   UpdateIncomeRequest
 } from '../../shared/models';
 import { ApiClient } from '../http/api-client';
+import { periodQueryParams } from '../periods/period-query';
 
 @Injectable({ providedIn: 'root' })
 export class IncomeApiService {
@@ -44,6 +45,8 @@ function normalizeFilters(filters: IncomeListFilters): Record<string, string | n
   return {
     year: filters.year,
     month: filters.month,
+    // Solo con año+mes: en calendario no se envía nada (petición idéntica a la anterior a EF-07).
+    ...(filters.year && filters.month ? periodQueryParams(filters) : {}),
     from: filters.from,
     to: filters.to,
     search: optionalText(filters.search),

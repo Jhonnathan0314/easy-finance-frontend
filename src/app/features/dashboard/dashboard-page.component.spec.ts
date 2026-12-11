@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AnalyticsStore } from '../../core/analytics/analytics.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
+import { PeriodStore } from '../../core/periods/period.store';
 import { AccountStore } from '../../core/state/account.store';
 import {
   ApiErrorResponse,
@@ -122,6 +123,8 @@ describe('DashboardPageComponent', () => {
       empty?: boolean;
       archived?: boolean;
       persistedFilters?: unknown;
+      cycleStartDay?: number;
+      budgetMeta?: { periodType: string | null; periodStart: string; periodEnd: string };
     } = {}
   ): ComponentFixture<DashboardPageComponent> {
     const defaultFilters = { from: '2026-05-01', to: '2026-05-31', groupBy: 'WEEK' };
@@ -176,6 +179,7 @@ describe('DashboardPageComponent', () => {
                 ? options.incomesByCategory ?? null
                 : incomesByCategory
             ),
+            budgetVsExpensesMeta: signal(options.budgetMeta ?? null),
             budgetVsExpensesByCategory: signal(
               Object.prototype.hasOwnProperty.call(options, 'budgetVsExpensesByCategory')
                 ? options.budgetVsExpensesByCategory ?? null
@@ -193,6 +197,17 @@ describe('DashboardPageComponent', () => {
         }
       ]
     });
+
+    if (options.cycleStartDay) {
+      (TestBed.inject(PeriodStore) as unknown as { setState(state: object): void }).setState({
+        accountId: 1,
+        mode: 'FINANCIAL_CYCLE',
+        businessDate: null,
+        currentPeriod: null,
+        configs: [{ cycleStartDay: options.cycleStartDay, effectiveYear: 2027, effectiveMonth: 1 }],
+        pendingConfig: null
+      });
+    }
 
     const fixture = TestBed.createComponent(DashboardPageComponent);
     fixture.detectChanges();
@@ -608,6 +623,121 @@ describe('DashboardPageComponent', () => {
 
       expect(text).toContain('Compras cuotas (importe original)');
       expect(text).toContain('Es el importe original de las compras a cuotas, no el capital pendiente.');
+    });
+  });
+  describe('financial cycles (EF-07)', () => {
+    beforeEach(() => {
+      jasmine.clock().mockDate(new Date(2026, 11, 10, 12, 0, 0));
+    });
+
+    it('offers cycle presets instead of month presets when the account uses cycles', () => {
+      const fixture = configure({ cycleStartDay: 15 });
+      const text = fixture.nativeElement.textContent;
+
+      expect(text).toContain('Ciclo actual');
+      expect(text).toContain('Ciclo anterior');
+      expect(text).toContain('Últimos 3 ciclos');
+      expect(text).not.toContain('Este mes');
+    });
+
+    it('resolves current, previous and last-3 cycle presets with the transition cycle', () => {
+      const fixture = configure({ cycleStartDay: 15 });
+      const store = TestBed.inject(AnalyticsStore) as jasmine.SpyObj<AnalyticsStore>;
+
+      store.applyFilters.calls.reset();
+      fixture.componentInstance.selectPeriod('this-cycle');
+      expect(store.applyFilters).toHaveBeenCalledWith(1, jasmine.objectContaining({ from: '2026-12-01', to: '2026-12-14' }));
+
+      store.applyFilters.calls.reset();
+      fixture.componentInstance.selectPeriod('last-cycle');
+      expect(store.applyFilters).toHaveBeenCalledWith(1, jasmine.objectContaining({ from: '2026-11-01', to: '2026-11-30' }));
+
+      store.applyFilters.calls.reset();
+      fixture.componentInstance.selectPeriod('last-3-cycles');
+      expect(store.applyFilters).toHaveBeenCalledWith(1, jasmine.objectContaining({ from: '2026-10-01', to: '2026-12-14' }));
+    });
+
+    it('enables the budget comparison panel when the range matches a resolved cycle', () => {
+      const fixture = configure({ cycleStartDay: 15 });
+
+      fixture.componentInstance.filtersForm.patchValue({ from: '2026-12-15', to: '2027-01-14' });
+      clickTab(fixture, 'Presupuesto');
+      fixture.detectChanges();
+
+      const text = fixture.nativeElement.textContent;
+      expect(text).not.toContain('La comparacion contra presupuesto esta disponible para un mes especifico');
+      expect(text).toContain('Enero 2027 (15 dic – 14 ene)');
+      expect(text).toContain('Ciclo');
+    });
+
+    it('labels the budget panel with the backend snapshot and warns when it differs from the selected range', () => {
+      const fixture = configure({
+        cycleStartDay: 15,
+        budgetMeta: { periodType: 'CALENDAR_MONTH', periodStart: '2026-12-01', periodEnd: '2026-12-31' }
+      });
+      fixture.componentInstance.filtersForm.patchValue({ from: '2026-12-01', to: '2026-12-14' });
+      clickTab(fixture, 'Presupuesto');
+      fixture.detectChanges();
+
+      const text = fixture.nativeElement.textContent;
+      expect(text).toContain('El presupuesto de esta etiqueta es de tipo Calendario (1 dic – 31 dic)');
+      expect(text).toContain('no coincide con el período seleccionado (1 dic – 14 dic)');
+      expect(fixture.nativeElement.querySelector('.budget-mismatch')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.budget-comparison-panel .badge').textContent).toContain('Mensual');
+      expect(fixture.nativeElement.querySelector('.budget-comparison-panel .badge').textContent).not.toContain('Ciclo');
+    });
+
+    it('shows no warning when the snapshot matches the selected cycle', () => {
+      const fixture = configure({
+        cycleStartDay: 15,
+        budgetMeta: { periodType: 'FINANCIAL_CYCLE', periodStart: '2026-12-15', periodEnd: '2027-01-14' }
+      });
+      fixture.componentInstance.filtersForm.patchValue({ from: '2026-12-15', to: '2027-01-14' });
+      clickTab(fixture, 'Presupuesto');
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.budget-mismatch')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.budget-comparison-panel .badge').textContent).toContain('Ciclo');
+      expect(fixture.nativeElement.textContent).toContain('Enero 2027 (15 dic – 14 ene)');
+    });
+
+    it('keeps the current behavior when the response has no period fields', () => {
+      const fixture = configure({ cycleStartDay: 15 });
+      fixture.componentInstance.filtersForm.patchValue({ from: '2026-12-01', to: '2026-12-14' });
+      clickTab(fixture, 'Presupuesto');
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.budget-mismatch')).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Diciembre 2026 (1 dic – 14 dic)');
+    });
+
+    it('keeps the panel disabled for ranges that match no resolved period', () => {
+      const fixture = configure({ cycleStartDay: 15 });
+
+      fixture.componentInstance.filtersForm.patchValue({ from: '2026-12-16', to: '2027-01-14' });
+      clickTab(fixture, 'Presupuesto');
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('La comparacion contra presupuesto esta disponible para un mes especifico');
+    });
+
+    it('applies a specific cycle chosen in the period selector to from/to', () => {
+      const fixture = configure({ cycleStartDay: 15 });
+      const store = TestBed.inject(AnalyticsStore) as jasmine.SpyObj<AnalyticsStore>;
+      store.applyFilters.calls.reset();
+
+      fixture.componentInstance.onCustomSelection({ periodType: 'RETROSPECTIVE_CYCLE', year: 2026, month: 12, cycleStartDay: 15 });
+
+      expect(fixture.componentInstance.filtersForm.getRawValue()).toEqual(
+        jasmine.objectContaining({ from: '2026-11-15', to: '2026-12-14' })
+      );
+      expect(store.applyFilters).toHaveBeenCalledWith(1, jasmine.objectContaining({ from: '2026-11-15', to: '2026-12-14' }));
+    });
+
+    it('offers grouping by cycle only for cycle accounts', () => {
+      expect(configure({ cycleStartDay: 15 }).componentInstance.groupByOptions).toContain('CYCLE');
+      TestBed.resetTestingModule();
+      expect(configure().componentInstance.groupByOptions).not.toContain('CYCLE');
     });
   });
 });

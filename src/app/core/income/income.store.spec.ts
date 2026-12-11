@@ -179,4 +179,35 @@ describe('IncomeStore', () => {
       done();
     });
   });
+  it('keeps period fields out of calendar filters and persists cycle filters (EF-07)', (done) => {
+    store.loadIncomes(10, { year: 2026, month: 5 }, { persist: true }).subscribe(() => {
+      expect('periodType' in store.filters()).toBeFalse();
+      expect('periodType' in JSON.parse(localStorage.getItem('easyFinance.filters.income.10') ?? '{}')).toBeFalse();
+
+      store
+        .loadIncomes(10, { year: 2026, month: 12, periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 15 }, { persist: true })
+        .subscribe(() => {
+          expect(service.listIncomes.calls.mostRecent().args[1]).toEqual(
+            jasmine.objectContaining({ periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 15 })
+          );
+          expect(JSON.parse(localStorage.getItem('easyFinance.filters.income.10') ?? '{}')).toEqual(
+            jasmine.objectContaining({ periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 15 })
+          );
+
+          store.loadIncomes(10, { periodType: undefined, cycleStartDay: undefined }).subscribe(() => {
+            expect('periodType' in store.filters()).toBeFalse();
+            done();
+          });
+        });
+    });
+  });
+
+  it('rejects invalid period values from storage', () => {
+    localStorage.setItem('easyFinance.filters.income.10', JSON.stringify({ year: 2026, month: 5, periodType: 'NOPE', cycleStartDay: 99 }));
+
+    const restored = store.loadPersistedFilters(10);
+
+    expect('periodType' in restored).toBeFalse();
+    expect('cycleStartDay' in restored).toBeFalse();
+  });
 });

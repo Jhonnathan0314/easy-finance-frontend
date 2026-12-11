@@ -9,6 +9,8 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
 import { ExpensesStore } from '../../core/expenses/expenses.store';
 import { IncomeStore } from '../../core/income/income.store';
+import { localIsoDate } from '../../core/periods/period-dates';
+import { PeriodStore } from '../../core/periods/period.store';
 import { AccountStore } from '../../core/state/account.store';
 import {
   AccountMemberResponseDto,
@@ -86,7 +88,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
           Crear ingreso
         </button>
         <button class="button secondary" type="button" (click)="toggleCurrentMonthBudget()">
-          Ver presupuesto mes actual
+          {{ currentBudgetButtonLabel }}
         </button>
         <button class="button secondary" type="button" (click)="togglePersonalNote()">
           Notas personales
@@ -311,9 +313,14 @@ export class QuickActionsPageComponent implements OnInit {
   readonly showCurrentMonthBudget = signal(false);
   readonly showPersonalNote = signal(false);
 
-  private readonly now = new Date();
-  readonly currentYear = this.now.getFullYear();
-  readonly currentMonthNumber = this.now.getMonth() + 1;
+  // EF-07: etiqueta del período actual (mes de cierre del ciclo vigente o mes calendario).
+  private readonly periodStore = inject(PeriodStore);
+  private readonly currentLabel = this.periodStore.labelForToday();
+  readonly currentYear = this.currentLabel.year;
+  readonly currentMonthNumber = this.currentLabel.month;
+  readonly currentBudgetButtonLabel = this.periodStore.usesCycles()
+    ? 'Ver presupuesto del ciclo actual'
+    : 'Ver presupuesto mes actual';
 
   readonly accountId = computed(() => this.accountStore.selectedAccountId() ?? 0);
   readonly canCreateAccount = computed(() => this.accountStore.selectedAccount()?.status === 'ACTIVE');
@@ -651,10 +658,5 @@ export class QuickActionsPageComponent implements OnInit {
 }
 
 function today(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = (now.getMonth() + 1).toString().padStart(2, '0');
-  const day = now.getDate().toString().padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
+  return localIsoDate(new Date());
 }

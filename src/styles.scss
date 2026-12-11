@@ -346,3 +346,30 @@ input[type='file']:disabled::file-selector-button {
   color: var(--color-text-secondary);
   cursor: not-allowed;
 }
+
+/* EF-07: etiquetas de tipo de período en presupuestos */
+.period-badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  margin-right: 0.35rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+
+  &.cycle {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  &.transition {
+    border-color: var(--color-warning-border);
+    background: var(--color-warning-bg);
+    color: var(--color-warning-text);
+  }
+}
+
+.period-hint {
+  grid-column: 1 / -1;
+}

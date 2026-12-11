@@ -19,6 +19,7 @@ import {
   UpsertBudgetRequest
 } from '../../shared/models';
 import { ApiClient } from '../http/api-client';
+import { PeriodQuery } from '../periods/period-query';
 
 @Injectable({ providedIn: 'root' })
 export class BudgetsApiService {
@@ -37,8 +38,17 @@ export class BudgetsApiService {
     return this.api.put<BudgetResponseDto, UpsertBudgetRequest>(`/accounts/${accountId}/budgets/${year}/${month}`, request);
   }
 
-  getBudgetDetail(accountId: number, year: number, month: number): Observable<BudgetDetailResponseDto> {
-    return this.api.get<BudgetDetailResponseDto>(`/accounts/${accountId}/budgets/${year}/${month}`);
+  /** `period.periodType` es opcional y solo desambigua; el presupuesto usa siempre su propio snapshot. */
+  getBudgetDetail(
+    accountId: number,
+    year: number,
+    month: number,
+    period?: Pick<PeriodQuery, 'periodType'>
+  ): Observable<BudgetDetailResponseDto> {
+    return this.api.get<BudgetDetailResponseDto>(
+      `/accounts/${accountId}/budgets/${year}/${month}`,
+      period?.periodType ? { periodType: period.periodType } : undefined
+    );
   }
 
   duplicateBudget(

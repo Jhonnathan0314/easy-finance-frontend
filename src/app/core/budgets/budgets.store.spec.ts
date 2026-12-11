@@ -11,6 +11,7 @@ import {
 } from '../../shared/models';
 import { AnalyticsApiService } from '../analytics/analytics-api.service';
 import { BudgetsApiService } from './budgets-api.service';
+import { PeriodStore } from '../periods/period.store';
 import { BudgetsStore } from './budgets.store';
 
 describe('BudgetsStore', () => {
@@ -295,6 +296,50 @@ describe('BudgetsStore', () => {
       expect(defaults.selectedMonth).toBeGreaterThanOrEqual(1);
       expect(store.filters().status).toBeNull();
       done();
+    });
+  });
+  describe('financial cycles (EF-07)', () => {
+    it('defaults the selected period to the current cycle label (mes de cierre)', () => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date(2026, 11, 20, 12, 0, 0));
+      (TestBed.inject(PeriodStore) as unknown as { setState(state: object): void }).setState({
+        accountId: 10,
+        mode: 'FINANCIAL_CYCLE',
+        businessDate: null,
+        currentPeriod: null,
+        configs: [{ cycleStartDay: 15, effectiveYear: 2026, effectiveMonth: 12 }],
+        pendingConfig: null
+      });
+
+      try {
+        // 20 dic con S=15 desde 2026-12: pertenece al ciclo etiquetado enero 2027.
+        const defaults = store.clearPersistedFilters(10);
+
+        expect(defaults.selectedYear).toBe(2027);
+        expect(defaults.selectedMonth).toBe(1);
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
+    it('uses a versioned storage key for cycle accounts and ignores stale selectedYear/selectedMonth', () => {
+      (TestBed.inject(PeriodStore) as unknown as { setState(state: object): void }).setState({
+        accountId: 10,
+        mode: 'FINANCIAL_CYCLE',
+        businessDate: null,
+        currentPeriod: null,
+        configs: [{ cycleStartDay: 15, effectiveYear: 2027, effectiveMonth: 1 }],
+        pendingConfig: null
+      });
+      localStorage.setItem('easyFinance.filters.budgets.10', JSON.stringify({ selectedYear: 2020, selectedMonth: 3, year: 2020 }));
+
+      expect(store.loadPersistedFilters(10).selectedYear).not.toBe(2020);
+    });
+
+    it('keeps what was saved in calendar mode untouched', () => {
+      localStorage.setItem('easyFinance.filters.budgets.10', JSON.stringify({ selectedYear: 2026, selectedMonth: 6, year: 2026 }));
+
+      expect(store.loadPersistedFilters(10)).toEqual(jasmine.objectContaining({ selectedYear: 2026, selectedMonth: 6 }));
     });
   });
 });

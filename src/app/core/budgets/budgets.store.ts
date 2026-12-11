@@ -20,6 +20,7 @@ import {
 } from '../../shared/models';
 import { AnalyticsApiService } from '../analytics/analytics-api.service';
 import { FeatureFilterStorageService } from '../filters/feature-filter-storage.service';
+import { PeriodStore } from '../periods/period.store';
 import { BudgetsApiService } from './budgets-api.service';
 
 export interface BudgetFilters {
@@ -60,6 +61,7 @@ export class BudgetsStore {
   private readonly budgetsApi = inject(BudgetsApiService);
   private readonly analyticsApi = inject(AnalyticsApiService);
   private readonly filterStorage = inject(FeatureFilterStorageService);
+  private readonly periodStore = inject(PeriodStore);
   private readonly currentAccountId = signal<number | null>(null);
   private readonly selectedPeriod = signal<{ year: number; month: number } | null>(null);
 
@@ -363,12 +365,8 @@ export class BudgetsStore {
   }
 
   private defaultPeriod(): { year: number; month: number } {
-    const now = new Date();
-
-    return {
-      year: now.getFullYear(),
-      month: now.getMonth() + 1
-    };
+    // EF-07: la etiqueta actual es el mes de cierre del ciclo vigente (o el mes calendario).
+    return this.periodStore.labelForToday();
   }
 
   private handleError(error: unknown): Observable<never> {

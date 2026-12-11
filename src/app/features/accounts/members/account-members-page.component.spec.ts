@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { AccountsApiService } from '../../../core/accounts/accounts-api.service';
+import { PeriodsApiService } from '../../../core/periods/periods-api.service';
 import { AccountStore } from '../../../core/state/account.store';
 import { AccountMemberResponseDto, AccountResponseDto } from '../../../shared/models';
 import { AccountMembersPageComponent } from './account-members-page.component';
@@ -77,6 +78,7 @@ describe('AccountMembersPageComponent', () => {
       imports: [AccountMembersPageComponent],
       providers: [
         provideRouter([]),
+        { provide: PeriodsApiService, useValue: { getPeriodConfig: () => of({ accountId: 1, configs: [] }) } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -110,6 +112,17 @@ describe('AccountMembersPageComponent', () => {
     expect(api.listMembers).toHaveBeenCalledWith(1);
     expect(fixture.nativeElement.textContent).toContain('member@example.com');
     expect(fixture.nativeElement.textContent).toContain('Miembro');
+  });
+
+  it('shows the financial cycle section to admins (editable) and members (read-only) (EF-07)', () => {
+    const admin = configure({ role: 'ACCOUNT_ADMIN' }).fixture;
+    expect(admin.nativeElement.textContent).toContain('Ciclo financiero');
+    expect(admin.nativeElement.querySelector('form.pc-form')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+    const memberView = configure({ role: 'ACCOUNT_MEMBER' }).fixture;
+    expect(memberView.nativeElement.textContent).toContain('Ciclo financiero');
+    expect(memberView.nativeElement.querySelector('form.pc-form')).toBeNull();
   });
 
   it('shows clear navigation actions in account detail', () => {
@@ -270,12 +283,13 @@ describe('AccountMembersPageComponent', () => {
   it('shows the save action only when a role change is pending', () => {
     const { fixture } = configure();
 
-    expect(fixture.nativeElement.textContent).not.toContain('Guardar');
+    const membersText = () => fixture.nativeElement.querySelector('.members-list').textContent;
+    expect(membersText()).not.toContain('Guardar');
 
     fixture.componentInstance.stageRoleChange(member, { target: { value: 'ACCOUNT_ADMIN' } } as unknown as Event);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Guardar');
+    expect(membersText()).toContain('Guardar');
   });
 
   it('removes the pending role change when returning to the original role', () => {

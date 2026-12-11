@@ -66,8 +66,9 @@ describe('MonthlyBudgetConsolidatedComponent', () => {
     categories?: CategoryResponseDto[];
     members?: AccountMemberResponseDto[];
     getBudgetDetailError?: boolean;
+    budget?: BudgetResponseDto;
   } = {}): ComponentFixture<MonthlyBudgetConsolidatedComponent> {
-    const detail: BudgetDetailResponseDto = { budget, subBudgets: options.subBudgets ?? [baseSubBudget], impacts: [] };
+    const detail: BudgetDetailResponseDto = { budget: options.budget ?? budget, subBudgets: options.subBudgets ?? [baseSubBudget], impacts: [] };
 
     TestBed.configureTestingModule({
       imports: [MonthlyBudgetConsolidatedComponent],
@@ -164,5 +165,19 @@ describe('MonthlyBudgetConsolidatedComponent', () => {
     closeButton?.click();
 
     expect(closeSpy).toHaveBeenCalled();
+  });
+  it('shows the cycle range when the budget snapshot is a financial cycle (EF-07)', () => {
+    const fixture = configure({
+      budget: { ...budget, year: 2027, month: 1, periodType: 'FINANCIAL_CYCLE', periodStart: '2026-12-15', periodEnd: '2027-01-14' }
+    });
+
+    expect(fixture.nativeElement.textContent).toContain('Enero 2027 (15 dic – 14 ene)');
+  });
+
+  it('shows no range for calendar budgets or when the backend omits period fields', () => {
+    const fixture = configure();
+
+    expect(fixture.nativeElement.querySelector('.period-range')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Consolidado Mayo 2026');
   });
 });

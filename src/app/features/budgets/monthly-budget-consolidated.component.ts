@@ -5,8 +5,11 @@ import { take } from 'rxjs';
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { BudgetsApiService } from '../../core/budgets/budgets-api.service';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
+import { monthName } from '../../core/periods/period-dates';
+import { PeriodStore } from '../../core/periods/period.store';
+import { formatPeriodLabel } from '../../core/periods/period-resolver';
 import { AccountStore } from '../../core/state/account.store';
-import { AccountMemberResponseDto, CategoryResponseDto, SubBudgetResponseDto } from '../../shared/models';
+import { AccountMemberResponseDto, BudgetResponseDto, CategoryResponseDto, ResolvedPeriod, SubBudgetResponseDto } from '../../shared/models';
 
 interface BudgetCategorySummary {
   categoryId: number | null;
@@ -21,11 +24,6 @@ interface BudgetParticipantConsolidated {
   totalPlannedAmount: number;
 }
 
-const MONTH_NAMES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-];
-
 @Component({
   selector: 'ef-monthly-budget-consolidated',
   standalone: true,
@@ -35,6 +33,9 @@ const MONTH_NAMES = [
     <section class="panel monthly-consolidated-panel" aria-label="Consolidado mensual">
       <div class="section-heading">
         <h2>Consolidado {{ monthLabel() }} {{ year }}</h2>
+        @if (rangeLabel(); as range) {
+          <p class="muted period-range">{{ range }}</p>
+        }
         <button class="button secondary" type="button" (click)="close.emit()">Cerrar</button>
       </div>
 
@@ -119,6 +120,8 @@ export class MonthlyBudgetConsolidatedComponent implements OnChanges {
 
   readonly isLoading = signal(false);
   readonly loadError = signal(false);
+  private readonly periodStore = inject(PeriodStore);
+  private readonly budgetRange = signal<ResolvedPeriod | null>(null);
   private readonly subBudgets = signal<SubBudgetResponseDto[]>([]);
   private readonly categories = signal<CategoryResponseDto[]>([]);
   private readonly members = signal<AccountMemberResponseDto[]>([]);
@@ -193,8 +196,19 @@ export class MonthlyBudgetConsolidatedComponent implements OnChanges {
   }
 
   monthLabel(): string {
-    return MONTH_NAMES[this.month - 1] ?? `Mes ${this.month}`;
+    return monthName(this.month);
   }
+
+  /** Rango del período de la etiqueta; solo se muestra para ciclos financieros o presupuestos con snapshot de ciclo. */
+  readonly rangeLabel = computed(() => {
+    const snapshot = this.budgetRange();
+
+    if (snapshot) {
+      return snapshot.periodType === 'FINANCIAL_CYCLE' ? formatPeriodLabel(snapshot, { alwaysRange: true }) : '';
+    }
+
+    return '';
+  });
 
   categoryName(categoryId: number | null): string {
     if (!categoryId) {
@@ -202,6 +216,22 @@ export class MonthlyBudgetConsolidatedComponent implements OnChanges {
     }
 
     return this.categories().find((category) => category.id === categoryId)?.name ?? `Categoria ${categoryId}`;
+  }
+
+  private rangeOf(budget: BudgetResponseDto): ResolvedPeriod | null {
+    if (!budget?.periodStart || !budget.periodEnd) {
+      return null;
+    }
+
+    return {
+      year: budget.year,
+      month: budget.month,
+      start: budget.periodStart,
+      end: budget.periodEnd,
+      days: 0,
+      periodType: budget.periodType ?? 'CALENDAR_MONTH',
+      transition: Boolean(budget.transition)
+    };
   }
 
   private participantLabel(participantId: number | null): string {
@@ -229,10 +259,12 @@ export class MonthlyBudgetConsolidatedComponent implements OnChanges {
       .subscribe({
         next: (detail) => {
           this.subBudgets.set(detail.subBudgets);
+          this.budgetRange.set(this.rangeOf(detail.budget));
           this.isLoading.set(false);
         },
         error: () => {
           this.subBudgets.set([]);
+          this.budgetRange.set(null);
           this.loadError.set(true);
           this.isLoading.set(false);
         }

@@ -7,6 +7,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { BudgetsApiService } from '../../core/budgets/budgets-api.service';
 import { BudgetPersistedFilters, BudgetsStore } from '../../core/budgets/budgets.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
+import { PeriodStore } from '../../core/periods/period.store';
 import { AccountStore } from '../../core/state/account.store';
 import {
   AccountMemberResponseDto,
@@ -153,6 +154,7 @@ describe('BudgetsPageComponent', () => {
       forwardPlan?: SubBudgetForwardPlanResponseDto;
       forwardApplyResponse?: SubBudgetForwardApplyResponseDto;
       consolidatedDetail?: BudgetDetailResponseDto;
+      cycleStartDay?: number;
     } = {}
   ): ComponentFixture<BudgetsPageComponent> {
     const account = {
@@ -227,6 +229,17 @@ describe('BudgetsPageComponent', () => {
         }
       ]
     });
+
+    if (options.cycleStartDay) {
+      (TestBed.inject(PeriodStore) as unknown as { setState(state: object): void }).setState({
+        accountId: 1,
+        mode: 'FINANCIAL_CYCLE',
+        businessDate: null,
+        currentPeriod: null,
+        configs: [{ cycleStartDay: options.cycleStartDay, effectiveYear: 2027, effectiveMonth: 1 }],
+        pendingConfig: null
+      });
+    }
 
     const fixture = TestBed.createComponent(BudgetsPageComponent);
     fixture.detectChanges();
@@ -1075,5 +1088,70 @@ describe('BudgetsPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.monthly-consolidated-panel')).toBeNull();
+  });
+  describe('financial cycles (EF-07)', () => {
+    const cycleBudget: BudgetResponseDto = {
+      ...budget,
+      id: 9,
+      year: 2027,
+      month: 1,
+      name: 'Enero ciclo',
+      periodType: 'FINANCIAL_CYCLE',
+      periodStart: '2026-12-15',
+      periodEnd: '2027-01-14',
+      transition: false
+    };
+
+    it('shows type and range of a cycle budget from its snapshot', () => {
+      const fixture = configure({ budgets: [cycleBudget], selectedDetail: null });
+      const text = fixture.nativeElement.textContent;
+
+      expect(text).toContain('Enero 2027 (15 dic – 14 ene)');
+      expect(text).toContain('Ciclo financiero');
+    });
+
+    it('treats budgets without period fields as calendar (backend not deployed)', () => {
+      const fixture = configure({ budgets: [budget], selectedDetail: null });
+      const text = fixture.nativeElement.textContent;
+
+      expect(text).toContain('Mayo 2026');
+      expect(text).toContain('Calendario');
+      expect(text).not.toContain('Ciclo financiero');
+    });
+
+    it('flags transition budgets in the list', () => {
+      const fixture = configure({
+        budgets: [{ ...cycleBudget, year: 2026, month: 12, periodStart: '2026-12-01', periodEnd: '2026-12-14', transition: true }],
+        selectedDetail: null
+      });
+
+      expect(fixture.nativeElement.textContent).toContain('Transición');
+      expect(fixture.nativeElement.textContent).toContain('Diciembre 2026 (1 dic – 14 dic)');
+    });
+
+    it('previews the cycle range for the label chosen in the budget form', () => {
+      const fixture = configure({ cycleStartDay: 15 });
+      const component = fixture.componentInstance;
+
+      component.startUpsertBudget();
+      component.budgetForm.patchValue({ year: 2027, month: 1 });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('Período: Enero 2027 (15 dic – 14 ene)');
+    });
+
+    it('proposes the next label when duplicating', () => {
+      const fixture = configure();
+
+      expect(fixture.componentInstance.nextPeriod(2026, 12)).toEqual({ year: 2027, month: 1 });
+      expect(fixture.componentInstance.nextPeriod(2026, 5)).toEqual({ year: 2026, month: 6 });
+    });
+
+    it('maps period conflict errors by code', () => {
+      const fixture = configure();
+
+      expect(fixture.componentInstance.friendlyError('BUDGET_PERIOD_TYPE_CONFLICT', 'x')).toContain('otro tipo');
+      expect(fixture.componentInstance.friendlyError('BUDGET_PERIOD_OVERLAP', 'x')).toContain('se solapa');
+    });
   });
 });

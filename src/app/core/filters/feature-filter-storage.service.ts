@@ -1,7 +1,30 @@
 import { Injectable } from '@angular/core';
 
+/** Funcionalidades cuyos filtros guardan períodos (año/mes o from/to) y dependen de la configuración de ciclos. */
+export const PERIOD_DEPENDENT_FEATURES: readonly string[] = ['analytics', 'budgets', 'income', 'expenses'];
+
+/** Firma que identifica el modo calendario: mantiene las claves históricas sin versionar. */
+export const CALENDAR_PERIOD_SIGNATURE = 'calendar';
+
 @Injectable({ providedIn: 'root' })
 export class FeatureFilterStorageService {
+  private readonly periodSignatures = new Map<number, string>();
+
+  /**
+   * EF-07: versiona las claves de filtros con período según la configuración de ciclos de la cuenta.
+   * Con modo calendario (o sin firma) se usa la clave histórica `easyFinance.filters.{feature}.{accountId}`;
+   * con ciclos se usa `easyFinance.filters.v2.{firma}.{feature}.{accountId}`, de modo que un cambio de
+   * configuración nunca reutiliza `selectedYear/selectedMonth` ni `from/to` guardados con otra configuración.
+   */
+  setPeriodSignature(accountId: number, signature: string | null): void {
+    if (!signature || signature === CALENDAR_PERIOD_SIGNATURE) {
+      this.periodSignatures.delete(accountId);
+      return;
+    }
+
+    this.periodSignatures.set(accountId, signature);
+  }
+
   getFilters<T>(feature: string, accountId: number): T | null {
     try {
       const raw = globalThis.localStorage?.getItem(this.key(feature, accountId));
@@ -36,6 +59,12 @@ export class FeatureFilterStorageService {
   }
 
   private key(feature: string, accountId: number): string {
+    const signature = this.periodSignatures.get(accountId);
+
+    if (signature && PERIOD_DEPENDENT_FEATURES.includes(feature)) {
+      return `easyFinance.filters.v2.${signature}.${feature}.${accountId}`;
+    }
+
     return `easyFinance.filters.${feature}.${accountId}`;
   }
 }

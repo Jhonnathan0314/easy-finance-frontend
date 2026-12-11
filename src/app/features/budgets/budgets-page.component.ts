@@ -25,6 +25,10 @@ import {
   SubBudgetResponseDto
 } from '../../shared/models';
 import { enumLabel } from '../../shared/ui/enum-labels';
+import { PERIOD_ERROR_MESSAGES } from '../../core/periods/period-errors';
+import { PeriodStore } from '../../core/periods/period.store';
+import { formatLabelOnly, formatPeriodLabel, nextLabel } from '../../core/periods/period-resolver';
+import { MONTH_OPTIONS, monthName } from '../../core/periods/period-dates';
 import { MonthlyBudgetConsolidatedComponent } from './monthly-budget-consolidated.component';
 
 type BudgetPeriodSort = 'month,desc' | 'month,asc';
@@ -153,6 +157,9 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
               }
             </select>
           </label>
+          @if (labelRangeHint(budgetForm.controls.year.value, budgetForm.controls.month.value); as hint) {
+            <p class="form-note period-hint">Período: {{ hint }}</p>
+          }
           <label class="field">
             <span>Nombre</span>
             <input type="text" formControlName="name">
@@ -260,7 +267,9 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                 >
                   <div>
                     <h3>{{ budget.name || monthLabel(budget.month) }}</h3>
-                    <p>{{ monthLabel(budget.month) }} {{ budget.year }}</p>
+                    <p>{{ budgetPeriodText(budget) }}</p>
+                    <span class="period-badge" [class.cycle]="budget.periodType === 'FINANCIAL_CYCLE'">{{ budgetTypeLabel(budget) }}</span>
+                    @if (budget.transition) { <span class="period-badge transition">Transición</span> }
                   </div>
                   <div class="actions">
                     <button type="button" (click)="openBudgetDetail(budget)">Ver detalle</button>
@@ -280,7 +289,9 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
               <div class="detail-heading">
                 <div>
                   <h2>{{ detail.budget.name || monthLabel(detail.budget.month) }}</h2>
-                  <p>{{ monthLabel(detail.budget.month) }} {{ detail.budget.year }}</p>
+                  <p>{{ budgetPeriodText(detail.budget) }}</p>
+                  <span class="period-badge" [class.cycle]="detail.budget.periodType === 'FINANCIAL_CYCLE'">{{ budgetTypeLabel(detail.budget) }}</span>
+                  @if (detail.budget.transition) { <span class="period-badge transition">Ciclo de transición</span> }
                 </div>
                 <div class="detail-actions">
                   <button class="secondary-button" type="button" (click)="backToAnnualList()">Volver al listado</button>
@@ -406,6 +417,9 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                     }
                   </select>
                 </label>
+                @if (labelRangeHint(duplicateBudgetForm.controls.targetYear.value, duplicateBudgetForm.controls.targetMonth.value); as hint) {
+                  <p class="form-note period-hint">Período destino: {{ hint }}</p>
+                }
                 <label class="field">
                   <span>Nombre</span>
                   <input type="text" formControlName="name">
@@ -620,7 +634,10 @@ export class BudgetsPageComponent implements OnInit {
   private readonly catalogsApi = inject(CatalogsApiService);
   private readonly fb = inject(NonNullableFormBuilder);
 
+  private readonly periodStore = inject(PeriodStore);
   readonly currentDate = new Date();
+  /** Etiqueta (mes de cierre) del período actual de la cuenta: ciclo operativo o mes calendario. */
+  readonly currentLabel = this.periodStore.labelForToday();
   readonly expenseCategories = signal<CategoryResponseDto[]>([]);
   readonly accountMembers = signal<AccountMemberResponseDto[]>([]);
   readonly showBudgetForm = signal(false);
@@ -730,38 +747,25 @@ export class BudgetsPageComponent implements OnInit {
     { value: 'month,desc', label: 'Mas recientes primero' },
     { value: 'month,asc', label: 'Mas antiguos primero' }
   ];
-  readonly months = [
-    { value: 1, label: 'Enero' },
-    { value: 2, label: 'Febrero' },
-    { value: 3, label: 'Marzo' },
-    { value: 4, label: 'Abril' },
-    { value: 5, label: 'Mayo' },
-    { value: 6, label: 'Junio' },
-    { value: 7, label: 'Julio' },
-    { value: 8, label: 'Agosto' },
-    { value: 9, label: 'Septiembre' },
-    { value: 10, label: 'Octubre' },
-    { value: 11, label: 'Noviembre' },
-    { value: 12, label: 'Diciembre' }
-  ];
+  readonly months = MONTH_OPTIONS;
 
   readonly listFilterForm = this.fb.group({
-    year: [this.currentDate.getFullYear(), [Validators.required, Validators.min(2000), Validators.max(2100)]],
+    year: [this.currentLabel.year, [Validators.required, Validators.min(2000), Validators.max(2100)]],
     status: ['ACTIVE' as BudgetStatus | '']
   });
   readonly periodForm = this.fb.group({
-    year: [this.currentDate.getFullYear(), [Validators.required, Validators.min(2000), Validators.max(2100)]],
-    month: [this.currentDate.getMonth() + 1, [Validators.required, Validators.min(1), Validators.max(12)]]
+    year: [this.currentLabel.year, [Validators.required, Validators.min(2000), Validators.max(2100)]],
+    month: [this.currentLabel.month, [Validators.required, Validators.min(1), Validators.max(12)]]
   });
   readonly budgetForm = this.fb.group({
-    year: [this.currentDate.getFullYear(), [Validators.required, Validators.min(2000), Validators.max(2100)]],
-    month: [this.currentDate.getMonth() + 1, [Validators.required, Validators.min(1), Validators.max(12)]],
+    year: [this.currentLabel.year, [Validators.required, Validators.min(2000), Validators.max(2100)]],
+    month: [this.currentLabel.month, [Validators.required, Validators.min(1), Validators.max(12)]],
     name: ['', [Validators.maxLength(120)]],
     status: ['ACTIVE' as BudgetStatus, [Validators.required]]
   });
   readonly duplicateBudgetForm = this.fb.group({
-    targetYear: [this.currentDate.getFullYear(), [Validators.required, Validators.min(2000), Validators.max(2100)]],
-    targetMonth: [this.currentDate.getMonth() + 1, [Validators.required, Validators.min(1), Validators.max(12)]],
+    targetYear: [this.currentLabel.year, [Validators.required, Validators.min(2000), Validators.max(2100)]],
+    targetMonth: [this.currentLabel.month, [Validators.required, Validators.min(1), Validators.max(12)]],
     name: ['', [Validators.maxLength(120)]]
   });
   readonly subBudgetForm = this.fb.group({
@@ -772,7 +776,7 @@ export class BudgetsPageComponent implements OnInit {
     applyForward: [false]
   });
   readonly annualBudgetForm = this.fb.group({
-    year: [this.currentDate.getFullYear(), [Validators.required, Validators.min(2000), Validators.max(2100)]],
+    year: [this.currentLabel.year, [Validators.required, Validators.min(2000), Validators.max(2100)]],
     name: ['', [Validators.maxLength(120)]],
     status: ['ACTIVE' as BudgetStatus, [Validators.required]],
     subBudgets: this.fb.array([this.createAnnualSubBudgetGroup()])
@@ -1004,7 +1008,7 @@ export class BudgetsPageComponent implements OnInit {
       .pipe(take(1))
       .subscribe({
         next: () => {
-          const monthToShow = raw.year === this.currentDate.getFullYear() ? this.currentDate.getMonth() + 1 : 1;
+          const monthToShow = raw.year === this.currentLabel.year ? this.currentLabel.month : 1;
           this.periodForm.patchValue({ year: raw.year, month: monthToShow });
           this.listFilterForm.patchValue({ year: raw.year });
           this.viewMode.set('annualList');
@@ -1343,7 +1347,7 @@ export class BudgetsPageComponent implements OnInit {
   }
 
   monthLabel(month: number): string {
-    return this.months.find((item) => item.value === month)?.label ?? `Mes ${month}`;
+    return monthName(month);
   }
 
   categoryName(categoryId?: number | null): string {
@@ -1373,7 +1377,43 @@ export class BudgetsPageComponent implements OnInit {
   }
 
   nextPeriod(year: number, month: number): { year: number; month: number } {
-    return month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
+    return nextLabel({ year, month });
+  }
+
+  /** Etiqueta con rango: usa el snapshot del presupuesto si el backend lo devuelve; si no, calendario. */
+  budgetPeriodText(budget: BudgetResponseDto): string {
+    if (budget.periodStart && budget.periodEnd) {
+      return formatPeriodLabel(
+        {
+          year: budget.year,
+          month: budget.month,
+          start: budget.periodStart,
+          end: budget.periodEnd,
+          days: 0,
+          periodType: budget.periodType ?? 'CALENDAR_MONTH',
+          transition: Boolean(budget.transition)
+        },
+        { alwaysRange: budget.periodType === 'FINANCIAL_CYCLE' }
+      );
+    }
+
+    return `${this.monthLabel(budget.month)} ${budget.year}`;
+  }
+
+  budgetTypeLabel(budget: BudgetResponseDto): string {
+    return budget.periodType === 'FINANCIAL_CYCLE' ? 'Ciclo financiero' : 'Calendario';
+  }
+
+  /** Vista previa del rango que tendría la etiqueta elegida (el backend resuelve el valor definitivo). */
+  labelRangeHint(year: number | null | undefined, month: number | null | undefined): string {
+    if (!year || !month || month < 1 || month > 12) {
+      return '';
+    }
+
+    const period = this.periodStore.resolveDefault({ year, month });
+    return this.periodStore.usesCycles()
+      ? `${formatPeriodLabel(period, { alwaysRange: true })}${period.transition ? ' · transición' : ''}`
+      : formatLabelOnly({ year, month });
   }
 
   friendlyError(code: string, fallback: string): string {
@@ -1388,6 +1428,8 @@ export class BudgetsPageComponent implements OnInit {
       SUB_BUDGET_SOURCE_NOT_EDITABLE: 'Los subpresupuestos derivados no se editan manualmente.',
       BUDGET_NOT_ACTIVE: 'El presupuesto de ese mes no esta activo.',
       ACCOUNT_ADMIN_REQUIRED: 'Necesitas rol administrador para esta accion.',
+      BUDGET_PERIOD_TYPE_CONFLICT: PERIOD_ERROR_MESSAGES['BUDGET_PERIOD_TYPE_CONFLICT'],
+      BUDGET_PERIOD_OVERLAP: PERIOD_ERROR_MESSAGES['BUDGET_PERIOD_OVERLAP'],
       VALIDATION_ERROR: 'Revisa los datos del formulario.'
     };
 
@@ -1435,7 +1477,7 @@ export class BudgetsPageComponent implements OnInit {
 
   private resetAnnualBudgetForm(): void {
     this.annualBudgetForm.patchValue({
-      year: this.currentDate.getFullYear(),
+      year: this.currentLabel.year,
       name: '',
       status: 'ACTIVE'
     });

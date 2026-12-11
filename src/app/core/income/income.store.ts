@@ -8,6 +8,7 @@ import {
   IncomeListFilters,
   IncomeResponseDto,
   IncomeStatus,
+  PeriodType,
   UpdateIncomeRequest
 } from '../../shared/models';
 import { FeatureFilterStorageService } from '../filters/feature-filter-storage.service';
@@ -16,6 +17,9 @@ import { IncomeApiService } from './income-api.service';
 export interface IncomeFilters {
   year: number | null;
   month: number | null;
+  /** EF-07: ausentes en modo calendario (comportamiento histórico). */
+  periodType?: PeriodType;
+  cycleStartDay?: number;
   from: string | null;
   to: string | null;
   search: string | null;
@@ -204,6 +208,7 @@ function normalizeIncomeFilters(filters: Partial<IncomeFilters>): IncomeFilters 
   return {
     year: numberOrNull(filters.year),
     month: monthOrNull(filters.month),
+    ...periodFields(filters),
     from: stringOrNull(filters.from),
     to: stringOrNull(filters.to),
     search: stringOrNull(filters.search),
@@ -220,12 +225,26 @@ function filtersForStorage(filters: IncomeFilters): Omit<IncomeFilters, 'page' |
   return {
     year: filters.year,
     month: filters.month,
+    ...periodFields(filters),
     from: filters.from,
     to: filters.to,
     search: filters.search,
     categoryIds: filters.categoryIds,
     sort: filters.sort
   };
+}
+
+function periodFields(filters: Partial<IncomeFilters>): Pick<IncomeFilters, 'periodType' | 'cycleStartDay'> | Record<string, never> {
+  const periodType = filters.periodType;
+
+  if (periodType !== 'FINANCIAL_CYCLE' && periodType !== 'RETROSPECTIVE_CYCLE') {
+    return {};
+  }
+
+  const day = Number(filters.cycleStartDay);
+  return periodType === 'RETROSPECTIVE_CYCLE' && Number.isInteger(day) && day >= 1 && day <= 28
+    ? { periodType, cycleStartDay: day }
+    : { periodType };
 }
 
 function stringOrNull(value: unknown): string | null {

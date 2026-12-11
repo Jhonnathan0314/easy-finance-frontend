@@ -9,17 +9,18 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
 import { IncomeFilters, IncomeStore } from '../../core/income/income.store';
 import { AccountStore } from '../../core/state/account.store';
-import { AccountMemberResponseDto, CategoryResponseDto, IncomeResponseDto } from '../../shared/models';
+import { AccountMemberResponseDto, CategoryResponseDto, IncomeResponseDto, PeriodSelection, PeriodType } from '../../shared/models';
 import { MultiSelectDropdownComponent, MultiSelectOption } from '../../shared/ui/multi-select-dropdown.component';
+import { PeriodSelectorComponent } from '../../shared/ui/period-selector/period-selector.component';
+import { localIsoDate } from '../../core/periods/period-dates';
 
 type IncomeDateSort = 'incomeDate,asc' | 'incomeDate,desc';
-type IncomeMonthOption = { value: number; label: string };
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
 
 @Component({
   selector: 'ef-income-page',
   standalone: true,
-  imports: [ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, RouterLink, MultiSelectDropdownComponent],
+  imports: [ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, RouterLink, MultiSelectDropdownComponent, PeriodSelectorComponent],
   styleUrl: './income-page.component.scss',
   template: `
     <section class="page-shell">
@@ -64,24 +65,14 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
               <span>Buscar descripcion</span>
               <input type="search" formControlName="search" placeholder="Buscar ingreso por descripcion">
             </label>
-            <label>
-              <span>Año</span>
-              <select formControlName="year">
-                <option value="">Todos</option>
-                @for (year of yearOptions; track year) {
-                  <option [value]="year">{{ year }}</option>
-                }
-              </select>
-            </label>
-            <label>
-              <span>Mes</span>
-              <select formControlName="month">
-                <option value="">Todos</option>
-                @for (month of monthOptions; track month.value) {
-                  <option [value]="month.value">{{ month.label }}</option>
-                }
-              </select>
-            </label>
+            <ef-period-selector
+              class="period-filter"
+              [nullable]="true"
+              nullableMonthLabel="Todos"
+              ariaLabel="Período de ingresos"
+              [selection]="periodSelection()"
+              (selectionChange)="onPeriodSelection($event)"
+            />
             <label>
               <span>Desde</span>
               <input type="date" formControlName="from">
@@ -320,21 +311,6 @@ export class IncomePageComponent implements OnInit {
     { label: 'Fecha descendente', value: 'incomeDate,desc' },
     { label: 'Fecha ascendente', value: 'incomeDate,asc' }
   ];
-  readonly monthOptions: IncomeMonthOption[] = [
-    { value: 1, label: 'Enero' },
-    { value: 2, label: 'Febrero' },
-    { value: 3, label: 'Marzo' },
-    { value: 4, label: 'Abril' },
-    { value: 5, label: 'Mayo' },
-    { value: 6, label: 'Junio' },
-    { value: 7, label: 'Julio' },
-    { value: 8, label: 'Agosto' },
-    { value: 9, label: 'Septiembre' },
-    { value: 10, label: 'Octubre' },
-    { value: 11, label: 'Noviembre' },
-    { value: 12, label: 'Diciembre' }
-  ];
-  readonly yearOptions = buildYearOptions(new Date().getFullYear());
   readonly pageSizeOptions = [10, 20, 50, 100];
   readonly currentDateSort = computed<IncomeDateSort>(() =>
     this.incomeStore.filters().sort === 'incomeDate,asc' ? 'incomeDate,asc' : 'incomeDate,desc'
@@ -348,6 +324,16 @@ export class IncomePageComponent implements OnInit {
     to: [''],
     categoryIds: [[] as number[]]
   });
+  /** EF-07: tipo de período fuera del formulario para no alterar su forma; calendario = comportamiento histórico. */
+  readonly periodType = signal<PeriodType>('CALENDAR_MONTH');
+  readonly cycleStartDay = signal(15);
+  private readonly yearMonth = signal<{ year: string; month: string }>({ year: '', month: '' });
+  readonly periodSelection = computed<PeriodSelection>(() => ({
+    periodType: this.periodType(),
+    year: toNumberOrNull(this.yearMonth().year),
+    month: toNumberOrNull(this.yearMonth().month),
+    cycleStartDay: this.cycleStartDay()
+  }));
 
   readonly incomeForm = this.fb.group({
     categoryId: [0, [Validators.required, Validators.min(1)]],
@@ -361,6 +347,26 @@ export class IncomePageComponent implements OnInit {
     amount: [null as number | null, [Validators.min(0.01)]],
     description: ['', [Validators.maxLength(500)]]
   });
+
+  constructor() {
+    this.filterForm.controls.year.valueChanges.subscribe(() => this.syncYearMonth());
+    this.filterForm.controls.month.valueChanges.subscribe(() => this.syncYearMonth());
+  }
+
+  onPeriodSelection(selection: PeriodSelection): void {
+    this.periodType.set(selection.periodType);
+    this.cycleStartDay.set(selection.cycleStartDay);
+    this.filterForm.patchValue({
+      year: selection.year ? String(selection.year) : '',
+      month: selection.month ? String(selection.month) : ''
+    });
+    this.syncYearMonth();
+  }
+
+  private syncYearMonth(): void {
+    const raw = this.filterForm.getRawValue();
+    this.yearMonth.set({ year: raw.year, month: raw.month });
+  }
 
   ngOnInit(): void {
     this.loadCategories();
@@ -385,6 +391,7 @@ export class IncomePageComponent implements OnInit {
         search: raw.search.trim() || null,
         year,
         month,
+        ...this.periodFilterFields(),
         from: raw.from || null,
         to: raw.to || null,
         categoryIds: raw.categoryIds.length ? raw.categoryIds : null,
@@ -393,6 +400,21 @@ export class IncomePageComponent implements OnInit {
       { persist: true })
       .pipe(take(1))
       .subscribe({ error: () => undefined });
+  }
+
+  /** Solo en modo ciclo/retrospectivo y con año+mes; en calendario la petición no cambia. */
+  private periodFilterFields(): Partial<IncomeFilters> {
+    const type = this.periodType();
+
+    if (type === 'CALENDAR_MONTH') {
+      // undefined limpia un tipo anterior del store (el merge de filtros conserva claves previas).
+      return { periodType: undefined, cycleStartDay: undefined };
+    }
+
+    return {
+      periodType: type,
+      cycleStartDay: type === 'RETROSPECTIVE_CYCLE' ? this.cycleStartDay() : undefined
+    };
   }
 
   clearFilters(): void {
@@ -643,6 +665,9 @@ export class IncomePageComponent implements OnInit {
       to: filters.to ?? '',
       categoryIds: filters.categoryIds ?? []
     });
+    this.periodType.set(filters.periodType ?? 'CALENDAR_MONTH');
+    this.cycleStartDay.set(filters.cycleStartDay ?? 15);
+    this.syncYearMonth();
   }
 
   private loadPage(page: number): void {
@@ -664,12 +689,7 @@ export class IncomePageComponent implements OnInit {
 }
 
 function today(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = (now.getMonth() + 1).toString().padStart(2, '0');
-  const day = now.getDate().toString().padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
+  return localIsoDate(new Date());
 }
 
 function nextMonthDate(value: string): string {
@@ -703,6 +723,7 @@ function visibleFilterRequest(filters: IncomeFilters): Partial<IncomeFilters> {
   return {
     year: filters.year,
     month: filters.month,
+    ...(filters.periodType ? { periodType: filters.periodType, cycleStartDay: filters.cycleStartDay } : {}),
     search: filters.search,
     from: filters.from,
     to: filters.to,
@@ -710,14 +731,4 @@ function visibleFilterRequest(filters: IncomeFilters): Partial<IncomeFilters> {
     page: 0,
     sort: filters.sort
   };
-}
-
-function buildYearOptions(currentYear: number): number[] {
-  const years: number[] = [];
-
-  for (let year = currentYear + 5; year >= currentYear - 5; year -= 1) {
-    years.push(year);
-  }
-
-  return years;
 }

@@ -7,11 +7,12 @@ import { AccountsApiService } from '../../../core/accounts/accounts-api.service'
 import { AccountStore } from '../../../core/state/account.store';
 import { AccountMemberResponseDto, AccountRole, ApiErrorResponse } from '../../../shared/models';
 import { enumLabel } from '../../../shared/ui/enum-labels';
+import { PeriodConfigPanelComponent } from '../period-config/period-config-panel.component';
 
 @Component({
   selector: 'ef-account-members-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, PeriodConfigPanelComponent],
   styleUrl: './account-members-page.component.scss',
   template: `
     <section class="page-shell">
@@ -188,6 +189,10 @@ import { enumLabel } from '../../../shared/ui/enum-labels';
           </div>
         }
       </section>
+
+      @if (accountStore.selectedAccount()) {
+        <ef-period-config-panel />
+      }
     </section>
   `
 })
