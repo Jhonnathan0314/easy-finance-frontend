@@ -32,6 +32,7 @@ type DateMode = 'DATE' | 'PERIOD';
         <a class="button secondary" routerLink="accounts" data-testid="nav-accounts">Cuentas financieras</a>
         <a class="button secondary" routerLink="transfers" data-testid="nav-transfers">Transferencias</a>
         <a class="button secondary" routerLink="data-quality" data-testid="nav-data-quality">Calidad de datos</a>
+        <a class="button secondary" [routerLink]="['/app/accounts', accountStore.selectedAccountId() ?? '', 'funds', 'availability']" data-testid="nav-funds-availability">Disponibilidad y fondos</a>
       </nav>
 
       <form class="panel toolbar" (submit)="$event.preventDefault(); load()" aria-label="Filtros de liquidez">
@@ -208,7 +209,7 @@ type DateMode = 'DATE' | 'PERIOD';
 })
 export class LiquidityPageComponent {
   protected readonly store = inject(LiquidityStore);
-  private readonly accountStore = inject(AccountStore);
+  protected readonly accountStore = inject(AccountStore);
   private readonly periodStore = inject(PeriodStore);
 
   readonly today = todayBogota();

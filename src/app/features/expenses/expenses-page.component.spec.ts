@@ -987,6 +987,13 @@ describe('ExpensesPageComponent', () => {
       expect(component.friendlyError('EXPENSE_RECONCILED_CANCEL_NOT_ALLOWED', 'x')).toContain('Desvincule');
       expect(component.friendlyError('EXPENSE_RECONCILED_DUPLICATE_NOT_ALLOWED', 'x')).toContain('Desvincule');
     });
+
+    it('EF-10: translates the 409 RECORD_REFERENCED_BY_FUND without changing other messages', () => {
+      const component = configure().componentInstance;
+
+      expect(component.friendlyError('RECORD_REFERENCED_BY_FUND', 'English')).toContain('utilización');
+      expect(component.friendlyError('EXPENSE_NOT_FOUND', 'x')).toBe('No se encontro el gasto origen.');
+    });
   });
 
   describe('EF-04 installment financial state', () => {
@@ -1102,7 +1109,8 @@ describe('ExpensesPageComponent', () => {
 
     it('offers no action to edit the derived state', () => {
       const fixture = configure({ expenses: [installment(1, 'PENDING', debtInfo(1000000, 0))] });
-      const labels = Array.from(card(fixture).querySelectorAll('button')).map((b) => b.textContent?.trim());
+      // EF-10: la consulta de cobertura por fondos es de solo lectura y no es una acción sobre el estado derivado.
+      const labels = Array.from(card(fixture).querySelectorAll('button')).map((b) => b.textContent?.trim()).filter((label) => label !== 'Ver cobertura por fondos');
 
       expect(labels).toEqual(['Ir a deuda']);
       expect(card(fixture).querySelector('select, input')).toBeNull();

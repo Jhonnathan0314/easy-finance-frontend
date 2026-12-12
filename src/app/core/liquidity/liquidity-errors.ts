@@ -1,4 +1,5 @@
 import { FOREIGN_ACCOUNT_MESSAGE, GENERIC_ERROR_MESSAGE } from '../../features/debts/interest-only/interest-only-errors';
+import { RECORD_REFERENCED_BY_FUND_MESSAGE, TRANSFER_REFERENCED_BY_FUND_MESSAGE } from '../funds/funds-errors';
 import { apiErrorCode } from '../../features/debts/reconciliation/reconciliation-messages';
 
 /** EF-08: textos en español por código estable (`{code,message}`). Nunca se muestra el texto en inglés del servidor. */
@@ -74,6 +75,9 @@ export const LIQUIDITY_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // EF-09: movimientos de dinero de deudas y por cobrar (MEMBER solo con cuentas propias)
   DEBT_FINANCIAL_ACCOUNT_NOT_ALLOWED: FOREIGN_ACCOUNT_MESSAGE,
   RECEIVABLE_FINANCIAL_ACCOUNT_NOT_ALLOWED: FOREIGN_ACCOUNT_MESSAGE,
+  // EF-10: las transferencias y gastos referenciados por fondos no se anulan
+  TRANSFER_REFERENCED_BY_FUND: TRANSFER_REFERENCED_BY_FUND_MESSAGE,
+  RECORD_REFERENCED_BY_FUND: RECORD_REFERENCED_BY_FUND_MESSAGE,
   INCOME_DESTINATION_BEFORE_OPENING: 'La fecha del ingreso debe ser posterior al saldo de apertura de la cuenta destino. Los ingresos anteriores no se reinterpretan.'
 };
 

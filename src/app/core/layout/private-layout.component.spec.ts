@@ -136,6 +136,13 @@ describe('PrivateLayoutComponent', () => {
     expect(link?.getAttribute('href')).toBe('/app/accounts/1/liquidity');
   });
 
+  it('shows the Fondos menu entry pointing at the selected account funds page', () => {
+    const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Fondos');
+
+    expect(link).toBeDefined();
+    expect(link?.getAttribute('href')).toBe('/app/accounts/1/funds');
+  });
+
   it('shows the Flujos financieros menu entry pointing at the selected account financial-flows page', () => {
     const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Flujos financieros');
 

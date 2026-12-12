@@ -7,6 +7,7 @@ import { AuthService } from '../auth/auth.service';
 import { AuthStore } from '../auth/auth.store';
 import { GENERAL_DEBT_MESSAGES, GENERIC_ERROR_MESSAGE, interestOnlyMessage } from '../../features/debts/interest-only/interest-only-errors';
 import { flowsMessage, isFlowsPath } from '../financial-flows/financial-flows.utils';
+import { isFundsPath, fundMessage, fundReferenceMessage } from '../funds/funds-errors';
 import { isLiquidityPath, liquidityMessage } from '../liquidity/liquidity-errors';
 import { receivableMessage } from '../../features/receivables/receivable-errors';
 import { reconciliationMessage } from '../../features/debts/reconciliation/reconciliation-messages';
@@ -43,6 +44,11 @@ export function isHandledByReceivablesPage(errorPath: string | undefined, url: s
 /** EF-08: los errores de Liquidez se muestran junto a la acción en su propia página, no en el aviso global. */
 export function isHandledByLiquidityPage(errorPath: string | undefined, url: string): boolean {
   return isLiquidityPath(errorPath) && /\/liquidity(\/|\?|#|$)/.test(url);
+}
+
+/** EF-10: los errores de Fondos se muestran junto a la acción en su propia pantalla (el indicador de gastos maneja los suyos). */
+export function isHandledByFundsPage(errorPath: string | undefined, url: string): boolean {
+  return isFundsPath(errorPath) && (/\/fund-coverage(\/|\?|$)/.test(errorPath ?? '') || /\/funds(\/|\?|#|$)/.test(url) || /\/expenses(\/|\?|#|$)/.test(url));
 }
 
 /** EF-09: los errores de Flujos financieros se muestran en su propia pantalla, no en el aviso global. */
@@ -139,6 +145,8 @@ export class PrivateLayoutComponent implements OnInit {
   /** Texto en español por código estable (EF-03 / EF-05); en Deudas un código desconocido muestra un texto genérico, no el inglés del servidor. */
   protected bannerMessage(error: { code: string; message: string; path?: string }): string {
     return (
+      (isFundsPath(error.path) ? fundMessage(error.code) : null) ??
+      fundReferenceMessage(error.code) ??
       (isFlowsPath(error.path) ? flowsMessage(error.code) : null) ??
       (isLiquidityPath(error.path) ? liquidityMessage(error.code) : null) ??
       (/\/(receivables|counterparties)(\/|\?|$)/.test(error.path ?? '') ? receivableMessage(error.code) : null) ??
@@ -156,7 +164,7 @@ export class PrivateLayoutComponent implements OnInit {
   protected readonly bannerError = computed(() => {
     const error = this.errorStore.error();
 
-    return error && !isHandledByDebtsPage(error.path, this.currentUrl()) && !isHandledByReceivablesPage(error.path, this.currentUrl()) && !isHandledByLiquidityPage(error.path, this.currentUrl()) && !isHandledByFlowsPage(error.path, this.currentUrl()) ? error : null;
+    return error && !isHandledByDebtsPage(error.path, this.currentUrl()) && !isHandledByReceivablesPage(error.path, this.currentUrl()) && !isHandledByLiquidityPage(error.path, this.currentUrl()) && !isHandledByFlowsPage(error.path, this.currentUrl()) && !isHandledByFundsPage(error.path, this.currentUrl()) ? error : null;
   });
   protected readonly enumLabel = enumLabel;
   private readonly authService = inject(AuthService);
@@ -171,6 +179,7 @@ export class PrivateLayoutComponent implements OnInit {
     { label: 'Deudas', segment: 'debts' },
     { label: 'Por cobrar', segment: 'receivables' },
     { label: 'Liquidez', segment: 'liquidity' },
+    { label: 'Fondos', segment: 'funds' },
     { label: 'Flujos financieros', segment: 'financial-flows' },
     { label: 'Presupuestos', segment: 'budgets' },
     { label: 'Ingresos', segment: 'income' },

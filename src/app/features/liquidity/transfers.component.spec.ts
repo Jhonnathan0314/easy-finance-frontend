@@ -152,4 +152,16 @@ describe('TransfersComponent (EF-08)', () => {
     fixture.componentInstance.confirmCancel(transfer({ id: 1 }), 'monto equivocado');
     expect(ctx.api.cancelTransfer).toHaveBeenCalledWith(1, 1, 'monto equivocado');
   });
+
+  it('EF-10: shows a Spanish message when the transfer is referenced by fund contributions (409)', () => {
+    const ctx = liquidityProviders();
+    ctx.api.listTransfers.and.returnValue(of({ content: [transfer({ id: 1 })], page: 0, size: 20, totalElements: 1, totalPages: 1 }));
+    ctx.api.cancelTransfer.and.returnValue(throwError(() => ({ status: 409, error: { code: 'TRANSFER_REFERENCED_BY_FUND', message: 'English' } })));
+    TestBed.configureTestingModule({ imports: [TransfersComponent], providers: [provideRouter([]), ...ctx.providers] });
+    fixture = TestBed.createComponent(TransfersComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.confirmCancel(transfer({ id: 1 }), 'monto equivocado');
+    expect(fixture.componentInstance.cancelError()).toContain('aportes de un fondo');
+    expect(fixture.componentInstance.cancelError()).not.toContain('English');
+  });
 });
