@@ -74,4 +74,42 @@ describe('LiquidityStore (EF-08)', () => {
     expect(received).toBe(error);
     expect(store.isSaving()).toBeFalse();
   });
+
+  describe('isMethodForeign (EF-09 D4)', () => {
+    const link = (account: number, from = '2026-01-01', to: string | null = null) => [{ id: 1, financialAccountId: account, effectiveFrom: from, effectiveTo: to, status: 'ACTIVE', backdated: false, createdAt: '' }];
+
+    it('MEMBER: foreign or ownerless accounts are blocked; own, unlinked and unknown methods are allowed', () => {
+      const { store } = setup({ role: 'ACCOUNT_MEMBER' });
+      store.financialAccounts.set(allAccounts);
+      store.methodLinks.set({ 1: link(11), 2: link(14), 3: link(15), 4: [], 5: link(15, '2026-06-01', '2026-06-30') });
+      expect(store.isMethodForeign(1, '2026-12-10')).toBeTrue();
+      expect(store.isMethodForeign(2, '2026-12-10')).toBeTrue();
+      expect(store.isMethodForeign(3, '2026-12-10')).toBeFalse();
+      expect(store.isMethodForeign(4, '2026-12-10')).toBeFalse();
+      expect(store.isMethodForeign(99, '2026-12-10')).toBeFalse();
+      expect(store.isMethodForeign(null, '2026-12-10')).toBeFalse();
+      // vínculo vigente a la fecha: antes de que empiece o después de que termine no hay cuenta
+      expect(store.isMethodForeign(1, '2025-12-31')).toBeFalse();
+      expect(store.isMethodForeign(5, '2026-12-10')).toBeFalse();
+    });
+
+    it('ADMIN is never restricted and does not load link data', () => {
+      const { store, api } = setup();
+      store.financialAccounts.set(allAccounts);
+      store.methodLinks.set({ 1: link(11) });
+      expect(store.isMethodForeign(1, '2026-12-10')).toBeFalse();
+      store.loadMethodAccess(1, [1]);
+      expect(api.getPaymentMethodLinkHistory).not.toHaveBeenCalled();
+    });
+
+    it('loads the accounts and link history once for the same methods (MEMBER)', () => {
+      const { store, api } = setup({ role: 'ACCOUNT_MEMBER' });
+      api.listFinancialAccounts.and.returnValue(of(allAccounts));
+      api.getPaymentMethodLinkHistory.and.returnValue(of(link(11)));
+      store.loadMethodAccess(1, [101, 102]);
+      store.loadMethodAccess(1, [102, 101]);
+      expect(api.getPaymentMethodLinkHistory).toHaveBeenCalledTimes(2);
+      expect(store.isMethodForeign(101, '2026-12-10')).toBeTrue();
+    });
+  });
 });

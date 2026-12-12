@@ -79,8 +79,8 @@ type DateMode = 'DATE' | 'PERIOD';
           [completeness]="data.completeness"
           [structuralWarnings]="data.structuralWarnings"
           [dataWarnings]="data.dataWarnings"
-          [unassigned]="data.unassigned"
-          [forceStructural]="true" />
+          [limitations]="data.limitations"
+          [unassigned]="data.unassigned" />
 
         <p class="meta" data-testid="liquidity-asof" aria-live="polite">
           Saldos al cierre de <strong>{{ data.asOf }}</strong>
@@ -105,7 +105,7 @@ type DateMode = 'DATE' | 'PERIOD';
           <dl class="summary" data-testid="liquidity-summary">
             <div class="figure"><dt>Liquidez total ({{ data.view === 'FAMILY' ? 'familiar' : 'individual' }})</dt><dd data-testid="liquid-total">{{ money(data.liquidTotal) }}</dd></div>
             <div class="figure liability"><dt>Deuda de tarjetas de crédito</dt><dd data-testid="liability-total">{{ money(data.liabilityTotal) }}</dd><small>Aparte: no se suma a la liquidez.</small></div>
-            <div class="figure net"><dt>Patrimonio financiero</dt><dd data-testid="net-position" [class.neg]="data.financialNetPosition < 0">{{ money(data.financialNetPosition) }}</dd><small>Liquidez menos deuda de tarjetas.</small></div>
+            <div class="figure net"><dt>Liquidez neta (liquidez − tarjetas)</dt><dd data-testid="net-position" [class.neg]="data.liquidNetPosition < 0">{{ money(data.liquidNetPosition) }}</dd><small>No incluye por cobrar ni deudas: el patrimonio financiero está en Flujos financieros.</small></div>
           </dl>
 
           <section class="panel stack" aria-labelledby="lq-accounts-title" data-testid="liquid-accounts">

@@ -1,4 +1,4 @@
-import { GENERIC_ERROR_MESSAGE } from '../../features/debts/interest-only/interest-only-errors';
+import { FOREIGN_ACCOUNT_MESSAGE, GENERIC_ERROR_MESSAGE } from '../../features/debts/interest-only/interest-only-errors';
 import { apiErrorCode } from '../../features/debts/reconciliation/reconciliation-messages';
 
 /** EF-08: textos en español por código estable (`{code,message}`). Nunca se muestra el texto en inglés del servidor. */
@@ -71,6 +71,9 @@ export const LIQUIDITY_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   INCOME_DESTINATION_NOT_LIQUID: 'La cuenta destino debe ser de efectivo, banco o billetera (no una tarjeta de crédito).',
   INCOME_DESTINATION_NOT_ALLOWED: 'No puedes usar esa cuenta como destino: solo puedes elegir cuentas financieras de las que eres titular.',
   INCOME_DESTINATION_INACTIVE: 'La cuenta destino está inactiva. Elige otra.',
+  // EF-09: movimientos de dinero de deudas y por cobrar (MEMBER solo con cuentas propias)
+  DEBT_FINANCIAL_ACCOUNT_NOT_ALLOWED: FOREIGN_ACCOUNT_MESSAGE,
+  RECEIVABLE_FINANCIAL_ACCOUNT_NOT_ALLOWED: FOREIGN_ACCOUNT_MESSAGE,
   INCOME_DESTINATION_BEFORE_OPENING: 'La fecha del ingreso debe ser posterior al saldo de apertura de la cuenta destino. Los ingresos anteriores no se reinterpretan.'
 };
 

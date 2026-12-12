@@ -22,10 +22,15 @@ describe('FinancialAccountDetailComponent (EF-08)', () => {
     return ctx.api;
   }
 
-  it('renders the computed balance, breakdown and a structural warning (always) without a data warning when nothing is unassigned', () => {
+  it('renders the computed balance, breakdown with loans/money lent/collections and COMPLETE coverage without a data warning', () => {
     setup();
     expect(q('balance-computed')?.textContent).toContain('1.350.000');
-    expect(q('warning-structural')).not.toBeNull();
+    expect(q('balance-loan-proceeds')?.textContent).toContain('2.000.000');
+    expect(q('balance-money-lent')?.textContent).toContain('300.000');
+    expect(q('balance-collections')?.textContent).toContain('120.000');
+    expect(q('warning-coverage-complete')).not.toBeNull();
+    expect(q('warning-coverage-partial')).toBeNull();
+    expect(q('warning-structural')).toBeNull();
     expect(q('warning-data')).toBeNull();
     expect(q('opening-balance')).not.toBeNull();
     expect(q('ledger')).not.toBeNull();
@@ -33,9 +38,10 @@ describe('FinancialAccountDetailComponent (EF-08)', () => {
   });
 
   it('shows the data warning separately when movements are unassigned', () => {
-    setup(bank, { ...balanceView, unassigned: { count: 4, amount: -80_000, inflows: 0, outflows: -80_000 }, dataWarnings: [{ code: 'UNASSIGNED_MOVEMENTS' }] });
+    setup(bank, { ...balanceView, unassigned: { count: 4, amount: -80_000, inflows: 0, outflows: -80_000 }, dataWarnings: [{ code: 'UNASSIGNED_MOVEMENTS' }], completeness: 'PARTIAL', limitations: [{ code: 'UNASSIGNED_MOVEMENTS', details: { count: 4, net: -80_000 } }] });
     expect(q('warning-data')?.textContent).toContain('4 movimientos sin cuenta asignada');
-    expect(q('warning-structural')).not.toBeNull();
+    expect(q('warning-coverage-partial')?.textContent).toContain('no se puede declarar completo');
+    expect(q('limitation-UNASSIGNED_MOVEMENTS')?.textContent).toContain('4 movimientos');
   });
 
   it('shows the not-initialized state and keeps the opening form available', () => {

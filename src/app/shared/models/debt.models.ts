@@ -138,6 +138,8 @@ export interface DebtPaymentResponse {
   reconciledExpenseId?: number | null;
   /** EF-05: derivado por el backend (opcional en backends anteriores). */
   paymentKind?: DebtPaymentKind | null;
+  /** EF-09: medio de pago con el que salió el dinero de un pago sin gasto asociado (null si no se indicó). */
+  paymentMethodId?: number | null;
 }
 
 export type DebtPaymentResponseDto = DebtPaymentResponse;
@@ -187,6 +189,22 @@ export interface CapitalMovementResponse {
   createdAt: string;
   /** Clave de idempotencia con la que se creó (opcional; backends anteriores no la envían). */
   idempotencyKey?: string | null;
+  /** EF-09: medio de pago que recibió el dinero (solo CASH_INFLOW). */
+  paymentMethodId?: number | null;
+  /** EF-09: participante que recibió el dinero (solo CASH_INFLOW). */
+  participantId?: number | null;
+  /** EF-09: motivo declarado de un movimiento sin efecto de caja. */
+  cashNoneReason?: CapitalCashNoneReason | null;
+  /** EF-09: referencia donde el préstamo ya estaba registrado (ALREADY_RECORDED_ELSEWHERE); mismo objeto que acepta la entrada. */
+  cashReference?: CapitalCashReference | null;
+}
+
+/** EF-09: por qué un movimiento no tiene efecto de caja (solo con `cashEffect = NONE`). */
+export type CapitalCashNoneReason = 'ALREADY_RECORDED_ELSEWHERE' | 'NON_CASH' | 'HISTORICAL_PRE_REGISTRATION';
+
+export interface CapitalCashReference {
+  kind: 'EF_INCOME';
+  id: number;
 }
 
 export interface CreateCapitalMovementRequest {
@@ -194,9 +212,17 @@ export interface CreateCapitalMovementRequest {
   amount: number;
   movementDate?: string | null;
   datePrecision?: DatePrecision;
-  /** En esta fase solo NONE (ampliación histórica, sin movimiento de caja). */
-  cashEffect?: 'NONE';
+  /** NONE (histórico, sin caja; por defecto) o CASH_INFLOW (EF-09: préstamo recibido que entra a la liquidez). */
+  cashEffect?: CapitalCashEffect;
   notes?: string | null;
+  /** EF-09, solo CASH_INFLOW: medio de pago activo (no tarjeta de crédito) que recibió el dinero. */
+  paymentMethodId?: number | null;
+  /** EF-09, solo CASH_INFLOW: participante activo que recibió el dinero. */
+  participantId?: number | null;
+  /** EF-09, solo con NONE: motivo de que no haya efecto de caja. */
+  cashNoneReason?: CapitalCashNoneReason | null;
+  /** EF-09, solo con ALREADY_RECORDED_ELSEWHERE: ingreso ACTIVO donde el préstamo ya estaba registrado. */
+  cashReference?: CapitalCashReference | null;
   /**
    * OBLIGATORIA, 8–100 caracteres (el backend responde 400 VALIDATION_ERROR si falta). Misma clave + mismo contenido => 200 con el movimiento existente (sin duplicar);
    * misma clave con contenido distinto => 409 CAPITAL_MOVEMENT_IDEMPOTENCY_CONFLICT.
@@ -207,6 +233,8 @@ export interface CreateCapitalMovementRequest {
 export interface CreateCapitalMovementResponse {
   movement: CapitalMovementResponse;
   debt: DebtResponse;
+  /** `true` (HTTP 200) en un reintento idempotente: el movimiento ya existía y no se duplicó. */
+  replayed?: boolean;
 }
 
 export interface InterestProjectionResponse {

@@ -3,9 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { take } from 'rxjs';
 
+import { limitationText } from '../../core/financial-flows/financial-flows.utils';
 import { LiquidityApiService } from '../../core/liquidity/liquidity-api.service';
 import { isPreviewStale, liquidityErrorMessage, liquidityMessage } from '../../core/liquidity/liquidity-errors';
-import { ReconciliationCause, ReconciliationPreviewView, ReconciliationView } from '../../core/liquidity/liquidity.models';
+import { LiquidityWarning, ReconciliationCause, ReconciliationPreviewView, ReconciliationView } from '../../core/liquidity/liquidity.models';
 import { LiquidityStore } from '../../core/liquidity/liquidity.store';
 import { CAUSE_OPTIONS, IdempotencyKeyHolder, causeLabel, copText, reconciliationStatusLabel, todayBogota } from '../../core/liquidity/liquidity.utils';
 import { LIQUIDITY_STYLES } from './liquidity-styles';
@@ -56,7 +57,7 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
                 [structuralWarnings]="p.structuralWarnings"
                 [dataWarnings]="p.dataWarnings"
                 [unassigned]="{ count: p.unassignedCount, amount: p.unassignedAmount }"
-                [forceStructural]="true" />
+                [limitations]="p.limitations" />
               <div class="actions">
                 <button type="button" class="button btn-success" data-testid="recon-register" [disabled]="working()" (click)="register()">{{ working() ? 'Registrando…' : 'Registrar conciliación' }}</button>
               </div>
@@ -90,7 +91,10 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
               <p class="meta">Declarado {{ money(item.declaredBalance) }} · calculado {{ money(item.computedBalance) }} · diferencia {{ money(item.difference) }} · tras sin asignar {{ money(item.differenceAfterUnassigned) }}</p>
               @if (item.stale) { <p class="notice" role="note">Obsoleta: cambiaron movimientos desde esta conciliación, por lo que su saldo calculado ya no coincide. Concilia de nuevo.</p> }
               @if (item.causeCode) { <p class="meta">Causa: {{ cause(item.causeCode) }}{{ item.note ? ' — ' + item.note : '' }}</p> }
-              @if (item.structuralWarnings.length || item.completeness === 'PARTIAL_EF09_PENDING') { <p class="hint">Saldo parcial: sin préstamos recibidos ni cobros de cuentas por cobrar (EF-09 pendiente).</p> }
+              @if (item.completeness === 'PARTIAL_EF09_PENDING') { <p class="hint" data-testid="recon-legacy-partial">Conciliación registrada con cobertura parcial (anterior a la integración de préstamos y cobros).</p> }
+              @else if (item.completeness === 'PARTIAL') {
+                <p class="hint" data-testid="recon-partial">Cobertura parcial al conciliar. {{ limitationTexts(item.limitations) }}</p>
+              }
               @if (item.unassignedCount > 0) { <p class="hint">{{ item.unassignedCount }} movimientos sin cuenta asignada por {{ money(abs(item.unassignedAmount)) }} no incluidos.</p> }
               @if (store.canWrite() && item.status !== 'CANCELLED') {
                 <div class="actions">
@@ -108,7 +112,6 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
                     </select>
                   </label>
                   <label class="field wide"><span>Nota (obligatoria)</span><input type="text" formControlName="note" maxlength="1000" data-testid="recon-note"></label>
-                  @if (explainForm.controls.cause.value === 'PENDING_EF09') { <p class="info wide">Esperable mientras EF-09 esté pendiente: no es un error. No se crea ningún ajuste.</p> }
                   @if (explainForm.controls.cause.value === 'UNREGISTERED_MOVEMENT') { <p class="info wide">Registra el movimiento faltante (gasto, ingreso o transferencia) y concilia de nuevo. No se crea ningún ajuste.</p> }
                   @if (itemError(); as text) { <p class="form-error wide" role="alert" data-testid="recon-item-error">{{ text }}</p> }
                   <div class="form-actions">
@@ -190,6 +193,10 @@ export class ReconciliationComponent {
 
   get idempotencyKey(): string {
     return this.key.current;
+  }
+
+  limitationTexts(items: LiquidityWarning[]): string {
+    return items.map((item) => limitationText(item)).join(' ');
   }
 
   abs(value: number): number {

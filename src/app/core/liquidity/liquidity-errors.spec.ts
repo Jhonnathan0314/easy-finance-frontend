@@ -11,6 +11,12 @@ describe('liquidity-errors (EF-08)', () => {
     }
   });
 
+  it('maps the EF-09 foreign financial account 403 codes of debts and receivables (D4)', () => {
+    for (const code of ['DEBT_FINANCIAL_ACCOUNT_NOT_ALLOWED', 'RECEIVABLE_FINANCIAL_ACCOUNT_NOT_ALLOWED']) {
+      expect(liquidityErrorMessage(http(403, code))).toBe('Solo puedes mover cuentas financieras de las que eres titular');
+    }
+  });
+
   it('falls back by HTTP status for unknown codes, including 5xx', () => {
     expect(liquidityErrorMessage(http(500, 'WHATEVER'))).toContain('servidor');
     expect(liquidityErrorMessage(http(0))).toContain('conectar');

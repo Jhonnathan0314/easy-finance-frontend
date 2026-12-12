@@ -28,7 +28,9 @@ describe('DataQualityComponent (EF-08)', () => {
 
   it('shows structural and data warnings separately and never offers actions that reinterpret history', () => {
     setup();
-    expect(q('warning-structural')).not.toBeNull();
+    expect(q('warning-coverage-partial')).not.toBeNull();
+    expect(q('limitation-UNDATED_FINANCING_MOVEMENTS')?.textContent).toContain('sin fecha exacta');
+    expect(q('warning-structural')).toBeNull();
     expect(q('warning-data')).not.toBeNull();
     expect(q('dq-no-reinterpret')?.textContent).toContain('No reinterpreta el histórico');
     const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).map((b) => b.textContent?.trim());

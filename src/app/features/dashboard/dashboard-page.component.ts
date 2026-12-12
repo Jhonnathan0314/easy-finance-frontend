@@ -2,6 +2,7 @@ import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, debounceTime, merge, switchMap } from 'rxjs';
 
 import { AnalyticsStore } from '../../core/analytics/analytics.store';
@@ -66,7 +67,7 @@ type AdvancedFilter =
 @Component({
   selector: 'ef-dashboard-page',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, PeriodSelectorComponent],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, RouterLink, PeriodSelectorComponent],
   styleUrl: './dashboard-page.component.scss',
   template: `
     <section class="page-shell">
@@ -74,6 +75,10 @@ type AdvancedFilter =
         <div>
           <h1 class="page-title">Dashboard</h1>
           <p class="page-subtitle">Exploracion financiera de la cuenta {{ accountId() }}.</p>
+          <p class="page-subtitle" data-testid="financial-flows-note">
+            Nota: el «consumo conceptual» (legado) de este dashboard no es igual al consumo económico.
+            <a [routerLink]="['/app/accounts', accountId(), 'financial-flows']" data-testid="financial-flows-link">Ver Flujos financieros</a>
+          </p>
         </div>
         @if (accountStore.selectedAccountArchived()) {
           <span class="permission-note">Cuenta archivada: lectura habilitada</span>

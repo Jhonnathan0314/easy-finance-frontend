@@ -1,4 +1,4 @@
-import { GENERIC_ERROR_MESSAGE } from '../debts/interest-only/interest-only-errors';
+import { FOREIGN_ACCOUNT_MESSAGE, GENERIC_ERROR_MESSAGE } from '../debts/interest-only/interest-only-errors';
 import { apiErrorCode } from '../debts/reconciliation/reconciliation-messages';
 
 /** EF-06: traducción por código estable (`ApiErrorResponse.code`). Nunca se muestra el texto en inglés del servidor. */
@@ -10,6 +10,7 @@ export const RECEIVABLE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ACCOUNT_NOT_ACTIVE: 'La cuenta no está activa, por eso no admite cambios. Solo puedes consultar la información.',
   ACCOUNT_NOT_FOUND: 'La cuenta no existe o no tienes acceso a ella.',
   FORBIDDEN: 'No tienes permiso para realizar esta acción.',
+  RECEIVABLE_FINANCIAL_ACCOUNT_NOT_ALLOWED: FOREIGN_ACCOUNT_MESSAGE,
   RECEIVABLE_NOT_FOUND: 'La cuenta por cobrar no existe o no pertenece a esta cuenta. Vuelve al listado.',
   COUNTERPARTY_NOT_FOUND: 'El tercero no existe o no pertenece a esta cuenta.',
   RECEIVABLE_MOVEMENT_NOT_FOUND: 'No se encontró ese movimiento. Actualiza la pantalla para ver el historial más reciente.',

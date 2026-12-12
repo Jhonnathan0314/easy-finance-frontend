@@ -9,6 +9,7 @@ import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
 import { DebtFilters, DebtsPersistedFilters, DebtsStore, PaymentFilters } from '../../core/debts/debts.store';
+import { LiquidityStore } from '../../core/liquidity/liquidity.store';
 import { AccountStore } from '../../core/state/account.store';
 import {
   AccountMemberResponseDto,
@@ -529,7 +530,22 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                 </label>
                 <p class="hint wide">Activa esta opción si el importe del pago fue descontado antes de recibir el ingreso que registraste en Easy Finance, como ocurre con una libranza descontada de nómina.</p>
                 @if (paymentForm.controls.alreadyWithheld.value) {
-                  <p class="hint wide">El pago actualizará la deuda, pero no se contabilizará nuevamente como salida de caja. Por eso no se puede crear ni vincular un gasto.</p>
+                  <p class="hint wide">El pago actualizará la deuda, pero no se contabilizará nuevamente como salida de caja. Por eso no se puede crear ni vincular un gasto ni indicar un medio de pago.</p>
+                  <p class="hint wide" data-testid="withheld-no-method">Un pago ya descontado de tus ingresos no mueve dinero: no tiene medio de pago.</p>
+                } @else if (expenseMode() === 'NONE') {
+                  <label class="field wide" data-testid="payment-method-field">
+                    <span>Medio de pago de este pago (opcional)</span>
+                    <select formControlName="cashPaymentMethodId" data-testid="payment-method-select">
+                      <option [ngValue]="0">Sin medio de pago</option>
+                      @for (method of paymentMethods(); track method.id) {
+                        <option [ngValue]="method.id" [disabled]="isForeignMethod(method.id, paymentForm.controls.paymentDate.value)">{{ method.name }}{{ isForeignMethod(method.id, paymentForm.controls.paymentDate.value) ? ' (cuenta ajena: no disponible)' : '' }}</option>
+                      }
+                    </select>
+                    @if (hasForeignMethods(paymentForm.controls.paymentDate.value)) {
+                      <small class="hint" role="note" data-testid="foreign-method-note">Solo puedes mover cuentas financieras de las que eres titular: los medios vinculados a cuentas ajenas o sin titular no están disponibles. Un medio sin cuenta vinculada sí se puede usar.</small>
+                    }
+                    <small class="hint">Si lo indicas, la salida de dinero se descuenta de la cuenta financiera vinculada a ese medio en Liquidez y Flujos financieros. Sin medio, el pago no mueve ninguna cuenta.</small>
+                  </label>
                 }
                 @if (selectionInvalidated()) {
                   <p class="hint wide" role="status">Cambiaste los datos del pago, así que el gasto elegido se descartó. Vuelve a elegirlo para ver cómo quedaría.</p>
@@ -607,7 +623,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
             }
 
             @if (isInterestOnly(debt) && debt.state === 'ACTIVE') {
-              <ef-capital-movements [accountId]="accountId()" [debt]="debt" [canWrite]="accountStore.selectedAccount()?.status === 'ACTIVE'" />
+              <ef-capital-movements [accountId]="accountId()" [debt]="debt" [canWrite]="accountStore.selectedAccount()?.status === 'ACTIVE'" [paymentMethods]="paymentMethods()" [members]="accountMembers()" />
             }
             } @else {
             <form class="filters compact" [formGroup]="paymentFilterForm" (ngSubmit)="applyPaymentFilters()">
@@ -666,11 +682,17 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                       @if (payment.cashflowTreatment === 'ALREADY_WITHHELD') {
                         <span class="payment-breakdown">Ya descontado de ingresos</span>
                       }
+                      @if (payment.paymentMethodId) {
+                        <span class="payment-breakdown" data-testid="payment-method-used">Medio de pago: {{ paymentMethodNames()[payment.paymentMethodId] || '#' + payment.paymentMethodId }}</span>
+                      }
                       @if (payment.reconciledExpenseId) {
                         <span class="badge-reconciled">Conciliado con gasto #{{ payment.reconciledExpenseId }}</span>
                       }
                       @if (canAdjustPayment(debt, payment)) {
                         <div class="payment-row-actions">
+                          @if (paymentForeign(payment)) {
+                            <p class="hint" role="note" data-testid="payment-foreign-note">Este pago movió una cuenta financiera ajena: solo su titular puede editarlo, cambiar su tratamiento o eliminarlo.</p>
+                          }
                           @if (payment.reconciledExpenseId) {
                             <button class="button secondary btn-sm" type="button" (click)="viewReconciliation(payment)">Ver conciliación</button>
                           } @else if (canLinkPayment(debt, payment)) {
@@ -678,9 +700,9 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                           } @else if (linkBlockedReason(debt, payment); as blocked) {
                             <button class="button secondary btn-sm" type="button" disabled [attr.title]="blocked">Vincular gasto existente</button>
                           }
-                          <button class="button secondary btn-sm" type="button" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="startReclassify(payment)">Cambiar tratamiento de caja</button>
-                          <button class="btn-info btn-sm" type="button" [disabled]="debtsStore.isSaving()" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: solo se pueden editar las notas' : null" (click)="startEditPayment(payment)">{{ payment.reconciledExpenseId ? 'Editar notas' : 'Editar' }}</button>
-                          <button type="button" class="btn-danger btn-sm" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="deletePayment(payment)">Eliminar</button>
+                          <button class="button secondary btn-sm" type="button" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId || paymentForeign(payment)" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="startReclassify(payment)">Cambiar tratamiento de caja</button>
+                          <button class="btn-info btn-sm" type="button" [disabled]="debtsStore.isSaving() || paymentForeign(payment)" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: solo se pueden editar las notas' : null" (click)="startEditPayment(payment)">{{ payment.reconciledExpenseId ? 'Editar notas' : 'Editar' }}</button>
+                          <button type="button" class="btn-danger btn-sm" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId || paymentForeign(payment)" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="deletePayment(payment)">Eliminar</button>
                         </div>
                       }
                     </div>
@@ -830,6 +852,21 @@ export class DebtsPageComponent implements OnInit {
   });
 
   readonly categoryNames = computed(() => Object.fromEntries(this.expenseCategories().map((category) => [category.id, category.name])));
+  private readonly liquidityStore = inject(LiquidityStore);
+
+  /** EF-09 (D4): MEMBER no puede mover cuentas financieras ajenas (el backend responde 403 `DEBT_FINANCIAL_ACCOUNT_NOT_ALLOWED`). */
+  isForeignMethod(methodId: number | null | undefined, date?: string | null): boolean {
+    return this.liquidityStore.isMethodForeign(methodId, date);
+  }
+
+  paymentForeign(payment: DebtPaymentResponseDto): boolean {
+    return !!payment.paymentMethodId && this.liquidityStore.isMethodForeign(payment.paymentMethodId, payment.paymentDate);
+  }
+
+  hasForeignMethods(date?: string | null): boolean {
+    return this.paymentMethods().some((method) => this.liquidityStore.isMethodForeign(method.id, date));
+  }
+
   readonly paymentMethodNames = computed(() => Object.fromEntries(this.paymentMethods().map((method) => [method.id, method.name])));
   readonly participantNames = computed(() =>
     Object.fromEntries(this.accountMembers().map((member) => [member.participantId, this.participantLabel(member)]))
@@ -887,6 +924,8 @@ export class DebtsPageComponent implements OnInit {
       alreadyWithheld: [false],
       categoryId: [0],
       paymentMethodId: [0],
+      /** EF-09: medio de pago del pago sin gasto asociado (0 = ninguno). */
+      cashPaymentMethodId: [0],
       expenseDescription: ['', [Validators.maxLength(500)]]
     },
     { validators: [associatedExpenseValidator, debtPaymentAmountValidator] }
@@ -902,6 +941,8 @@ export class DebtsPageComponent implements OnInit {
     this.paymentForm.controls.alreadyWithheld.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((withheld) => {
       const createExpense = this.paymentForm.controls.createExpense;
       if (withheld) {
+        // ALREADY_WITHHELD no admite medio de pago (422 DEBT_PAYMENT_METHOD_NOT_ALLOWED).
+        this.paymentForm.controls.cashPaymentMethodId.setValue(0);
         createExpense.setValue(false);
         createExpense.disable();
         this.linkMode.set(false);
@@ -1120,6 +1161,7 @@ export class DebtsPageComponent implements OnInit {
       alreadyWithheld: false,
       categoryId: 0,
       paymentMethodId: 0,
+      cashPaymentMethodId: 0,
       expenseDescription: ''
     });
     this.paymentForm.controls.createExpense.enable();
@@ -1339,6 +1381,7 @@ export class DebtsPageComponent implements OnInit {
       alreadyWithheld: false,
       categoryId: 0,
       paymentMethodId: 0,
+      cashPaymentMethodId: 0,
       expenseDescription: ''
     });
     for (const control of [this.paymentForm.controls.paymentType, this.paymentForm.controls.capitalAmount, this.paymentForm.controls.interestAmount, this.paymentForm.controls.paymentDate]) {
@@ -1439,6 +1482,11 @@ export class DebtsPageComponent implements OnInit {
 
     if (reconcileExpense && !raw.alreadyWithheld && !request.createExpense) {
       request.reconcileExpense = reconcileExpense;
+    }
+
+    if (!raw.alreadyWithheld && !request.createExpense && !request.reconcileExpense && raw.cashPaymentMethodId) {
+      // EF-09: solo para pagos CASH_OUTFLOW sin gasto creado ni conciliado.
+      request.paymentMethodId = raw.cashPaymentMethodId;
     }
 
     if (request.createExpense) {
@@ -1688,7 +1736,10 @@ export class DebtsPageComponent implements OnInit {
       .listPaymentMethods(this.accountId(), { status: 'ACTIVE', size: 100, sort: 'name,asc' })
       .pipe(take(1))
       .subscribe({
-        next: (page) => this.paymentMethods.set(page.content),
+        next: (page) => {
+          this.paymentMethods.set(page.content);
+          this.liquidityStore.loadMethodAccess(this.accountId(), page.content.map((method) => method.id));
+        },
         error: () => this.paymentMethods.set([])
       });
   }
