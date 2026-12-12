@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
@@ -132,6 +133,7 @@ describe('DashboardPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [DashboardPageComponent],
       providers: [
+        provideRouter([]),
         { provide: AccountsApiService, useValue: { listMembers: () => of([{ participantId: 7, displayName: 'Ana', email: 'a@x.com', role: 'ACCOUNT_ADMIN', status: 'ACTIVE', joinedAt: '' }]) } },
         {
           provide: CatalogsApiService,
@@ -234,6 +236,17 @@ describe('DashboardPageComponent', () => {
   afterEach(() => {
     jasmine.clock().uninstall();
     TestBed.resetTestingModule();
+  });
+
+  it('links to Flujos financieros and notes that legacy conceptual consumption differs from economic consumption, without changing the legacy figures', () => {
+    const fixture = configure();
+    const link = fixture.nativeElement.querySelector('[data-testid="financial-flows-link"]') as HTMLAnchorElement;
+
+    expect(link.getAttribute('href')).toBe('/app/accounts/1/financial-flows');
+    expect(fixture.nativeElement.querySelector('[data-testid="financial-flows-note"]').textContent).toContain('consumo conceptual');
+    expect(fixture.nativeElement.querySelector('[data-testid="financial-flows-note"]').textContent).toContain('no es igual al consumo económico');
+    // las cifras legadas siguen siendo las del endpoint expense-summary (1.800.000 conceptual)
+    expect(fixture.nativeElement.textContent).toContain('Total conceptual');
   });
 
   it('renders local tabs and shows summary by default', () => {

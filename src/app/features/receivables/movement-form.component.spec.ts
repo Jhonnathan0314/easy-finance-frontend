@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core
 import { Subject, of, throwError } from 'rxjs';
 
 import { ReceivablesApiService } from '../../core/receivables/receivables-api.service';
+import { LiquidityStore } from '../../core/liquidity/liquidity.store';
 import { ReceivablesStore } from '../../core/receivables/receivables.store';
 import { MovementResult } from '../../shared/models';
 import { MovementFormComponent } from './movement-form.component';
@@ -55,6 +56,15 @@ describe('MovementFormComponent (EF-06)', () => {
   });
 
   afterEach(() => TestBed.resetTestingModule());
+
+  it('D4: disables payment methods of a foreign account for a MEMBER and warns; others stay enabled', () => {
+    TestBed.overrideProvider(LiquidityStore, { useValue: { isMethodForeign: (id: number | null | undefined) => id === 3, loadMethodAccess: () => undefined } });
+    create({ paymentMethods: [{ id: 3, label: 'Efectivo' }, { id: 4, label: 'Nequi' }] });
+    const options = Array.from(root.querySelectorAll<HTMLOptionElement>('[formcontrolname="paymentMethodId"] option'));
+    expect(options.find((o) => o.textContent?.includes('Efectivo'))?.disabled).toBeTrue();
+    expect(options.find((o) => o.textContent?.includes('Nequi'))?.disabled).toBeFalse();
+    expect(root.querySelector('[data-testid="foreign-method-note"]')?.textContent).toContain('de las que eres titular');
+  });
 
   it('has labelled fields, a labelled form and a disabled confirm button before preview', () => {
     create();

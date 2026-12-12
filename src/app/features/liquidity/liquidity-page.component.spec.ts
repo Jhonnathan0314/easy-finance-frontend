@@ -40,6 +40,8 @@ describe('LiquidityPageComponent (EF-08)', () => {
     setup();
     expect(q('liability-total')?.textContent).toContain('300.000');
     expect(q('net-position')?.textContent).toContain('950.000');
+    expect(q('net-position')?.parentElement?.textContent).toContain('Liquidez neta (liquidez − tarjetas)');
+    expect(q('net-position')?.parentElement?.textContent).not.toContain('Patrimonio financiero');
     // la tarjeta solo aparece en su bloque, no entre las cuentas líquidas
     expect(q('liquid-accounts')?.textContent).not.toContain('Visa');
     expect(q('card-liabilities')?.textContent).toContain('Visa');
@@ -55,17 +57,22 @@ describe('LiquidityPageComponent (EF-08)', () => {
     expect(q('household-total')?.textContent).toContain('50.000');
   });
 
-  it('renders structural and data warnings as different blocks plus the unassigned bucket with a link', () => {
+  it('renders coverage (PARTIAL with limitations) and data warnings as different blocks plus the unassigned bucket with a link; no «pendiente de EF-09»', () => {
     setup();
-    expect(q('warning-structural')?.textContent).toContain('EF-09 pendiente');
+    expect(q('warning-coverage-partial')?.textContent).toContain('Cobertura parcial');
+    expect(q('limitation-UNASSIGNED_MOVEMENTS')?.textContent).toContain('sin cuenta financiera asignada');
+    expect(q('warning-structural')).toBeNull();
+    expect(text()).not.toContain('EF-09 pendiente');
+    expect(text()).not.toContain('pendiente de EF-09');
     expect(q('warning-data')?.textContent).toContain('3 movimientos sin cuenta asignada');
     expect(q('unassigned-liquidity')?.textContent).toContain('3 movimientos sin cuenta asignada');
     expect(q('unassigned-link')).not.toBeNull();
   });
 
-  it('keeps the structural warning even when nothing is unassigned (and vice versa)', () => {
-    setup({ ...liquidityView, unassigned: { count: 0, amount: 0 }, dataWarnings: [] });
-    expect(q('warning-structural')).not.toBeNull();
+  it('keeps the coverage block even when nothing is unassigned (and vice versa)', () => {
+    setup({ ...liquidityView, unassigned: { count: 0, amount: 0 }, dataWarnings: [], limitations: [{ code: 'ACCOUNT_NOT_INITIALIZED' }] });
+    expect(q('warning-coverage-partial')).not.toBeNull();
+    expect(q('limitation-ACCOUNT_NOT_INITIALIZED')).not.toBeNull();
     expect(q('warning-data')).toBeNull();
     expect(q('unassigned-bucket')?.textContent).toContain('No hay movimientos sin cuenta asignada');
   });
@@ -96,7 +103,7 @@ describe('LiquidityPageComponent (EF-08)', () => {
     });
     expect(q('account-row-11')?.textContent).toContain('Sin saldo de apertura');
     TestBed.resetTestingModule();
-    setup({ ...liquidityView, liquid: [], household: [], cardLiabilities: [], liquidTotal: 0, liabilityTotal: 0, financialNetPosition: 0 });
+    setup({ ...liquidityView, liquid: [], household: [], cardLiabilities: [], liquidTotal: 0, liabilityTotal: 0, liquidNetPosition: 0 });
     expect(q('liquidity-empty')?.textContent).toContain('Crear cuentas financieras');
     expect(allAccounts.length).toBeGreaterThan(0);
   });

@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, finalize, map, of, tap, throwError } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of, tap, throwError } from 'rxjs';
 
 import { AccountsApiService } from '../accounts/accounts-api.service';
 import { AuthStore } from '../auth/auth.store';
@@ -12,10 +12,11 @@ import {
   DataQualityView,
   FinancialAccountView,
   LiquidityQuery,
+  LinkView,
   LiquidityView,
   UpdateFinancialAccountRequest
 } from './liquidity.models';
-import { canTransferBetween, isLiquidKind } from './liquidity.utils';
+import { canTransferBetween, isLiquidKind, resolveLinkedAccountId, todayBogota } from './liquidity.utils';
 
 /**
  * EF-08: estado compartido de liquidez. Los métodos de escritura relanzan el error original (cada componente lo traduce
@@ -35,6 +36,9 @@ export class LiquidityStore {
   readonly paymentMethods = signal<PaymentMethodResponseDto[]>([]);
   readonly liquidity = signal<LiquidityView | null>(null);
   readonly dataQuality = signal<DataQualityView | null>(null);
+  /** EF-09: historial de vínculos medio de pago → cuenta financiera, solo para avisar a un MEMBER (el 403 del backend sigue siendo la protección). */
+  readonly methodLinks = signal<Record<number, LinkView[]>>({});
+  private methodAccessKey = '';
   readonly isLoading = signal(false);
   readonly isSaving = signal(false);
   readonly loadError = signal<unknown>(null);
@@ -56,6 +60,52 @@ export class LiquidityStore {
   readonly incomeDestinationAccounts = computed(() =>
     this.activeLiquidAccounts().filter((account) => this.isAdmin() || (account.ownerParticipantId != null && account.ownerParticipantId === this.currentParticipantId()))
   );
+
+  /**
+   * EF-09 (D4): un MEMBER solo mueve cuentas financieras propias. `true` si el medio resuelve (vínculo vigente a la fecha) a una cuenta
+   * ajena o sin titular. Medio sin cuenta vinculada, ADMIN o información aún no cargada: `false` (el backend decide con 403).
+   */
+  isMethodForeign(methodId: number | null | undefined, date?: string | null): boolean {
+    if (this.isAdmin() || !methodId) {
+      return false;
+    }
+    const history = this.methodLinks()[methodId];
+    if (!history) {
+      return false;
+    }
+    const accountId = resolveLinkedAccountId(history, date || todayBogota());
+    if (accountId === null) {
+      return false;
+    }
+    const account = this.accountById(accountId);
+    if (!account) {
+      return false;
+    }
+
+    return account.ownerParticipantId == null || account.ownerParticipantId !== this.currentParticipantId();
+  }
+
+  /** Carga cuentas financieras y vínculos de los medios dados (solo MEMBER; no repite si ya se cargó lo mismo). */
+  loadMethodAccess(accountId: number, methodIds: readonly number[]): void {
+    if (this.isAdmin() || !methodIds.length) {
+      return;
+    }
+    const key = `${accountId}:${[...methodIds].sort((a, b) => a - b).join(',')}`;
+    if (key === this.methodAccessKey) {
+      return;
+    }
+    this.ensureAccount(accountId);
+    this.methodAccessKey = key;
+    this.api.listFinancialAccounts(accountId).pipe(catchError(() => of([] as FinancialAccountView[]))).subscribe((list) => {
+      if (list.length) {
+        this.financialAccounts.set(list);
+      }
+    });
+    forkJoin(methodIds.map((id) => this.api.getPaymentMethodLinkHistory(accountId, id).pipe(catchError(() => of(null as LinkView[] | null)))))
+      .subscribe((all) => {
+        this.methodLinks.set(Object.fromEntries(methodIds.flatMap((id, index) => (all[index] ? [[id, all[index] as LinkView[]]] : []))));
+      });
+  }
 
   /** Cuentas que el usuario puede usar en una transferencia (MEMBER: solo las propias). */
   readonly transferableAccounts = computed(() => {
@@ -152,6 +202,8 @@ export class LiquidityStore {
     this.financialAccounts.set([]);
     this.members.set([]);
     this.paymentMethods.set([]);
+    this.methodLinks.set({});
+    this.methodAccessKey = '';
     this.liquidity.set(null);
     this.dataQuality.set(null);
     this.loadError.set(null);

@@ -297,12 +297,12 @@ describe('CapitalMovementsComponent idempotency, keyboard and focus', () => {
       flush();
     }));
 
-    it('keeps a logical tab order: amount, precision, (date), notes, then actions', () => {
+    it('keeps a logical tab order: amount, precision, (date), cash effect, reason, notes, then actions', () => {
       click('Registrar ampliación de capital');
       const order = Array.from(el().querySelectorAll('form.cm-form input, form.cm-form select, form.cm-form textarea, form.cm-form button'))
         .map((n) => (n.getAttribute('formControlName') ?? n.textContent?.trim()) as string);
 
-      expect(order).toEqual(['amount', 'datePrecision', 'notes', 'Continuar', 'Cancelar']);
+      expect(order).toEqual(['amount', 'datePrecision', 'cashEffect', 'cashEffect', 'cashNoneReason', 'notes', 'Continuar', 'Cancelar']);
       expect(el().querySelectorAll('[tabindex]:not([tabindex="-1"]):not([tabindex="0"])').length).toBe(0);
     });
 

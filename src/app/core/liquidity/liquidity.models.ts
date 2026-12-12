@@ -5,14 +5,15 @@ export type FinancialAccountClass = 'LIQUID' | 'LIABILITY';
 export type FinancialAccountStatus = 'ACTIVE' | 'INACTIVE';
 export type LiquidityViewMode = 'FAMILY' | 'INDIVIDUAL';
 export type BalanceStatus = 'OK' | 'NOT_INITIALIZED' | 'NOT_YET_OPEN';
-export type Completeness = 'PARTIAL_EF09_PENDING' | string;
+/** EF-09: COMPLETE | PARTIAL (con `limitations[]`). `PARTIAL_EF09_PENDING` solo puede venir de conciliaciones registradas antes de EF-09. */
+export type Completeness = 'COMPLETE' | 'PARTIAL' | 'PARTIAL_EF09_PENDING' | string;
 export type TransferKind = 'ASSET_TRANSFER' | 'LIABILITY_PAYMENT';
 export type TransferSubtype = 'CASH_WITHDRAWAL' | string | null;
 export type ReconciliationStatus = 'MATCHED' | 'DIFFERENCE_OPEN' | 'DIFFERENCE_EXPLAINED' | 'CANCELLED';
 export type ReconciliationCause = 'UNREGISTERED_MOVEMENT' | 'TIMING' | 'BANK_FEE' | 'PENDING_EF09' | 'DATA_ERROR' | 'OTHER';
 export type LinkChange = 'CREATED' | 'CHANGED' | 'REMOVED' | 'UNCHANGED';
 
-/** Aviso estructural (EF-09 pendiente) o de datos (movimientos sin cuenta): SIEMPRE listas separadas. */
+/** Aviso estructural, de datos o limitación de cobertura (`details` según el código): SIEMPRE listas separadas. */
 export interface LiquidityWarning {
   code: string;
   message?: string | null;
@@ -91,6 +92,12 @@ export interface BalanceView {
   structuralWarnings: LiquidityWarning[];
   dataWarnings: LiquidityWarning[];
   unassigned: UnassignedView | null;
+  /** EF-09: motivos concretos de `completeness = PARTIAL`. */
+  limitations: LiquidityWarning[];
+  /** EF-09: préstamos recibidos (entrada), dinero prestado (salida) y cobros del período de la cuenta. */
+  loanProceeds: number | null;
+  moneyLent: number | null;
+  collections: number | null;
 }
 
 export interface LedgerEntry {
@@ -179,12 +186,14 @@ export interface LiquidityView {
   householdTotal: number;
   cardLiabilities: AccountLine[];
   liabilityTotal: number;
-  financialNetPosition: number;
+  /** Liquidez menos deuda de tarjetas. (`financialNetPosition` del backend está deprecado y no se usa.) */
+  liquidNetPosition: number;
   unassigned: UnassignedView;
   unassignedCardCharges: UnassignedView | null;
   completeness: Completeness;
   structuralWarnings: LiquidityWarning[];
   dataWarnings: LiquidityWarning[];
+  limitations: LiquidityWarning[];
 }
 
 export interface LiquidityQuery {
@@ -226,6 +235,7 @@ export interface DataQualityView {
   cutoffDate: string | null;
   completeness: Completeness;
   structuralWarnings: LiquidityWarning[];
+  limitations: LiquidityWarning[];
   unassigned: UnassignedView;
   unassignedMovements: UnassignedMovement[];
   unlinkedPaymentMethods: UnlinkedMethod[];
@@ -285,6 +295,7 @@ export interface ReconciliationPreviewView {
   completeness: Completeness;
   structuralWarnings: LiquidityWarning[];
   dataWarnings: LiquidityWarning[];
+  limitations: LiquidityWarning[];
   movementsHash: string;
   planHash: string;
 }
@@ -312,6 +323,7 @@ export interface ReconciliationView {
   completeness: Completeness;
   structuralWarnings: LiquidityWarning[];
   dataWarnings: LiquidityWarning[];
+  limitations: LiquidityWarning[];
   stale: boolean;
   createdAt: string;
   replayed: boolean;

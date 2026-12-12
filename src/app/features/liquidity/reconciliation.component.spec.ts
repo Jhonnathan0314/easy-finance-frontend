@@ -41,9 +41,10 @@ describe('ReconciliationComponent (EF-08)', () => {
     expect(q('recon-difference')?.textContent).toContain('50.000');
     expect(q('recon-unassigned')?.textContent).toContain('30.000');
     expect(q('recon-difference-after')?.textContent).toContain('80.000');
-    expect(q('warning-structural')?.textContent).toContain('EF-09 pendiente');
+    expect(q('warning-coverage-partial')?.textContent).toContain('Cobertura parcial');
     expect(q('warning-data')?.textContent).toContain('2 movimientos sin cuenta asignada');
-    expect(q('warning-structural')).not.toBe(q('warning-data'));
+    expect(q('warning-coverage-partial')).not.toBe(q('warning-data'));
+    expect(fixture.nativeElement.textContent).not.toContain('EF-09 pendiente');
   });
 
   it('registers with the preview planHash and a stable idempotencyKey', () => {
@@ -97,16 +98,17 @@ describe('ReconciliationComponent (EF-08)', () => {
     expect(q('recon-cancel-3')).toBeNull();
   });
 
-  it('explains an open difference with cause + note (PENDING_EF09) and requires the note', () => {
+  it('explains an open difference with a legacy cause (PENDING_EF09 is no longer offered) and requires the note', () => {
     const api = setup();
     api.explainReconciliation.and.returnValue(of(reconciliation({ status: 'DIFFERENCE_EXPLAINED', causeCode: 'PENDING_EF09', note: 'préstamo' })));
     (q('recon-explain-1') as HTMLButtonElement).click();
     fixture.detectChanges();
+    expect(fixture.componentInstance.causes).not.toContain('PENDING_EF09');
     fixture.componentInstance.explainForm.patchValue({ cause: 'PENDING_EF09', note: '' });
     expect(fixture.componentInstance.explainForm.invalid).toBeTrue();
     fixture.componentInstance.explainForm.patchValue({ note: 'Préstamo recibido' });
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Esperable mientras EF-09');
+    expect(fixture.nativeElement.textContent).not.toContain('Esperable mientras EF-09');
     fixture.componentInstance.explain();
     expect(api.explainReconciliation).toHaveBeenCalledWith(1, 11, 1, 'PENDING_EF09', 'Préstamo recibido');
     fixture.componentInstance.startExplain(reconciliation());
@@ -137,5 +139,19 @@ describe('ReconciliationComponent (EF-08)', () => {
     expect(q('recon-explain-1')).toBeNull();
     expect(q('recon-cancel-1')).toBeNull();
     expect(q('recon-item-1')).not.toBeNull();
+  });
+
+  it('shows historical reconciliations by their stored coverage without claiming «pendiente de EF-09»', () => {
+    setup({}, [
+      reconciliation({ id: 7, completeness: 'PARTIAL_EF09_PENDING', structuralWarnings: [{ code: 'BALANCE_PARTIAL_EF09_PENDING' }] }),
+      reconciliation({ id: 8, completeness: 'PARTIAL', limitations: [{ code: 'UNDATED_FINANCING_MOVEMENTS', details: { count: 1, amount: 50000000 } }] }),
+      reconciliation({ id: 9, completeness: 'COMPLETE' })
+    ]);
+    expect(q('recon-item-7')?.textContent).toContain('anterior a la integración de préstamos y cobros');
+    expect(q('recon-item-7')?.textContent).not.toContain('EF-09 pendiente');
+    expect(q('recon-item-8')?.textContent).toContain('Cobertura parcial al conciliar');
+    expect(q('recon-item-8')?.textContent).toContain('sin fecha exacta');
+    expect(q('recon-legacy-partial')?.closest('[data-testid="recon-item-9"]')).toBeNull();
+    expect(q('recon-item-9')?.textContent).not.toContain('Cobertura parcial');
   });
 });

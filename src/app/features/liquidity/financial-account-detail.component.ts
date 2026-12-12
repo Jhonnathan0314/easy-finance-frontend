@@ -51,6 +51,9 @@ import { ReconciliationComponent } from './reconciliation.component';
                   <div class="figure"><dt>Pagos de tarjeta</dt><dd>{{ money(b.payments) }}</dd></div>
                 } @else {
                   <div class="figure"><dt>Entradas (ingresos)</dt><dd>{{ money(b.inflows) }}</dd></div>
+                  <div class="figure"><dt>Préstamos recibidos</dt><dd data-testid="balance-loan-proceeds">{{ money(b.loanProceeds) }}</dd></div>
+                  <div class="figure"><dt>Dinero prestado</dt><dd data-testid="balance-money-lent">{{ money(b.moneyLent) }}</dd></div>
+                  <div class="figure"><dt>Cobros recibidos</dt><dd data-testid="balance-collections">{{ money(b.collections) }}</dd></div>
                   <div class="figure"><dt>Salidas (gastos y pagos)</dt><dd>{{ money(b.outflows) }}</dd></div>
                   <div class="figure"><dt>Transferencias recibidas</dt><dd>{{ money(b.transfersIn) }}</dd></div>
                   <div class="figure"><dt>Transferencias enviadas</dt><dd>{{ money(b.transfersOut) }}</dd></div>
@@ -63,7 +66,7 @@ import { ReconciliationComponent } from './reconciliation.component';
               [structuralWarnings]="b.structuralWarnings"
               [dataWarnings]="b.dataWarnings"
               [unassigned]="b.unassigned"
-              [forceStructural]="true" />
+              [limitations]="b.limitations" />
           } @else {
             <p class="meta" role="status">Cargando saldo…</p>
           }

@@ -3,6 +3,9 @@ import { apiErrorCode, reconciliationMessage } from '../reconciliation/reconcili
 /** Texto genérico en español para códigos que el frontend no conoce (nunca se muestra el mensaje en inglés del servidor). */
 export const GENERIC_ERROR_MESSAGE = 'No se pudo completar la operación. Revisa los datos e inténtalo de nuevo; si el problema continúa, consulta con soporte.';
 
+/** EF-09 (D4): mismo criterio que EF-08 para ingresos; un código por módulo, un solo texto. */
+export const FOREIGN_ACCOUNT_MESSAGE = 'Solo puedes mover cuentas financieras de las que eres titular';
+
 /**
  * EF-05: traducción por CÓDIGO ESTABLE del backend (`ApiErrorResponse.code`). El texto es accionable y no expone
  * excepciones técnicas ni el código interno.
@@ -25,12 +28,21 @@ export const INTEREST_ONLY_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   CAPITAL_MOVEMENT_ALREADY_CANCELLED: 'Esta ampliación ya estaba anulada. Actualiza la pantalla para ver el estado más reciente.',
   CAPITAL_MOVEMENT_CANCEL_EXCEEDS_REMAINING_BALANCE:
     'No se puede anular esta ampliación porque el capital ya amortizado superaría el nuevo total. Revierte antes los abonos a capital que lo impiden.',
-  CAPITAL_MOVEMENT_CASH_INFLOW_NOT_SUPPORTED: 'Por ahora solo se registran ampliaciones históricas (sin ingreso ni movimiento de caja).',
+  CAPITAL_MOVEMENT_CASH_INFLOW_NOT_SUPPORTED: 'El efecto de caja «préstamo recibido» no está disponible para este movimiento. Regístralo como ampliación histórica sin efecto de caja.',
   CAPITAL_MOVEMENT_IDEMPOTENCY_CONFLICT:
     'Esta solicitud ya se había enviado con datos distintos. Cierra el formulario, vuelve a abrirlo y registra la ampliación de nuevo.',
   DEBT_INTEREST_PERIOD_INVALID: 'La periodicidad del interés no es válida. Por ahora el interés se calcula de forma mensual.',
   CAPITAL_MOVEMENT_DATE_PRECISION_INVALID: 'La precisión de la fecha no es válida. Elige «Exacta», «Aproximada» o «Desconocida».',
-  CAPITAL_MOVEMENT_CASH_EFFECT_INVALID: 'Por ahora solo se registran ampliaciones históricas, sin ingreso ni movimiento de caja.',
+  CAPITAL_MOVEMENT_CASH_EFFECT_INVALID: 'El efecto de caja elegido no es válido. Elige «Sin efecto de caja» o «Préstamo recibido».',
+  // EF-09: préstamo recibido con efecto de caja
+  CAPITAL_MOVEMENT_CASH_NOT_READY: 'Un préstamo recibido con efecto de caja necesita fecha exacta, medio de pago y participante. Complétalos o registra el movimiento sin efecto de caja.',
+  CAPITAL_MOVEMENT_CASH_BEFORE_OPENING:
+    'La fecha del préstamo no es posterior al saldo de apertura de la cuenta financiera del medio de pago. Los movimientos anteriores al corte no entran a la liquidez: elige una fecha posterior o regístralo sin efecto de caja con el motivo «Histórico anterior al registro».',
+  CAPITAL_MOVEMENT_PAYMENT_METHOD_INVALID: 'El medio de pago no es válido: debe estar activo, pertenecer a la cuenta y no ser una tarjeta de crédito.',
+  CAPITAL_MOVEMENT_PARTICIPANT_INVALID: 'El participante no es válido: debe ser un participante activo de la cuenta.',
+  CAPITAL_MOVEMENT_DATE_IN_FUTURE: 'La fecha del préstamo recibido no puede ser futura.',
+  CAPITAL_MOVEMENT_CASH_REFERENCE_INVALID: 'El ingreso de referencia no existe, no está activo o no pertenece a esta cuenta. Revisa su número o quita la referencia.',
+  CAPITAL_MOVEMENT_CASH_DATA_NOT_ALLOWED: 'El medio de pago y el participante solo se usan en un préstamo con efecto de caja, y el motivo y la referencia solo sin efecto de caja. Quita los datos que sobran.',
   DEBT_CAPITAL_MOVEMENT_NOT_FOUND: 'No se encontró esa ampliación. Actualiza la pantalla para ver los movimientos más recientes.',
   DEBT_CAPITAL_INCONSISTENT:
     'Las cifras de capital de esta deuda no cuadran entre sí, así que no se puede continuar con esta operación. Consulta con soporte antes de registrar más movimientos.',
@@ -83,6 +95,10 @@ export const GENERAL_DEBT_MESSAGES: Readonly<Record<string, string>> = {
   DEBT_NOT_FOUND: 'La deuda no existe o no pertenece a esta cuenta.',
   DERIVED_DEBT_HAS_PAYMENTS: 'No se puede cancelar esta deuda porque ya tiene pagos registrados.',
   DEBT_PAYMENT_AMOUNT_INVALID: 'El monto del pago debe ser mayor que cero.',
+  // EF-09: medio de pago opcional del pago
+  DEBT_PAYMENT_METHOD_NOT_ALLOWED: 'Un pago ya descontado de tus ingresos no mueve dinero, así que no admite medio de pago. Quita el medio de pago o cambia el tratamiento a «Salida de caja».',
+  DEBT_PAYMENT_METHOD_INVALID: 'El medio de pago no se puede usar para este pago. Elige otro medio activo de la cuenta o registra el pago sin medio.',
+  DEBT_FINANCIAL_ACCOUNT_NOT_ALLOWED: FOREIGN_ACCOUNT_MESSAGE,
   EXPENSE_CATEGORY_NOT_FOUND: 'La categoria del gasto no existe.',
   EXPENSE_CATEGORY_INACTIVE: 'La categoria del gasto esta inactiva.',
   EXPENSE_CATEGORY_INVALID_TYPE: 'La categoria del gasto debe ser de tipo EXPENSE.',

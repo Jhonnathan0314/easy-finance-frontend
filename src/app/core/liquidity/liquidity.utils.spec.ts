@@ -1,11 +1,11 @@
 import { bank, card, cash, memberBank, memberCash, shared } from '../../features/liquidity/liquidity.fixtures';
 import {
-  STRUCTURAL_WARNING_TEXT,
   canTransferBetween,
   compatibleKinds,
   deriveTransferKind,
   hasDataWarning,
   hasStructuralWarning,
+  resolveLinkedAccountId,
   unassignedText
 } from './liquidity.utils';
 
@@ -36,19 +36,27 @@ describe('liquidity.utils (EF-08)', () => {
 
   it('keeps structural and data warnings independent', () => {
     // estructural sin datos
-    expect(hasStructuralWarning('PARTIAL_EF09_PENDING', [])).toBeTrue();
+    expect(hasStructuralWarning([{ code: 'SOME_STRUCTURAL' }])).toBeTrue();
     expect(hasDataWarning({ count: 0, amount: 0 }, [])).toBeFalse();
-    // datos sin estructural
-    expect(hasStructuralWarning('COMPLETE', [])).toBeFalse();
+    // datos sin estructural: ya no existe aviso «pendiente de EF-09»; PARTIAL por sí solo no es un aviso estructural
+    expect(hasStructuralWarning([])).toBeFalse();
+    expect(hasStructuralWarning(null)).toBeFalse();
     expect(hasDataWarning({ count: 2, amount: -10 }, [])).toBeTrue();
     // por lista de avisos
-    expect(hasStructuralWarning('COMPLETE', [{ code: 'BALANCE_PARTIAL_EF09_PENDING' }])).toBeTrue();
     expect(hasDataWarning(null, [{ code: 'UNASSIGNED_MOVEMENTS' }])).toBeTrue();
   });
 
-  it('formats the unassigned warning as «N movimientos sin cuenta asignada por $X» and the structural text', () => {
+  it('formats the unassigned warning as «N movimientos sin cuenta asignada por $X»', () => {
     expect(unassignedText({ count: 3, amount: -45000 })).toMatch(/^3 movimientos sin cuenta asignada por .*45\.000/);
     expect(unassignedText({ count: 1, amount: 100 })).toMatch(/^1 movimiento sin cuenta asignada por/);
-    expect(STRUCTURAL_WARNING_TEXT).toContain('Saldo parcial: no incluye préstamos recibidos ni cobros de cuentas por cobrar (EF-09 pendiente)');
+  });
+
+  it('resolves the linked account in force at a date (ACTIVE link, inclusive bounds, none otherwise)', () => {
+    const link = (id: number, account: number, from: string, to: string | null, status = 'ACTIVE') => ({ id, financialAccountId: account, effectiveFrom: from, effectiveTo: to, status, backdated: false, createdAt: '' });
+    const history = [link(1, 11, '2026-01-01', '2026-06-30'), link(2, 15, '2026-07-01', null), link(3, 99, '2026-03-01', null, 'INACTIVE')];
+    expect(resolveLinkedAccountId(history, '2026-06-30')).toBe(11);
+    expect(resolveLinkedAccountId(history, '2026-07-01')).toBe(15);
+    expect(resolveLinkedAccountId(history, '2025-12-31')).toBeNull();
+    expect(resolveLinkedAccountId([], '2026-07-01')).toBeNull();
   });
 });

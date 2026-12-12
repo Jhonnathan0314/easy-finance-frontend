@@ -4,6 +4,7 @@ import { take } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
+import { LiquidityStore } from '../../core/liquidity/liquidity.store';
 import { ReceivablesStore } from '../../core/receivables/receivables.store';
 import { AccountStore } from '../../core/state/account.store';
 import { MovementResult, RecMovementType, RecMovementView } from '../../shared/models';
@@ -181,10 +182,13 @@ type DetailTab = 'movements' | 'terms';
                       <span class="meta">Motivo: {{ movement.cancelReason }}</span>
                     }
                     @if (canWrite() && item.state !== 'CANCELLED' && movement.status === 'ACTIVE' && !form()) {
+                      @if (movementForeign(movement)) {
+                        <span class="form-error" role="note" data-testid="movement-foreign-note">Este movimiento usó una cuenta financiera ajena: solo su titular puede reemplazarlo o anularlo.</span>
+                      }
                       <div class="actions">
-                        <button class="button secondary mv-replace" type="button" [attr.aria-label]="'Reemplazar ' + typeLabel(movement.type) + ' ' + movement.id" (click)="openReplace(movement)">Reemplazar</button>
+                        <button class="button secondary mv-replace" type="button" [disabled]="movementForeign(movement)" [attr.aria-label]="'Reemplazar ' + typeLabel(movement.type) + ' ' + movement.id" (click)="openReplace(movement)">Reemplazar</button>
                         @if (movement.type !== 'OPENING_BALANCE') {
-                          <button class="btn-danger mv-cancel" type="button" [attr.aria-label]="'Anular ' + typeLabel(movement.type) + ' ' + movement.id" (click)="askCancelMovement(movement)">Anular</button>
+                          <button class="btn-danger mv-cancel" type="button" [disabled]="movementForeign(movement)" [attr.aria-label]="'Anular ' + typeLabel(movement.type) + ' ' + movement.id" (click)="askCancelMovement(movement)">Anular</button>
                         }
                       </div>
                     }
@@ -213,6 +217,7 @@ type DetailTab = 'movements' | 'terms';
 export class ReceivableDetailComponent {
   protected readonly store = inject(ReceivablesStore);
   private readonly accountStore = inject(AccountStore);
+  private readonly liquidityStore = inject(LiquidityStore);
   private readonly route = inject(ActivatedRoute);
   private readonly accountsApi = inject(AccountsApiService);
   private readonly catalogsApi = inject(CatalogsApiService);
@@ -268,6 +273,7 @@ export class ReceivableDetailComponent {
           .subscribe((options) => {
             this.participants.set(options.participants);
             this.paymentMethods.set(options.paymentMethods);
+            this.liquidityStore.loadMethodAccess(accountId, options.paymentMethods.map((method) => method.id));
           });
       });
     });
@@ -341,6 +347,13 @@ export class ReceivableDetailComponent {
       return `${label} (declarado, no verificado): ${movement.cashReferenceText ?? ''}`;
     }
     return `${label} n.º ${movement.cashReferenceId}`;
+  }
+
+  /** EF-09 (D4): MEMBER no puede reemplazar/anular un movimiento que movió una cuenta financiera ajena (403 como protección). */
+  movementForeign(movement: RecMovementView): boolean {
+    const exact = movement.date?.precision === 'EXACT' ? movement.date.date : null;
+
+    return !!movement.cashEffect && movement.cashEffect !== 'NONE' && this.liquidityStore.isMethodForeign(movement.paymentMethodId, exact);
   }
 
   cancelDescription(movement: RecMovementView): string {

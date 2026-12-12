@@ -43,7 +43,7 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
       } @else if (store.isLoading() && !store.dataQuality()) {
         <p class="meta" role="status">Cargando…</p>
       } @else if (store.dataQuality(); as dq) {
-        <ef-liquidity-warnings [completeness]="dq.completeness" [structuralWarnings]="dq.structuralWarnings" [unassigned]="dq.unassigned" [showLink]="false" [forceStructural]="true" />
+        <ef-liquidity-warnings [completeness]="dq.completeness" [structuralWarnings]="dq.structuralWarnings" [limitations]="dq.limitations" [unassigned]="dq.unassigned" [showLink]="false" />
         <p class="meta" data-testid="dq-cutoff">{{ dq.cutoffDate ? 'Corte (primera apertura): cierre del ' + dq.cutoffDate + '.' : 'Aún no hay saldos de apertura registrados.' }}</p>
 
         <section class="panel stack" aria-labelledby="dq-unassigned-title" data-testid="dq-unassigned">

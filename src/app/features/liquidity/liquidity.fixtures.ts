@@ -71,12 +71,13 @@ export const liquidityView: LiquidityView = {
   householdTotal: 50_000,
   cardLiabilities: [line({ financialAccountId: 13, name: 'Visa', kind: 'CREDIT_CARD', balance: 300_000 })],
   liabilityTotal: 300_000,
-  financialNetPosition: 950_000,
+  liquidNetPosition: 950_000,
   unassigned: { count: 3, amount: -45_000, inflows: 0, outflows: -45_000 },
   unassignedCardCharges: { count: 0, amount: 0 },
-  completeness: 'PARTIAL_EF09_PENDING',
-  structuralWarnings: [{ code: 'BALANCE_PARTIAL_EF09_PENDING', message: 'partial' }],
-  dataWarnings: [{ code: 'UNASSIGNED_MOVEMENTS', message: 'unassigned' }]
+  completeness: 'PARTIAL',
+  structuralWarnings: [],
+  dataWarnings: [{ code: 'UNASSIGNED_MOVEMENTS', message: 'unassigned' }],
+  limitations: [{ code: 'UNASSIGNED_MOVEMENTS', message: 'unassigned', details: { count: 3, net: -45_000 } }]
 };
 
 export const balanceView: BalanceView = {
@@ -95,10 +96,14 @@ export const balanceView: BalanceView = {
   payments: null,
   computedBalance: 1_350_000,
   status: 'OK',
-  completeness: 'PARTIAL_EF09_PENDING',
-  structuralWarnings: [{ code: 'BALANCE_PARTIAL_EF09_PENDING' }],
+  completeness: 'COMPLETE',
+  structuralWarnings: [],
   dataWarnings: [],
-  unassigned: { count: 0, amount: 0 }
+  unassigned: { count: 0, amount: 0 },
+  limitations: [],
+  loanProceeds: 2_000_000,
+  moneyLent: -300_000,
+  collections: 120_000
 };
 
 export const previewView: ReconciliationPreviewView = {
@@ -111,9 +116,10 @@ export const previewView: ReconciliationPreviewView = {
   unassignedAmount: -30_000,
   differenceAfterUnassigned: 80_000,
   status: 'DIFFERENCE_OPEN',
-  completeness: 'PARTIAL_EF09_PENDING',
-  structuralWarnings: [{ code: 'BALANCE_PARTIAL_EF09_PENDING' }],
+  completeness: 'PARTIAL',
+  structuralWarnings: [],
   dataWarnings: [{ code: 'UNASSIGNED_MOVEMENTS' }],
+  limitations: [{ code: 'UNASSIGNED_MOVEMENTS' }],
   movementsHash: 'mh',
   planHash: 'plan-hash-1'
 };
@@ -132,9 +138,10 @@ export function reconciliation(partial: Partial<ReconciliationView> = {}): Recon
     status: 'DIFFERENCE_OPEN',
     causeCode: null,
     note: null,
-    completeness: 'PARTIAL_EF09_PENDING',
+    completeness: 'COMPLETE',
     structuralWarnings: [],
     dataWarnings: [],
+    limitations: [],
     stale: false,
     createdAt: '',
     replayed: false,
@@ -163,8 +170,9 @@ export function transfer(partial: Partial<TransferView> = {}): TransferView {
 export const dataQualityView: DataQualityView = {
   asOf: '2026-12-10',
   cutoffDate: '2026-12-14',
-  completeness: 'PARTIAL_EF09_PENDING',
-  structuralWarnings: [{ code: 'BALANCE_PARTIAL_EF09_PENDING' }],
+  completeness: 'PARTIAL',
+  structuralWarnings: [],
+  limitations: [{ code: 'UNASSIGNED_MOVEMENTS' }, { code: 'UNDATED_FINANCING_MOVEMENTS', details: { count: 1, amount: 50_000_000 } }],
   unassigned: { count: 1, amount: -20_000, inflows: 0, outflows: -20_000 },
   unassignedMovements: [{ date: '2026-12-16', domain: 'LIQUIDITY', sourceType: 'EXPENSE', sourceId: 5, description: 'Mercado', signedAmount: -20_000, paymentMethodId: 101 }],
   unlinkedPaymentMethods: [{ paymentMethodId: 102, name: 'Visa crédito', type: 'CREDIT_CARD' }],

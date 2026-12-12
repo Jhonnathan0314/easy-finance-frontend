@@ -49,3 +49,9 @@ describe('receivable errors (EF-06)', () => {
     expect(warningMessage('OTHER')).toContain('aviso');
   });
 });
+
+describe('EF-09 receivable foreign account 403 (D4)', () => {
+  it('maps RECEIVABLE_FINANCIAL_ACCOUNT_NOT_ALLOWED to the Spanish message', () => {
+    expect(receivableErrorMessage({ status: 403, error: { code: 'RECEIVABLE_FINANCIAL_ACCOUNT_NOT_ALLOWED', message: 'English' } })).toBe('Solo puedes mover cuentas financieras de las que eres titular');
+  });
+});

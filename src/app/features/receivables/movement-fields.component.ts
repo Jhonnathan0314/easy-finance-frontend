@@ -1,8 +1,10 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { map, startWith, switchMap } from 'rxjs';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
+import { LiquidityStore } from '../../core/liquidity/liquidity.store';
+import { AccountStore } from '../../core/state/account.store';
 import { MovementBody, RecCashEffect, RecDatePrecision, RecMovementType } from '../../shared/models';
 import {
   CASH_EFFECT_LABELS,
@@ -165,9 +167,12 @@ export function buildMovementBody(group: MovementGroup, type: RecMovementType): 
               <select formControlName="paymentMethodId" [attr.id]="prefix() + '-payment-method'">
                 <option value="">Selecciona…</option>
                 @for (method of paymentMethods(); track method.id) {
-                  <option [value]="method.id">{{ method.label }}</option>
+                  <option [value]="method.id" [disabled]="isForeign(method.id)">{{ method.label }}{{ isForeign(method.id) ? ' (cuenta ajena: no disponible)' : '' }}</option>
                 }
               </select>
+              @if (hasForeign()) {
+                <small class="hint" role="note" data-testid="foreign-method-note">Solo puedes mover cuentas financieras de las que eres titular: los medios vinculados a cuentas ajenas o sin titular no están disponibles. Un medio sin cuenta vinculada sí se puede usar.</small>
+              }
             </label>
             <label class="field">
               <span>Participante</span>
@@ -231,6 +236,30 @@ export class MovementFieldsComponent {
   readonly paymentMethods = input<Option[]>([]);
   readonly participants = input<Option[]>([]);
   readonly prefix = input('mv');
+
+  private readonly liquidityStore = inject(LiquidityStore);
+  private readonly accountStore = inject(AccountStore);
+
+  constructor() {
+    // EF-09 (D4): un MEMBER solo mueve cuentas financieras propias; se carga el vínculo de cada medio para avisar antes del 403.
+    effect(() => {
+      const methods = this.paymentMethods();
+      const accountId = this.accountStore.selectedAccountId();
+      if (accountId) {
+        untracked(() => this.liquidityStore.loadMethodAccess(accountId, methods.map((method) => method.id)));
+      }
+    });
+  }
+
+  protected isForeign(methodId: number): boolean {
+    const date = this.current().datePrecision === 'EXACT' ? this.current().date : null;
+
+    return this.liquidityStore.isMethodForeign(methodId, date);
+  }
+
+  protected hasForeign(): boolean {
+    return this.paymentMethods().some((method) => this.isForeign(method.id));
+  }
 
   protected readonly maxDate = todayBogota();
   protected readonly noneReasons = ['ALREADY_RECORDED_ELSEWHERE', 'NON_CASH', 'HISTORICAL_PRE_REGISTRATION'];

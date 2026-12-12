@@ -2,6 +2,7 @@ import { newIdempotencyKey, IdempotencyKeyHolder, copText, todayBogota } from '.
 import {
   FinancialAccountKind,
   FinancialAccountView,
+  LinkView,
   LiquidityWarning,
   ReconciliationCause,
   TransferKind,
@@ -9,8 +10,6 @@ import {
 } from './liquidity.models';
 
 export { IdempotencyKeyHolder, copText, newIdempotencyKey, todayBogota };
-
-export const STRUCTURAL_WARNING_TEXT = 'Saldo parcial: no incluye préstamos recibidos ni cobros de cuentas por cobrar (EF-09 pendiente).';
 
 export const KIND_LABELS: Readonly<Record<string, string>> = {
   CASH: 'Efectivo',
@@ -31,7 +30,15 @@ export const SOURCE_TYPE_LABELS: Readonly<Record<string, string>> = {
   TRANSFER_OUT: 'Transferencia enviada',
   TRANSFER_IN: 'Transferencia recibida',
   EXPENSE_CHARGE: 'Compra con tarjeta',
-  CARD_PAYMENT: 'Pago de tarjeta'
+  CARD_PAYMENT: 'Pago de tarjeta',
+  // EF-09: préstamos recibidos, dinero prestado y cobros entran a la liquidez
+  LOAN_DISBURSEMENT: 'Préstamo recibido',
+  RECEIVABLE_DISBURSEMENT: 'Dinero prestado',
+  RECEIVABLE_COLLECTION: 'Cobro de dinero prestado',
+  DEBT_PAYMENT_CHARGE: 'Pago de deuda con tarjeta',
+  RECEIVABLE_DISBURSEMENT_CHARGE: 'Dinero prestado con tarjeta',
+  LOAN_DISBURSEMENT_PAYMENT: 'Préstamo recibido en tarjeta (reduce la deuda)',
+  RECEIVABLE_COLLECTION_PAYMENT: 'Cobro recibido en tarjeta (reduce la deuda)'
 };
 
 export const RECONCILIATION_STATUS_LABELS: Readonly<Record<string, string>> = {
@@ -45,12 +52,13 @@ export const CAUSE_LABELS: Readonly<Record<ReconciliationCause, string>> = {
   UNREGISTERED_MOVEMENT: 'Movimiento no registrado',
   TIMING: 'Diferencia de fechas (tránsito)',
   BANK_FEE: 'Comisión o cargo bancario',
-  PENDING_EF09: 'Préstamos o cobros pendientes de EF-09',
+  PENDING_EF09: 'Préstamos o cobros no registrados (causa heredada)',
   DATA_ERROR: 'Error en los datos',
   OTHER: 'Otra causa'
 };
 
-export const CAUSE_OPTIONS: ReconciliationCause[] = ['UNREGISTERED_MOVEMENT', 'TIMING', 'BANK_FEE', 'PENDING_EF09', 'DATA_ERROR', 'OTHER'];
+/** `PENDING_EF09` ya no se ofrece (los préstamos y cobros entran a la liquidez); se conserva su rótulo para conciliaciones anteriores. */
+export const CAUSE_OPTIONS: ReconciliationCause[] = ['UNREGISTERED_MOVEMENT', 'TIMING', 'BANK_FEE', 'DATA_ERROR', 'OTHER'];
 
 export function kindLabel(kind: string | null | undefined): string {
   return (kind && KIND_LABELS[kind]) || 'Cuenta';
@@ -117,9 +125,9 @@ export function compatibleKinds(paymentMethodType: string | null | undefined): F
   }
 }
 
-/** Avisos estructurales: hay aviso si el backend lo marca (completeness) o trae `structuralWarnings`. Nunca depende de los avisos de datos. */
-export function hasStructuralWarning(completeness: string | null | undefined, structural: LiquidityWarning[] | null | undefined): boolean {
-  return completeness === 'PARTIAL_EF09_PENDING' || (structural?.length ?? 0) > 0;
+/** Avisos estructurales: solo si el backend trae `structuralWarnings` (EF-09 ya no declara «pendiente»). Nunca depende de los avisos de datos. */
+export function hasStructuralWarning(structural: LiquidityWarning[] | null | undefined): boolean {
+  return (structural?.length ?? 0) > 0;
 }
 
 /** Aviso de datos: solo por movimientos sin cuenta (conteo > 0 o `dataWarnings`). Nunca depende del aviso estructural. */
@@ -140,4 +148,11 @@ export function ownerLabel(ownerParticipantId: number | null | undefined, names:
   }
 
   return names.get(ownerParticipantId) ?? `Participante ${ownerParticipantId}`;
+}
+
+/** Cuenta financiera vinculada al medio de pago en `date` (vínculo ACTIVE vigente: desde ≤ fecha ≤ hasta o sin fin); `null` si no hay. */
+export function resolveLinkedAccountId(history: readonly LinkView[], date: string): number | null {
+  const link = history.find((item) => item.status === 'ACTIVE' && date >= item.effectiveFrom && (item.effectiveTo == null || date <= item.effectiveTo));
+
+  return link?.financialAccountId ?? null;
 }
