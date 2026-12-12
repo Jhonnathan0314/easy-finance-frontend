@@ -1,0 +1,489 @@
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { take } from 'rxjs';
+
+import { FundsApiService } from '../../core/funds/funds-api.service';
+import { fundErrorDetails, fundErrorMessage, fundWarningText, isCloseRequiresConfirmation } from '../../core/funds/funds-errors';
+import { FundMovementType, FundMovementView, FundTargetHistoryView, FundView } from '../../core/funds/funds.models';
+import { FundsStore } from '../../core/funds/funds.store';
+import {
+  FUNDING_MODE_LABELS,
+  HISTORY_CHANGE_LABELS,
+  CYCLE_TRANSITION_NOTE,
+  VIRTUAL_NOTICE,
+  allowedMovementTypes,
+  canManageFund,
+  copText,
+  coverageText,
+  cycleNote,
+  heldAccountForeign,
+  kindLabel,
+  movementTypeLabel,
+  scopeLabel,
+  stateBadgeClass,
+  stateLabel,
+  suggestionText,
+  targetDateText,
+  targetText
+} from '../../core/funds/funds.utils';
+import { AccountStore } from '../../core/state/account.store';
+import { ReasonBoxComponent } from '../receivables/reason-box.component';
+import { FundFormComponent } from './fund-form.component';
+import { FundMovementFormComponent } from './fund-movement-form.component';
+import { FundRenewFormComponent } from './fund-renew-form.component';
+import { FundWarningsComponent } from './fund-warnings.component';
+import { FUNDS_STYLES } from './funds-styles';
+
+type StateAction = 'close' | 'reopen' | 'archive';
+type Panel = 'edit' | 'renew' | 'movement' | null;
+
+const STATE_ACTION_TEXT: Record<StateAction, { title: string; help: string; button: string }> = {
+  close: { title: 'Cerrar fondo', help: 'Conserva los movimientos y el saldo, pero el fondo deja de reservar dinero. Puedes reabrirlo o renovarlo.', button: 'Cerrar fondo' },
+  reopen: { title: 'Reabrir fondo', help: 'Vuelve a reservar su saldo conservado.', button: 'Reabrir fondo' },
+  archive: { title: 'Archivar fondo', help: 'Es definitivo y solo se permite con saldo cero.', button: 'Archivar fondo' }
+};
+
+/** EF-10: detalle de un fondo: saldo, objetivo, aporte sugerido, cuenta retenida y conciliación, movimientos, historial de objetivos y operaciones. */
+@Component({
+  selector: 'ef-fund-detail',
+  standalone: true,
+  imports: [RouterLink, ReasonBoxComponent, FundFormComponent, FundMovementFormComponent, FundRenewFormComponent, FundWarningsComponent],
+  styles: [FUNDS_STYLES],
+  template: `
+    <section class="page-shell" aria-labelledby="fd-title" data-testid="fund-detail">
+      <nav class="actions" aria-label="Navegación de fondos"><a class="button secondary" routerLink="..">Volver a Fondos</a></nav>
+      @if (loadError(); as text) {
+        <p class="error" role="alert" data-testid="fund-error">{{ text }} <button type="button" (click)="reload()">Reintentar</button></p>
+      } @else if (loading() && !fund()) {
+        <p class="meta" role="status" aria-live="polite">Cargando fondo…</p>
+      } @else if (fund(); as f) {
+        <header>
+          <h1 id="fd-title" class="page-title">{{ f.name }}</h1>
+          <p class="page-subtitle">
+            <span class="badge" data-testid="fund-kind">{{ kind(f.kind) }}</span>
+            <span class="badge muted" data-testid="fund-scope">{{ scope(f.scope) }}@if (f.scope === 'INDIVIDUAL') { · {{ store.participantName(f.ownerParticipantId) }} }</span>
+            <span [class]="stateClass(f.state)" data-testid="fund-state">{{ state(f.state) }}</span>
+            @if (f.renewalCount > 0) { <span class="badge muted" data-testid="fund-renewals">Renovado {{ f.renewalCount }} {{ f.renewalCount === 1 ? 'vez' : 'veces' }}</span> }
+          </p>
+        </header>
+        @if (store.archived()) { <p class="info" role="status" data-testid="archived-note">La cuenta está archivada: solo puedes consultar el fondo.</p> }
+        @if (message(); as text) { <p class="success" role="status" data-testid="fund-message">{{ text }}</p> }
+        @if (actionError(); as text) { <p class="error" role="alert" data-testid="action-error">{{ text }}</p> }
+        <ef-fund-warnings [warnings]="f.dataWarnings" />
+        @if (f.state === 'CLOSED' && f.balance > 0) { <p class="info" role="note" data-testid="reserve-released-note">{{ releasedText(f) }}</p> }
+
+        <dl class="summary" data-testid="fund-figures">
+          <div class="figure"><dt>Saldo del fondo</dt><dd data-testid="fund-balance">{{ money(f.balance) }}</dd><small>Reserva derivada de sus movimientos; no es dinero disponible.</small></div>
+          <div class="figure"><dt>Objetivo</dt><dd data-testid="fund-target">{{ targetLabel(f) }}</dd><small data-testid="fund-target-date">{{ targetDate(f) }}</small></div>
+          <div class="figure"><dt>Faltante</dt><dd data-testid="fund-shortfall">{{ f.shortfall != null ? money(f.shortfall) : 'Sin objetivo' }}</dd></div>
+          <div class="figure">
+            <dt>Cobertura</dt><dd data-testid="fund-coverage">{{ coverage(f.coverage) }}</dd>
+            @if (f.coverage != null) { <div class="meter" aria-hidden="true"><span [style.width.%]="meter(f.coverage)"></span></div> }
+            @if (f.overFunded) { <small data-testid="fund-overfunded"><span class="badge warn">Sobrefinanciado</span> El saldo supera el objetivo.</small> }
+          </div>
+          @if (f.declaredOpeningBalance != null) { <div class="figure"><dt>Saldo inicial declarado</dt><dd data-testid="fund-opening">{{ money(f.declaredOpeningBalance) }}</dd><small>Declarado por el usuario; no se reconstruye.</small></div> }
+        </dl>
+
+        <section class="panel stack" aria-labelledby="fd-sug-title" data-testid="fund-suggestion">
+          <h2 id="fd-sug-title">Aporte sugerido por ciclo</h2>
+          <p [attr.data-testid]="'suggestion-' + (f.suggestedContribution?.status ?? 'NONE')">{{ suggestion(f) }}</p>
+          @if (cycle(f); as note) { <p class="hint" data-testid="fund-cycle">{{ note }} Cálculo determinista, no es una proyección.</p> }
+          @if (f.suggestedContribution?.cycleTransition) { <p class="info" data-testid="cycle-transition">{{ transitionNote }}</p> }
+        </section>
+
+        @if (f.heldFinancialAccountId != null) {
+          <section class="panel stack" aria-labelledby="fd-held-title" data-testid="fund-held">
+            <h2 id="fd-held-title">Cuenta donde se guarda</h2>
+            <p>{{ f.held?.name ?? store.financialAccountName(f.heldFinancialAccountId) }}@if (f.held?.accountStatus; as st) { · {{ st }} }</p>
+            @if (f.held?.reconciliation; as r) {
+              <p class="info" data-testid="fund-reconciliation">
+                Conciliación informativa (no se ajusta nada): saldo de la cuenta {{ r.accountBalance != null ? money(r.accountBalance) : 'no disponible' }},
+                parte esperada para este fondo {{ r.expectedAccountShare != null ? money(r.expectedAccountShare) : 'no disponible' }}@if (r.difference != null) {, diferencia {{ money(r.difference) }} }.
+                @if (r.status) { Estado: {{ r.status }}. }
+                @if (r.note) { {{ r.note }} }
+              </p>
+            }
+          </section>
+        } @else {
+          <p class="hint" data-testid="fund-virtual">{{ virtualNotice }}</p>
+        }
+        @if (f.notes) { <p class="meta" data-testid="fund-notes">Notas: {{ f.notes }}</p> }
+
+        @if (heldBlocked()) { <p class="notice" role="note" data-testid="held-blocked">La cuenta financiera de este fondo no es tuya: no puedes registrar movimientos en él.</p> }
+        <section class="actions" aria-label="Operaciones del fondo" data-testid="fund-actions">
+          @if (canManage()) {
+            @if (f.state !== 'ARCHIVED') { <button type="button" class="button secondary" data-testid="action-edit" (click)="open('edit')">Editar</button> }
+            @if (f.state !== 'ARCHIVED') { <button type="button" class="button secondary" data-testid="action-renew" (click)="open('renew')">Renovar</button> }
+            @if (f.state === 'ACTIVE') { <button type="button" class="button secondary" data-testid="action-close" (click)="openState('close')">Cerrar</button> }
+            @if (f.state === 'CLOSED') { <button type="button" class="button secondary" data-testid="action-reopen" (click)="openState('reopen')">Reabrir</button> }
+            @if (f.state !== 'ARCHIVED') { <button type="button" class="button secondary" data-testid="action-archive" [disabled]="f.balance !== 0" [attr.title]="f.balance !== 0 ? archiveBlockedText : null" (click)="openState('archive')">Archivar</button> }
+            @if (f.state !== 'ARCHIVED' && f.balance !== 0) { <small class="hint" data-testid="archive-disabled-note">{{ archiveBlockedText }}</small> }
+          }
+          @if (!heldBlocked()) {
+            @if (types().includes('CONTRIBUTION')) { <button type="button" class="button btn-success" data-testid="action-contribute" (click)="openMovement('CONTRIBUTION')">Aportar</button> }
+            @if (types().includes('WITHDRAWAL')) { <button type="button" class="button secondary" data-testid="action-withdraw" (click)="openMovement('WITHDRAWAL')">Retirar</button> }
+            @if (types().includes('UTILIZATION')) { <button type="button" class="button secondary" data-testid="action-utilize" (click)="openMovement('UTILIZATION')">Utilizar</button> }
+            @if (types().includes('OPENING_BALANCE')) { <button type="button" class="button secondary" data-testid="action-opening" (click)="openMovement('OPENING_BALANCE')">Declarar saldo inicial</button> }
+          }
+        </section>
+        @if (!store.archived() && f.state !== 'ACTIVE') { <p class="hint" data-testid="inactive-note">Un fondo {{ state(f.state).toLowerCase() }} no admite movimientos{{ f.state === 'CLOSED' ? ': reábrelo o renuévalo.' : '.' }}</p> }
+        @if (!store.isAdmin() && !store.archived()) { <p class="hint" data-testid="member-note">Como miembro operas tus fondos individuales; en los familiares solo puedes aportar.</p> }
+
+        @if (stateAction(); as action) {
+          <section class="panel stack" role="alertdialog" aria-labelledby="fd-state-title" data-testid="state-box">
+            <h2 id="fd-state-title">{{ stateText[action].title }}</h2>
+            <p>{{ stateText[action].help }}</p>
+            @if (action === 'archive' && f.balance !== 0) { <p class="notice" data-testid="archive-nonzero">El saldo es {{ money(f.balance) }}: solo se puede archivar con saldo cero.</p> }
+            @if (action === 'close' && needsConfirm()) {
+              <p class="notice" role="alert" data-testid="close-balance-warning">
+                Este fondo tiene un saldo de <strong>{{ money(closeBalance() ?? f.balance) }}</strong>. Al cerrarlo, ese dinero dejará de estar reservado y pasará a contar como dinero libre.
+                El saldo y los movimientos se conservan; si reabres el fondo, la reserva se restaura.
+              </p>
+            }
+            <label class="field"><span>{{ action === 'close' && needsConfirm() ? 'Motivo (obligatorio)' : 'Motivo (opcional)' }}</span><input type="text" maxlength="500" data-testid="state-reason" [required]="action === 'close' && needsConfirm()" (input)="stateReason.set($any($event.target).value)"></label>
+            <div class="actions">
+              <button type="button" class="button btn-success" data-testid="state-confirm" [disabled]="saving() || (action === 'archive' && f.balance !== 0)" (click)="confirmState(action)">{{ saving() ? 'Procesando…' : action === 'close' && needsConfirm() ? 'Cerrar y liberar la reserva' : stateText[action].button }}</button>
+              <button type="button" class="button secondary" (click)="stateAction.set(null)">Volver</button>
+            </div>
+          </section>
+        }
+
+        @switch (panel()) {
+          @case ('edit') { <ef-fund-form [fund]="f" (saved)="onSaved($event)" (conflict)="onConflict()" (cancelled)="panel.set(null)" /> }
+          @case ('renew') { <ef-fund-renew-form [fund]="f" (renewed)="onRenewed($event.fund)" (cancelled)="panel.set(null)" /> }
+          @case ('movement') { <ef-fund-movement-form [fund]="f" [presetType]="presetType()" [replacing]="replacing()" (done)="onMovement($event.fund)" (cancelled)="closeMovement()" /> }
+        }
+
+        <section class="panel stack" aria-labelledby="fd-mov-title" data-testid="fund-movements">
+          <h2 id="fd-mov-title">Movimientos</h2>
+          @if (movementsError(); as text) {
+            <p class="error" role="alert" data-testid="movements-error">{{ text }}</p>
+          } @else if (movements().length === 0) {
+            <p class="meta" data-testid="movements-empty">El fondo aún no tiene movimientos.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col">Fecha</th><th scope="col">Tipo</th><th scope="col">Modo</th><th scope="col">Participante</th><th scope="col">Referencia</th><th scope="col" class="num">Monto</th><th scope="col">Estado</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead>
+                <tbody>
+                  @for (m of movements(); track m.id) {
+                    <tr [attr.data-testid]="'movement-row-' + m.id" [class.cancelled]="m.status === 'CANCELLED'">
+                      <td>{{ m.movementDate }}</td>
+                      <td>{{ movementType(m.movementType) }}</td>
+                      <td>{{ m.fundingMode === 'TRANSFERRED' ? 'Transferido' : 'Virtual' }}</td>
+                      <td>{{ m.participantId != null ? store.participantName(m.participantId) : '—' }}</td>
+                      <td>
+                        @if (m.transferId != null) { Transferencia #{{ m.transferId }} }
+                        @if (m.expenseId != null) { Gasto #{{ m.expenseId }} }
+                        @if (m.reason) { <br><small class="hint">{{ m.reason }}</small> }
+                        @if (m.replacesMovementId != null) { <br><small class="hint">Reemplaza el movimiento #{{ m.replacesMovementId }}</small> }
+                      </td>
+                      <td class="num">{{ sign(m) }}{{ money(m.amount) }}</td>
+                      <td>
+                        <span class="badge" [class.muted]="m.status === 'CANCELLED'">{{ m.status === 'ACTIVE' ? 'Vigente' : 'Anulado' }}</span>
+                        @if (m.cancelReason) { <br><small class="hint">Motivo: {{ m.cancelReason }}</small> }
+                      </td>
+                      <td>
+                        @if (m.status === 'ACTIVE' && store.canCancelOrReplace(f, m) && !heldBlocked() && f.state === 'ACTIVE') {
+                          <button type="button" class="button secondary" [attr.data-testid]="'movement-replace-' + m.id" (click)="startReplace(m)">Reemplazar</button>
+                          <button type="button" class="button secondary" [attr.data-testid]="'movement-cancel-' + m.id" (click)="cancelling.set(m)">Anular</button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (cancelling(); as target) {
+            <ef-reason-box
+              data-testid="movement-cancel-box"
+              heading="Anular movimiento"
+              description="El movimiento deja de contar en el saldo del fondo, que no puede quedar negativo en ninguna fecha. Queda en el historial con tu motivo."
+              confirmLabel="Anular movimiento"
+              [submitting]="cancelBusy()"
+              [error]="cancelError()"
+              (confirmed)="confirmCancel(target, $event.reason)"
+              (dismissed)="cancelling.set(null)" />
+          }
+        </section>
+
+        <section class="panel stack" aria-labelledby="fd-hist-title" data-testid="fund-history">
+          <h2 id="fd-hist-title">Historial de objetivos</h2>
+          @if (historyError(); as text) {
+            <p class="error" role="alert">{{ text }}</p>
+          } @else if (history().length === 0) {
+            <p class="meta" data-testid="history-empty">Aún no hay cambios de objetivo.</p>
+          } @else {
+            <ul class="plain">
+              @for (h of history(); track h.id) {
+                <li [attr.data-testid]="'history-row-' + h.id">
+                  <strong>{{ changeLabel(h.changeType) }} #{{ h.sequenceNumber }}</strong>
+                  @if (h.changedAt) { · {{ h.changedAt.slice(0, 10) }} }
+                  — antes: {{ targetText(h.previousTarget) }} ({{ targetDate2(h.previousTarget) }}), ahora: {{ targetText(h.newTarget) }} ({{ targetDate2(h.newTarget) }})
+                  @if (h.balanceAtChange != null) { · saldo en ese momento {{ money(h.balanceAtChange) }} }
+                  @if (h.reason) { · motivo: {{ h.reason }} }
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+    </section>
+  `
+})
+export class FundDetailComponent {
+  private readonly api = inject(FundsApiService);
+  protected readonly store = inject(FundsStore);
+  private readonly accountStore = inject(AccountStore);
+  private readonly route = inject(ActivatedRoute);
+  private readonly accountId = computed(() => this.accountStore.selectedAccountId() ?? 0);
+  private readonly fundId = Number(this.route.snapshot.paramMap.get('fundId'));
+
+  readonly fund = signal<FundView | null>(null);
+  readonly loading = signal(false);
+  readonly loadError = signal<string | null>(null);
+  readonly message = signal<string | null>(null);
+  readonly actionError = signal<string | null>(null);
+  readonly movements = signal<FundMovementView[]>([]);
+  readonly movementsError = signal<string | null>(null);
+  readonly history = signal<FundTargetHistoryView[]>([]);
+  readonly historyError = signal<string | null>(null);
+  readonly panel = signal<Panel>(null);
+  readonly presetType = signal<FundMovementType | null>(null);
+  readonly replacing = signal<FundMovementView | null>(null);
+  readonly stateAction = signal<StateAction | null>(null);
+  readonly stateReason = signal('');
+  /** Saldo informado por el 422 FUND_CLOSE_REQUIRES_CONFIRMATION (el saldo cambió desde la última carga). */
+  readonly closeBalance = signal<number | null>(null);
+  readonly saving = signal(false);
+  readonly cancelling = signal<FundMovementView | null>(null);
+  readonly cancelBusy = signal(false);
+  readonly cancelError = signal<string | null>(null);
+
+  protected readonly stateText = STATE_ACTION_TEXT;
+  protected readonly transitionNote = CYCLE_TRANSITION_NOTE;
+  protected readonly archiveBlockedText = 'Solo se puede archivar un fondo con saldo cero. Retira o utiliza el saldo, o ciérralo para liberar la reserva.';
+  protected readonly cycle = (f: FundView) => cycleNote(f.suggestedContribution);
+  protected readonly needsConfirm = computed(() => (this.fund()?.balance ?? 0) > 0 || (this.closeBalance() ?? 0) > 0);
+  protected readonly virtualNotice = VIRTUAL_NOTICE;
+  protected readonly money = copText;
+  protected readonly kind = kindLabel;
+  protected readonly scope = scopeLabel;
+  protected readonly state = stateLabel;
+  protected readonly stateClass = stateBadgeClass;
+  protected readonly coverage = coverageText;
+  protected readonly targetText = targetText;
+  protected readonly targetDate2 = targetDateText;
+  protected readonly movementType = movementTypeLabel;
+  protected readonly fundingLabels = FUNDING_MODE_LABELS;
+
+  protected readonly canManage = computed(() => {
+    const f = this.fund();
+
+    return !!f && canManageFund(this.store.actor(), f);
+  });
+  protected readonly types = computed(() => {
+    const f = this.fund();
+
+    return f ? allowedMovementTypes(this.store.actor(), f) : [];
+  });
+  protected readonly heldBlocked = computed(() => {
+    const f = this.fund();
+
+    return !!f && heldAccountForeign(this.store.actor(), f, (id) => this.store.financialAccountOwner(id));
+  });
+
+  constructor() {
+    effect(() => {
+      const id = this.accountStore.selectedAccountId();
+      if (id) {
+        untracked(() => {
+          this.store.loadSupport(id).pipe(take(1)).subscribe();
+          this.reload();
+        });
+      }
+    });
+  }
+
+  targetLabel(f: FundView): string {
+    return f.kind === 'RECURRING' && f.target?.expectedAmount != null ? `${copText(f.target.expectedAmount)} cada ${f.target.recurrenceMonths ?? '?'} meses` : targetText(f.target);
+  }
+
+  targetDate(f: FundView): string {
+    return `Fecha objetivo: ${targetDateText(f.target)}`;
+  }
+
+  releasedText(f: FundView): string {
+    return fundWarningText({ code: 'RESERVE_RELEASED_BY_CLOSE', details: { fundName: f.name, balance: f.balance } });
+  }
+
+  suggestion(f: FundView): string {
+    return suggestionText(f.suggestedContribution);
+  }
+
+  meter(coverage: number): number {
+    return Math.max(0, Math.min(100, coverage * 100));
+  }
+
+  sign(m: FundMovementView): string {
+    return m.movementType === 'WITHDRAWAL' || m.movementType === 'UTILIZATION' ? '− ' : '+ ';
+  }
+
+  changeLabel(type: string): string {
+    return HISTORY_CHANGE_LABELS[type] ?? 'Cambio de objetivo';
+  }
+
+  reload(): void {
+    const accountId = this.accountId();
+    if (!accountId || !this.fundId) {
+      return;
+    }
+    this.loading.set(true);
+    this.loadError.set(null);
+    this.api.get(accountId, this.fundId).pipe(take(1)).subscribe({
+      next: (fund) => {
+        this.fund.set(fund);
+        this.loading.set(false);
+      },
+      error: (error: unknown) => {
+        this.fund.set(null);
+        this.loadError.set(fundErrorMessage(error));
+        this.loading.set(false);
+      }
+    });
+    this.loadMovements();
+    this.loadHistory();
+  }
+
+  private loadMovements(): void {
+    this.movementsError.set(null);
+    this.api.listMovements(this.accountId(), this.fundId).pipe(take(1)).subscribe({
+      next: (page) => this.movements.set(page.content),
+      error: (error: unknown) => {
+        this.movements.set([]);
+        this.movementsError.set(fundErrorMessage(error));
+      }
+    });
+  }
+
+  private loadHistory(): void {
+    this.historyError.set(null);
+    this.api.targetHistory(this.accountId(), this.fundId).pipe(take(1)).subscribe({
+      next: (list) => this.history.set(list),
+      error: (error: unknown) => {
+        this.history.set([]);
+        this.historyError.set(fundErrorMessage(error));
+      }
+    });
+  }
+
+  open(panel: Panel): void {
+    this.message.set(null);
+    this.actionError.set(null);
+    this.panel.set(panel);
+  }
+
+  openMovement(type: FundMovementType): void {
+    this.replacing.set(null);
+    this.presetType.set(type);
+    this.open('movement');
+  }
+
+  startReplace(movement: FundMovementView): void {
+    this.replacing.set(movement);
+    this.presetType.set(movement.movementType);
+    this.open('movement');
+  }
+
+  closeMovement(): void {
+    this.panel.set(null);
+    this.replacing.set(null);
+  }
+
+  onSaved(fund: FundView): void {
+    this.fund.set(fund);
+    this.panel.set(null);
+    this.message.set('Fondo actualizado.');
+    this.loadHistory();
+  }
+
+  /** 409 FUND_VERSION_CONFLICT: se recarga el fondo con su versión actual y el formulario se reabre con esos datos. */
+  onConflict(): void {
+    this.panel.set(null);
+    this.reload();
+    setTimeout(() => this.panel.set('edit'));
+  }
+
+  onRenewed(fund: FundView): void {
+    this.fund.set(fund);
+    this.panel.set(null);
+    this.message.set('Fondo renovado: conserva sus movimientos y su saldo remanente.');
+    this.loadHistory();
+    this.loadMovements();
+  }
+
+  onMovement(fund: FundView): void {
+    this.fund.set(fund);
+    this.closeMovement();
+    this.message.set('Movimiento registrado.');
+    this.loadMovements();
+  }
+
+  openState(action: StateAction): void {
+    this.actionError.set(null);
+    this.stateReason.set('');
+    this.closeBalance.set(null);
+    this.stateAction.set(action);
+  }
+
+  confirmState(action: StateAction): void {
+    const f = this.fund();
+    if (!f) {
+      return;
+    }
+    const reason = this.stateReason().trim();
+    const confirmRelease = action === 'close' && this.needsConfirm();
+    if (confirmRelease && !reason) {
+      this.actionError.set('Escribe el motivo del cierre: es obligatorio porque el fondo tiene saldo y su reserva se liberará.');
+      return;
+    }
+    this.saving.set(true);
+    this.actionError.set(null);
+    this.api.changeState(this.accountId(), f.id, action, reason || null, confirmRelease).pipe(take(1)).subscribe({
+      next: (fund) => {
+        this.saving.set(false);
+        this.fund.set(fund);
+        this.stateAction.set(null);
+        this.stateReason.set('');
+        this.closeBalance.set(null);
+        this.message.set(action === 'close' ? 'Fondo cerrado.' : action === 'reopen' ? 'Fondo reabierto.' : 'Fondo archivado.');
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        if (isCloseRequiresConfirmation(error)) {
+          const balance = Number(fundErrorDetails(error)['balance']);
+          this.closeBalance.set(Number.isFinite(balance) && balance > 0 ? balance : f.balance > 0 ? f.balance : 1);
+        }
+        this.actionError.set(fundErrorMessage(error));
+      }
+    });
+  }
+
+  confirmCancel(movement: FundMovementView, reason: string): void {
+    this.cancelBusy.set(true);
+    this.cancelError.set(null);
+    this.api.cancelMovement(this.accountId(), this.fundId, movement.id, reason).pipe(take(1)).subscribe({
+      next: (result) => {
+        this.cancelBusy.set(false);
+        this.cancelling.set(null);
+        this.fund.set(result.fund);
+        this.message.set('Movimiento anulado.');
+        this.loadMovements();
+      },
+      error: (error: unknown) => {
+        this.cancelBusy.set(false);
+        this.cancelError.set(fundErrorMessage(error));
+      }
+    });
+  }
+}

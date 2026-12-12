@@ -8,6 +8,7 @@ import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
 import { ExpensesStore } from '../../core/expenses/expenses.store';
+import { RECORD_REFERENCED_BY_FUND_MESSAGE } from '../../core/funds/funds-errors';
 import { AccountStore } from '../../core/state/account.store';
 import {
   AccountMemberResponseDto,
@@ -30,11 +31,12 @@ type ExpenseDateSort = 'expenseDate,asc' | 'expenseDate,desc';
 type ExpenseOriginFilter = '' | 'DEBT_PAYMENT' | 'NOT_DEBT_PAYMENT';
 import { reconciliationMessage } from '../debts/reconciliation/reconciliation-messages';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
+import { FundCoverageComponent } from '../funds/fund-coverage.component';
 
 @Component({
   selector: 'ef-expenses-page',
   standalone: true,
-  imports: [ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, RouterLink, MultiSelectDropdownComponent],
+  imports: [ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, RouterLink, MultiSelectDropdownComponent, FundCoverageComponent],
   styleUrl: './expenses-page.component.scss',
   template: `
     <section class="page-shell">
@@ -364,6 +366,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                 <p>{{ expense.expenseDate }} · {{ categoryName(expense.categoryId) }} · {{ paymentMethodName(expense.paymentMethodId) }}</p>
               </div>
               <strong>{{ expense.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+              @if (expense.status === 'ACTIVE') { <ef-fund-coverage [expenseId]="expense.id" /> }
               <div class="badges">
                 @if (showsFinancialState(expense)) {
                   <span [class]="financialBadgeClass(expense.financialState)" title="Estado financiero de la compra a cuotas (calculado a partir de su deuda)">{{ enumLabel(expense.financialState) }}</span>
@@ -1031,6 +1034,7 @@ export class ExpensesPageComponent implements OnInit {
       INSTALLMENT_EXPENSE_CANCEL_NOT_ALLOWED: 'Los gastos en cuotas no se cancelan desde esta pantalla.',
       EXPENSE_DEBT_PAYMENT_UPDATE_NOT_ALLOWED: 'Este gasto fue generado por un pago de deuda y debe gestionarse desde la deuda asociada.',
       EXPENSE_DEBT_PAYMENT_CANCEL_NOT_ALLOWED: 'Este gasto fue generado por un pago de deuda y debe gestionarse desde la deuda asociada.',
+      RECORD_REFERENCED_BY_FUND: RECORD_REFERENCED_BY_FUND_MESSAGE,
       VALIDATION_ERROR: 'Revisa los datos del formulario.'
     };
 

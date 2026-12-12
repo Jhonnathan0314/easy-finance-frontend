@@ -1,4 +1,4 @@
-import { isHandledByFlowsPage, isHandledByLiquidityPage } from './private-layout.component';
+import { isHandledByFlowsPage, isHandledByFundsPage, isHandledByLiquidityPage } from './private-layout.component';
 
 describe('PrivateLayout EF-08 helpers', () => {
   it('handles liquidity errors only while on the liquidity pages', () => {
@@ -20,5 +20,15 @@ describe('PrivateLayout EF-09 helpers', () => {
     expect(isHandledByFlowsPage('/api/v1/accounts/1/analytics/financial-flows', '/app/accounts/1/dashboard')).toBeFalse();
     expect(isHandledByFlowsPage('/api/v1/accounts/1/analytics/cashflow', '/app/accounts/1/financial-flows')).toBeFalse();
     expect(isHandledByFlowsPage(undefined, '/app/accounts/1/financial-flows')).toBeFalse();
+  });
+});
+
+describe('EF-10 funds error handling in the layout', () => {
+  it('handles fund errors on the funds pages and coverage errors in expenses, but not expense edit errors', () => {
+    expect(isHandledByFundsPage('/api/v1/accounts/1/funds/3/movements', '/app/accounts/1/funds/3')).toBeTrue();
+    expect(isHandledByFundsPage('/api/v1/accounts/1/expenses/5/fund-coverage', '/app/accounts/1/expenses')).toBeTrue();
+    expect(isHandledByFundsPage('/api/v1/accounts/1/funds', '/app/accounts/1/dashboard')).toBeFalse();
+    expect(isHandledByFundsPage('/api/v1/accounts/1/expenses/5', '/app/accounts/1/expenses')).toBeFalse();
+    expect(isHandledByFundsPage(undefined, '/app/accounts/1/funds')).toBeFalse();
   });
 });
