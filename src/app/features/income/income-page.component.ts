@@ -7,12 +7,18 @@ import { take } from 'rxjs';
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
+import { LiquidityStore } from '../../core/liquidity/liquidity.store';
+import { LIQUIDITY_ERROR_MESSAGES } from '../../core/liquidity/liquidity-errors';
 import { IncomeFilters, IncomeStore } from '../../core/income/income.store';
 import { AccountStore } from '../../core/state/account.store';
 import { AccountMemberResponseDto, CategoryResponseDto, IncomeResponseDto, PeriodSelection, PeriodType } from '../../shared/models';
 import { MultiSelectDropdownComponent, MultiSelectOption } from '../../shared/ui/multi-select-dropdown.component';
 import { PeriodSelectorComponent } from '../../shared/ui/period-selector/period-selector.component';
 import { localIsoDate } from '../../core/periods/period-dates';
+
+const INCOME_DESTINATION_MESSAGES: Record<string, string> = Object.fromEntries(
+  Object.entries(LIQUIDITY_ERROR_MESSAGES).filter(([code]) => code.startsWith('INCOME_DESTINATION_'))
+);
 
 type IncomeDateSort = 'incomeDate,asc' | 'incomeDate,desc';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
@@ -148,6 +154,24 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
               }
             </select>
           </label>
+          @if (lockedDestination(); as locked) {
+            <div class="field" data-testid="income-destination-locked">
+              <span>Cuenta destino</span>
+              <strong>{{ locked.name }}</strong>
+              <small class="form-note">Solo lectura: no tienes permiso para elegir esta cuenta. Se conserva sin cambios.</small>
+            </div>
+          } @else if (destinationOptions().length) {
+            <label class="field">
+              <span>Cuenta destino (opcional)</span>
+              <select formControlName="financialAccountId" data-testid="income-destination">
+                <option value="">Sin cuenta asignada</option>
+                @for (option of destinationOptions(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select>
+              <small class="form-note" data-testid="income-destination-hint">Solo cuentas de efectivo, banco o billetera activas. La fecha debe ser posterior a su saldo de apertura; los ingresos anteriores no se reinterpretan.</small>
+            </label>
+          }
           <label class="field wide">
             <span>Descripcion</span>
             <input type="text" formControlName="description">
@@ -270,10 +294,12 @@ export class IncomePageComponent implements OnInit {
   private readonly authStore = inject(AuthStore);
   private readonly accountsApi = inject(AccountsApiService);
   private readonly catalogsApi = inject(CatalogsApiService);
+  private readonly liquidityStore = inject(LiquidityStore);
   private readonly fb = inject(NonNullableFormBuilder);
 
   readonly incomeCategories = signal<CategoryResponseDto[]>([]);
   readonly accountMembers = signal<AccountMemberResponseDto[]>([]);
+  /** EF-08: cuentas líquidas activas elegibles como destino del ingreso (vacío si el módulo no está configurado). */
   readonly selectedDetail = signal<IncomeResponseDto | null>(null);
   readonly showForm = signal(false);
   readonly showDuplicateForm = signal(false);
@@ -340,7 +366,8 @@ export class IncomePageComponent implements OnInit {
     description: ['', [Validators.required, Validators.maxLength(500)]],
     amount: [0, [Validators.required, Validators.min(0.01)]],
     incomeDate: [today(), [Validators.required]],
-    participantId: ['']
+    participantId: [''],
+    financialAccountId: ['']
   });
   readonly duplicateIncomeForm = this.fb.group({
     incomeDate: [today(), [Validators.required]],
@@ -371,6 +398,7 @@ export class IncomePageComponent implements OnInit {
   ngOnInit(): void {
     this.loadCategories();
     this.loadMembers();
+    this.loadDestinationAccounts();
     this.patchFilterForm(this.incomeStore.loadPersistedFilters(this.accountId()));
     this.incomeStore.loadIncomes(this.accountId()).pipe(take(1)).subscribe({ error: () => undefined });
   }
@@ -473,7 +501,8 @@ export class IncomePageComponent implements OnInit {
       description: '',
       amount: 0,
       incomeDate: today(),
-      participantId: ''
+      participantId: '',
+      financialAccountId: ''
     });
     this.showForm.set(true);
   }
@@ -491,7 +520,8 @@ export class IncomePageComponent implements OnInit {
       description: income.description,
       amount: income.amount,
       incomeDate: income.incomeDate,
-      participantId: income.participantId.toString()
+      participantId: income.participantId.toString(),
+      financialAccountId: income.financialAccountId ? String(income.financialAccountId) : ''
     });
     this.showForm.set(true);
   }
@@ -558,7 +588,8 @@ export class IncomePageComponent implements OnInit {
       description: raw.description,
       amount: raw.amount,
       incomeDate: raw.incomeDate,
-      participantId: this.selectedParticipantId(raw.participantId)
+      participantId: this.selectedParticipantId(raw.participantId),
+      ...(this.lockedDestination() ? {} : { financialAccountId: raw.financialAccountId ? Number(raw.financialAccountId) : null })
     };
     const request$ = editing
       ? this.incomeStore.updateIncome(this.accountId(), editing.id, request)
@@ -627,6 +658,7 @@ export class IncomePageComponent implements OnInit {
       INCOME_NOT_ACTIVE: 'El ingreso no esta activo.',
       INCOME_DUPLICATE_NOT_ALLOWED: 'No se puede duplicar un ingreso cancelado.',
       INCOME_NOT_FOUND: 'No se encontro el ingreso origen.',
+      ...INCOME_DESTINATION_MESSAGES,
       INCOME_UPDATE_NOT_ALLOWED: 'No se puede actualizar este ingreso.',
       INCOME_CANCEL_NOT_ALLOWED: 'No se puede cancelar este ingreso.',
       ACCOUNT_NOT_ACTIVE: 'La cuenta no permite modificar ingresos.',
@@ -644,6 +676,24 @@ export class IncomePageComponent implements OnInit {
         next: (page) => this.incomeCategories.set(page.content),
         error: () => this.incomeCategories.set([])
       });
+  }
+
+  /** Opciones de destino: las que el usuario puede usar (ADMIN: todas las líquidas activas; MEMBER: solo las propias), según el store de liquidez. */
+  readonly destinationOptions = computed(() => this.liquidityStore.incomeDestinationAccounts());
+
+  /** Destino actual del ingreso en edición que el usuario no puede elegir (otro titular, hogar o inactiva): solo lectura y no se reenvía. */
+  readonly lockedDestination = computed(() => {
+    const currentId = this.editingIncome()?.financialAccountId;
+
+    if (!currentId || this.destinationOptions().some((option) => option.id === currentId)) {
+      return null;
+    }
+
+    return { id: currentId, name: this.liquidityStore.accountById(currentId)?.name ?? `Cuenta financiera #${currentId}` };
+  });
+
+  private loadDestinationAccounts(): void {
+    this.liquidityStore.loadFinancialAccounts(this.accountId()).pipe(take(1)).subscribe({ error: () => undefined });
   }
 
   private loadMembers(): void {

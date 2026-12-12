@@ -6,6 +6,8 @@ import { of } from 'rxjs';
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
+import { LiquidityApiService } from '../../core/liquidity/liquidity-api.service';
+import { FinancialAccountView } from '../../core/liquidity/liquidity.models';
 import { IncomeFilters, IncomeStore } from '../../core/income/income.store';
 import { AccountStore } from '../../core/state/account.store';
 import { AccountMemberResponseDto, AccountResponseDto, CategoryResponseDto, IncomeResponseDto } from '../../shared/models';
@@ -76,6 +78,7 @@ describe('IncomePageComponent', () => {
       persistedFilters?: IncomeFilters;
       pagination?: { page: number; size: number; totalElements: number; totalPages: number };
       members?: AccountMemberResponseDto[];
+      destinations?: FinancialAccountView[];
     } = {}
   ): ComponentFixture<IncomePageComponent> {
     const account: AccountResponseDto = {
@@ -108,6 +111,10 @@ describe('IncomePageComponent', () => {
             selectedAccount: signal(account),
             selectedAccountArchived: signal(options.archived ?? false)
           }
+        },
+        {
+          provide: LiquidityApiService,
+          useValue: { listFinancialAccounts: jasmine.createSpy('listFinancialAccounts').and.returnValue(of(options.destinations ?? [])) }
         },
         {
           provide: CatalogsApiService,
@@ -241,7 +248,99 @@ describe('IncomePageComponent', () => {
       description: 'Bonus',
       amount: 100000,
       incomeDate: '2026-05-12',
-      participantId: 7
+      participantId: 7,
+      financialAccountId: null
+    });
+  });
+
+  describe('destination account (EF-08)', () => {
+    const liquid = (id: number, name: string, accountClass: 'LIQUID' | 'LIABILITY' = 'LIQUID', ownerParticipantId: number | null = 7, status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE'): FinancialAccountView => ({
+      id, accountId: 1, name, kind: accountClass === 'LIQUID' ? 'BANK_ACCOUNT' : 'CREDIT_CARD', accountClass, ownerParticipantId, status, createdAt: '', updatedAt: ''
+    });
+    const select = (fixture: ComponentFixture<IncomePageComponent>) => fixture.nativeElement.querySelector('[data-testid="income-destination"]') as HTMLSelectElement | null;
+
+    it('hides the selector when there are no liquid accounts (module not configured)', () => {
+      const fixture = configure({ destinations: [] });
+      fixture.componentInstance.startCreateIncome();
+      fixture.detectChanges();
+      expect(select(fixture)).toBeNull();
+    });
+
+    it('requests the accounts through the liquidity store and offers only ACTIVE liquid ones (never cards)', () => {
+      const fixture = configure({ destinations: [liquid(11, 'Bancolombia'), liquid(13, 'Visa', 'LIABILITY'), liquid(14, 'Vieja', 'LIQUID', 7, 'INACTIVE')] });
+      const api = TestBed.inject(LiquidityApiService) as jasmine.SpyObj<LiquidityApiService>;
+      fixture.componentInstance.startCreateIncome();
+      fixture.detectChanges();
+      expect(api.listFinancialAccounts).toHaveBeenCalledWith(1);
+      const labels = Array.from(select(fixture)!.options).map((o) => o.textContent?.trim());
+      expect(labels).toEqual(['Sin cuenta asignada', 'Bancolombia']);
+      expect(fixture.nativeElement.querySelector('[data-testid="income-destination-hint"]').textContent).toContain('no se reinterpretan');
+    });
+
+    it('sends the chosen financialAccountId when creating and null when left empty', () => {
+      const fixture = configure({ destinations: [liquid(11, 'Bancolombia')] });
+      const component = fixture.componentInstance;
+      const store = TestBed.inject(IncomeStore) as jasmine.SpyObj<IncomeStore>;
+      component.startCreateIncome();
+      component.incomeForm.patchValue({ categoryId: 1, description: 'Bonus', amount: 100000, incomeDate: '2026-12-20', financialAccountId: '11' });
+      component.saveIncome();
+      expect(store.createIncome).toHaveBeenCalledWith(1, jasmine.objectContaining({ financialAccountId: 11 }));
+    });
+
+    const mixed = () => [liquid(11, 'Mía', 'LIQUID', 9), liquid(12, 'Hogar', 'LIQUID', null), liquid(13, 'De otro', 'LIQUID', 7)];
+    const labels = (fixture: ComponentFixture<IncomePageComponent>) => Array.from(select(fixture)!.options).map((o) => o.textContent?.trim());
+
+    it('ADMIN sees every active liquid account (own, shared and other owners)', () => {
+      const fixture = configure({ role: 'ACCOUNT_ADMIN', destinations: mixed() });
+      fixture.componentInstance.startCreateIncome();
+      fixture.detectChanges();
+      expect(labels(fixture)).toEqual(['Sin cuenta asignada', 'Mía', 'Hogar', 'De otro']);
+    });
+
+    it('MEMBER sees only liquid accounts owned by their own participant (no household, no other owners)', () => {
+      const fixture = configure({ role: 'ACCOUNT_MEMBER', userParticipantId: 9, destinations: mixed() });
+      fixture.componentInstance.startCreateIncome();
+      fixture.detectChanges();
+      expect(labels(fixture)).toEqual(['Sin cuenta asignada', 'Mía']);
+    });
+
+    it('MEMBER with no permitted accounts gets no selector', () => {
+      const fixture = configure({ role: 'ACCOUNT_MEMBER', userParticipantId: 9, destinations: [liquid(12, 'Hogar', 'LIQUID', null), liquid(13, 'De otro', 'LIQUID', 7)] });
+      fixture.componentInstance.startCreateIncome();
+      fixture.detectChanges();
+      expect(select(fixture)).toBeNull();
+    });
+
+    it('editing keeps an allowed destination and sends it', () => {
+      const fixture = configure({ role: 'ACCOUNT_ADMIN', destinations: [liquid(11, 'Bancolombia')] });
+      const store = TestBed.inject(IncomeStore) as jasmine.SpyObj<IncomeStore>;
+      fixture.componentInstance.startEditIncome({ ...income, financialAccountId: 11 });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.incomeForm.getRawValue().financialAccountId).toBe('11');
+      fixture.componentInstance.saveIncome();
+      expect(store.updateIncome).toHaveBeenCalledWith(1, 1, jasmine.objectContaining({ financialAccountId: 11 }));
+    });
+
+    it('MEMBER editing an income whose destination is not allowed sees it read-only and it is NOT resent', () => {
+      const fixture = configure({ role: 'ACCOUNT_MEMBER', userParticipantId: 9, incomes: [{ ...income, participantId: 9 }], destinations: mixed() });
+      const store = TestBed.inject(IncomeStore) as jasmine.SpyObj<IncomeStore>;
+      fixture.componentInstance.startEditIncome({ ...income, participantId: 9, financialAccountId: 13 });
+      fixture.detectChanges();
+      expect(select(fixture)).toBeNull();
+      const locked = fixture.nativeElement.querySelector('[data-testid="income-destination-locked"]') as HTMLElement;
+      expect(locked.textContent).toContain('De otro');
+      expect(locked.textContent).toContain('Solo lectura');
+      fixture.componentInstance.saveIncome();
+      const request = store.updateIncome.calls.mostRecent().args[2] as unknown as Record<string, unknown>;
+      expect('financialAccountId' in request).toBeFalse();
+    });
+
+    it('translates INCOME_DESTINATION_* errors', () => {
+      const fixture = configure();
+      const text = fixture.componentInstance.friendlyError('INCOME_DESTINATION_BEFORE_OPENING', 'English');
+      expect(text).toContain('posterior al saldo de apertura');
+      expect(fixture.componentInstance.friendlyError('INCOME_DESTINATION_NOT_LIQUID', 'English')).toContain('efectivo, banco o billetera');
+      expect(fixture.componentInstance.friendlyError('INCOME_DESTINATION_NOT_ALLOWED', 'English')).toContain('de las que eres titular');
     });
   });
 

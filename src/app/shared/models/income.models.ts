@@ -25,6 +25,8 @@ export interface CreateIncomeRequest {
   amount: number;
   incomeDate: string;
   participantId?: number | null;
+  /** EF-08: cuenta financiera destino (opcional; solo líquidas activas, fecha posterior a su apertura). */
+  financialAccountId?: number | null;
 }
 
 export interface UpdateIncomeRequest {
@@ -33,6 +35,7 @@ export interface UpdateIncomeRequest {
   amount: number;
   incomeDate: string;
   participantId?: number | null;
+  financialAccountId?: number | null;
 }
 
 export interface DuplicateIncomeRequest {
@@ -53,6 +56,8 @@ export interface IncomeResponse {
   status: IncomeStatus;
   createdAt: string;
   updatedAt: string;
+  /** EF-08: cuenta financiera destino; null/ausente si no se asignó. */
+  financialAccountId?: number | null;
 }
 
 export type IncomeResponseDto = IncomeResponse;
