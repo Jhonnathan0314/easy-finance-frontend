@@ -129,6 +129,13 @@ describe('PrivateLayoutComponent', () => {
     expect(text).not.toContain('Analitica');
   });
 
+  it('shows the Liquidez menu entry pointing at the selected account liquidity page', () => {
+    const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Liquidez');
+
+    expect(link).toBeDefined();
+    expect(link?.getAttribute('href')).toBe('/app/accounts/1/liquidity');
+  });
+
   it('navigates to accounts when clicking change account', () => {
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
     const button = buttons.find(
