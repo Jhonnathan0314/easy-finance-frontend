@@ -4,6 +4,7 @@ import { FinancialPositionView } from '../../core/financial-flows/financial-flow
 import {
   NET_WORTH_SCOPE_LABEL,
   OTHER_ASSETS_PENDING_TEXT,
+  OTHER_LIABILITIES_BASIS_NOTE,
   OTHER_LIABILITIES_PENDING_TEXT,
   TOTAL_NET_WORTH_PENDING_TEXT,
   coverageLabel,
@@ -13,7 +14,7 @@ import { cardLiabilityBasisLabel } from '../../core/cards/cards.utils';
 import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
 import { FlowNoticesComponent } from './flow-notices.component';
 
-/** Posición financiera a una fecha: composición + `otherAssets`/`otherLiabilities` «pendiente EF-12». */
+/** Posición financiera a una fecha: composición + `otherAssets`/`otherLiabilities` «pendiente de registrar activos». */
 @Component({
   selector: 'ef-financial-position',
   standalone: true,
@@ -27,7 +28,7 @@ import { FlowNoticesComponent } from './flow-notices.component';
       } @else if (loading()) {
         <p class="meta" role="status" aria-live="polite">Cargando posición financiera…</p>
       } @else if (data(); as p) {
-        <p class="meta">{{ scope }} al cierre de <strong>{{ p.asOf }}</strong>: liquidez + por cobrar − deudas − tarjetas. No incluye activos no financieros.</p>
+        <p class="meta">{{ scope }} al cierre de <strong>{{ p.asOf }}</strong>: liquidez + por cobrar − deudas − tarjetas. Los activos no financieros se ven en Patrimonio.</p>
         <ef-flow-notices [completeness]="p.completeness" [limitations]="p.limitations" [structuralWarnings]="p.structuralWarnings" [dataWarnings]="p.dataWarnings" />
         <dl class="summary" data-testid="position-components">
           <div class="figure"><dt>Liquidez</dt><dd data-testid="pos-liquidity">{{ money(p.components.liquidity) }}</dd></div>
@@ -52,7 +53,7 @@ import { FlowNoticesComponent } from './flow-notices.component';
         }
         <ul class="hint" data-testid="position-pending">
           <li data-testid="pos-other-assets">{{ p.components.otherAssets === null ? otherAssetsPending : 'Otros activos: ' + money(p.components.otherAssets) }}</li>
-          <li data-testid="pos-other-liabilities">{{ p.components.otherLiabilities === null ? otherLiabilitiesPending : 'Otros pasivos: ' + money(p.components.otherLiabilities) }}</li>
+          <li data-testid="pos-other-liabilities">{{ p.components.otherLiabilities === null ? otherLiabilitiesPending : 'Otros pasivos: ' + money(p.components.otherLiabilities) + (p.components.otherLiabilitiesBasis ? ' ' + otherBasisNote : '') }}</li>
           <li data-testid="pos-total-networth">{{ p.totalNetWorth === null ? totalPending : 'Patrimonio total: ' + money(p.totalNetWorth) }}</li>
         </ul>
         @if (p.coverage; as c) {
@@ -70,6 +71,7 @@ export class FinancialPositionComponent {
   protected readonly scope = NET_WORTH_SCOPE_LABEL;
   protected readonly otherAssetsPending = OTHER_ASSETS_PENDING_TEXT;
   protected readonly otherLiabilitiesPending = OTHER_LIABILITIES_PENDING_TEXT;
+  protected readonly otherBasisNote = OTHER_LIABILITIES_BASIS_NOTE;
   protected readonly totalPending = TOTAL_NET_WORTH_PENDING_TEXT;
   protected readonly money = copText;
   protected readonly basisLabel = cardLiabilityBasisLabel;

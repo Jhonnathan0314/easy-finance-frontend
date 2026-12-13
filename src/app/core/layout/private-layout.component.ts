@@ -8,6 +8,7 @@ import { AuthStore } from '../auth/auth.store';
 import { GENERAL_DEBT_MESSAGES, GENERIC_ERROR_MESSAGE, interestOnlyMessage } from '../../features/debts/interest-only/interest-only-errors';
 import { flowsMessage, isFlowsPath } from '../financial-flows/financial-flows.utils';
 import { RECORD_REFERENCED_BY_CARD_MESSAGE, cardMessage, isCardsPath } from '../cards/cards-errors';
+import { assetMessage, assetReferenceMessage, isAssetsPath } from '../assets/assets-errors';
 import { isFundsPath, fundMessage, fundReferenceMessage } from '../funds/funds-errors';
 import { isLiquidityPath, liquidityMessage } from '../liquidity/liquidity-errors';
 import { receivableMessage } from '../../features/receivables/receivable-errors';
@@ -50,6 +51,11 @@ export function isHandledByLiquidityPage(errorPath: string | undefined, url: str
 /** EF-10: los errores de Fondos se muestran junto a la acción en su propia pantalla (el indicador de gastos maneja los suyos). */
 export function isHandledByFundsPage(errorPath: string | undefined, url: string): boolean {
   return isFundsPath(errorPath) && (/\/fund-coverage(\/|\?|$)/.test(errorPath ?? '') || /\/funds(\/|\?|#|$)/.test(url) || /\/expenses(\/|\?|#|$)/.test(url));
+}
+
+/** EF-12: los errores de Activos y Patrimonio se muestran junto a la acción en su propia pantalla. */
+export function isHandledByAssetsPage(errorPath: string | undefined, url: string): boolean {
+  return isAssetsPath(errorPath) && /\/(assets|net-worth)(\/|\?|#|$)/.test(url);
 }
 
 /** EF-11: los errores de Tarjetas se muestran junto a la acción en su propia pantalla. */
@@ -152,6 +158,8 @@ export class PrivateLayoutComponent implements OnInit {
   protected bannerMessage(error: { code: string; message: string; path?: string }): string {
     return (
       (isCardsPath(error.path) ? cardMessage(error.code) : null) ??
+      (isAssetsPath(error.path) ? assetMessage(error.code) : null) ??
+      assetReferenceMessage(error.code) ??
       (isFundsPath(error.path) ? fundMessage(error.code) : null) ??
       fundReferenceMessage(error.code) ??
       (error.code === 'RECORD_REFERENCED_BY_CARD' ? RECORD_REFERENCED_BY_CARD_MESSAGE : null) ??
@@ -172,7 +180,7 @@ export class PrivateLayoutComponent implements OnInit {
   protected readonly bannerError = computed(() => {
     const error = this.errorStore.error();
 
-    return error && !isHandledByDebtsPage(error.path, this.currentUrl()) && !isHandledByReceivablesPage(error.path, this.currentUrl()) && !isHandledByLiquidityPage(error.path, this.currentUrl()) && !isHandledByFlowsPage(error.path, this.currentUrl()) && !isHandledByFundsPage(error.path, this.currentUrl()) && !isHandledByCardsPage(error.path, this.currentUrl()) ? error : null;
+    return error && !isHandledByDebtsPage(error.path, this.currentUrl()) && !isHandledByReceivablesPage(error.path, this.currentUrl()) && !isHandledByLiquidityPage(error.path, this.currentUrl()) && !isHandledByFlowsPage(error.path, this.currentUrl()) && !isHandledByFundsPage(error.path, this.currentUrl()) && !isHandledByCardsPage(error.path, this.currentUrl()) && !isHandledByAssetsPage(error.path, this.currentUrl()) ? error : null;
   });
   protected readonly enumLabel = enumLabel;
   private readonly authService = inject(AuthService);
@@ -189,6 +197,8 @@ export class PrivateLayoutComponent implements OnInit {
     { label: 'Liquidez', segment: 'liquidity' },
     { label: 'Tarjetas', segment: 'cards' },
     { label: 'Fondos', segment: 'funds' },
+    { label: 'Activos', segment: 'assets' },
+    { label: 'Patrimonio', segment: 'net-worth' },
     { label: 'Flujos financieros', segment: 'financial-flows' },
     { label: 'Presupuestos', segment: 'budgets' },
     { label: 'Ingresos', segment: 'income' },
