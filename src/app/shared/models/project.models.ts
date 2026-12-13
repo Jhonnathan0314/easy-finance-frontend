@@ -62,6 +62,14 @@ export interface ProjectStageRequest {
 }
 
 export interface ProjectAssociationCancelRequest { reason: string; }
+export interface ProjectAssociationReplaceRequest {
+  expenseId: number;
+  amount: number;
+  stageId?: number | null;
+  budgetLineId?: number | null;
+  reason: string;
+  idempotencyKey: string;
+}
 
 export interface ProjectExpenseAllocationRequest {
   expenseId: number;
@@ -86,6 +94,8 @@ export interface ProjectCommitmentRealizationRequest {
   amount: number;
   idempotencyKey: string;
 }
+export interface ProjectCommitmentReversalRequest { reason: string; idempotencyKey: string; }
+export interface ProjectFinancingAdjustmentRequest { plannedAmount: number; reason: string; idempotencyKey: string; }
 
 export interface ProjectFinancingRequest { sourceKind: 'OWN_FUNDS' | 'FUND' | 'DEBT'; fundId?: number | null; debtId?: number | null; plannedAmount: number; idempotencyKey: string; }
 export interface ProjectAssetLinkRequest { stageId?: number | null; assetId: number; role: 'TARGET' | 'RELATED' | 'IMPROVEMENT'; reason?: string | null; idempotencyKey: string; }
