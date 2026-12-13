@@ -20,7 +20,7 @@ import { ThemeService } from '../theme/theme.service';
 
 interface NavigationItem {
   label: string;
-  segment: string | null;
+  segment: string | string[] | null;
 }
 
 function isDebtsRoute(url: string): boolean {
@@ -197,7 +197,7 @@ export class PrivateLayoutComponent implements OnInit {
     { label: 'Liquidez', segment: 'liquidity' },
     { label: 'Tarjetas', segment: 'cards' },
     { label: 'Fondos', segment: 'funds' },
-    { label: 'Metas de ahorro', segment: 'funds/goals' },
+    { label: 'Metas de ahorro', segment: ['funds', 'goals'] },
     { label: 'Proyectos', segment: 'projects' },
     { label: 'Activos', segment: 'assets' },
     { label: 'Patrimonio', segment: 'net-worth' },
@@ -233,7 +233,8 @@ export class PrivateLayoutComponent implements OnInit {
     }
 
     const accountId = this.accountStore.selectedAccountId();
-    return accountId ? ['/app/accounts', String(accountId), item.segment] : ['/app/accounts'];
+    const segments = Array.isArray(item.segment) ? item.segment : [item.segment];
+    return accountId ? ['/app/accounts', String(accountId), ...segments] : ['/app/accounts'];
   }
 
   goToAccounts(): void {
