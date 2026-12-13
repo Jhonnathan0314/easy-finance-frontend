@@ -197,6 +197,7 @@ export class PrivateLayoutComponent implements OnInit {
     { label: 'Liquidez', segment: 'liquidity' },
     { label: 'Tarjetas', segment: 'cards' },
     { label: 'Fondos', segment: 'funds' },
+    { label: 'Metas de ahorro', segment: 'funds/goals' },
     { label: 'Proyectos', segment: 'projects' },
     { label: 'Activos', segment: 'assets' },
     { label: 'Patrimonio', segment: 'net-worth' },
