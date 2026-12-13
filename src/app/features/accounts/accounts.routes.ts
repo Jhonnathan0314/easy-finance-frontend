@@ -50,6 +50,11 @@ export const ACCOUNTS_ROUTES: Routes = [
     loadChildren: () => import('../assets/assets.routes').then((m) => m.ASSETS_ROUTES)
   },
   {
+    path: ':accountId/projects',
+    canActivate: [accountRouteGuard],
+    loadChildren: () => import('../projects/projects.routes').then((m) => m.PROJECTS_ROUTES)
+  },
+  {
     path: ':accountId/net-worth',
     canActivate: [accountRouteGuard],
     loadChildren: () => import('../net-worth/net-worth.routes').then((m) => m.NET_WORTH_ROUTES)
