@@ -109,6 +109,19 @@ describe('CreditCardClosingPageComponent', () => {
     return Array.from(root.querySelectorAll('button')).find((button) => button.textContent?.includes(label));
   }
 
+  it('shows the EF-11 closing warnings of the preview and the result in Spanish without changing the closing', () => {
+    const withWarning = configure({ preview: { ...preview, warnings: ['CLOSING_OVERLAPS_STATEMENT'] } });
+    const previewWarning = (withWarning.nativeElement as HTMLElement).querySelector('[data-testid="closing-warning-CLOSING_OVERLAPS_STATEMENT"]');
+    expect(previewWarning?.textContent).toContain('extracto declarado');
+    expect(previewWarning?.textContent).toContain('no crea pagos');
+    TestBed.resetTestingModule();
+    const done = configure({ result: { ...result, warnings: ['CLOSING_OVERLAPS_STATEMENT'] } });
+    expect((done.nativeElement as HTMLElement).querySelector('[data-testid="closing-result-warnings"]')).not.toBeNull();
+    TestBed.resetTestingModule();
+    const none = configure({ result });
+    expect((none.nativeElement as HTMLElement).querySelector('[data-testid="closing-result-warnings"]')).toBeNull();
+  });
+
   it('loads active credit cards on init', () => {
     const fixture = configure();
     const component = fixture.componentInstance;

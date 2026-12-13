@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { take } from 'rxjs';
 
+import { cardLiabilityBasisLabel } from '../../core/cards/cards.utils';
 import { LiquidityApiService } from '../../core/liquidity/liquidity-api.service';
 import { liquidityErrorMessage } from '../../core/liquidity/liquidity-errors';
 import { BalanceView, FinancialAccountView } from '../../core/liquidity/liquidity.models';
@@ -60,6 +61,10 @@ import { ReconciliationComponent } from './reconciliation.component';
                 }
               </dl>
               <p class="hint">Solo se computan movimientos posteriores a la fecha de apertura.</p>
+              @if (fa.accountClass === 'LIABILITY') {
+                @if (basisLabel(b.cardLiabilityBasis); as basis) { <p class="hint" data-testid="balance-card-basis">{{ basis }}.</p> }
+                <a [routerLink]="['/app/accounts', accountId(), 'cards', fa.id]" data-testid="balance-card-link">Ver cupo, cortes y extractos en Tarjetas</a>
+              }
             }
             <ef-liquidity-warnings
               [completeness]="b.completeness"
@@ -121,6 +126,7 @@ export class FinancialAccountDetailComponent {
 
   protected readonly money = copText;
   protected readonly kind = kindLabel;
+  protected readonly basisLabel = cardLiabilityBasisLabel;
 
   constructor() {
     effect(() => {

@@ -28,6 +28,8 @@ export const FUND_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   FUND_TRANSFER_DESTINATION_MISMATCH: 'El destino de la transferencia no es la cuenta financiera donde el fondo guarda el dinero.',
   FUND_REFERENCE_EXCEEDS_RECORD: 'El importe supera lo que queda disponible del gasto o de la transferencia referenciada, sumando lo que ya cubren otros movimientos de fondos.',
   FUND_REFERENCE_RECORD_UNAVAILABLE: 'El gasto o la transferencia referenciada no existe en esta cuenta o ya no está activa.',
+  FUND_CARD_ACCOUNT_INVALID: 'La tarjeta elegida para el fondo no es válida: debe ser una tarjeta de crédito activa de la cuenta.',
+  FUND_CARD_ACCOUNT_REQUIRED: 'El fondo no está vinculado a una tarjeta de crédito: vincúlalo primero para registrar un retiro que financia el pago de la tarjeta.',
   FUND_OPENING_EXISTS: 'El fondo ya tiene un saldo inicial declarado. Solo se admite uno por fondo; anúlalo o reemplázalo.',
   FUND_TARGET_INVALID: 'El objetivo no es válido: revisa el monto, la fecha (RECURRING exige monto esperado, meses y fecha) y la precisión.',
   FUND_OWNER_INVALID: 'El titular debe ser un participante activo de la cuenta (obligatorio en fondos individuales, ausente en familiares).',
@@ -54,7 +56,10 @@ export const FUND_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   FUND_VERSION_CONFLICT: 'Otra persona modificó este fondo mientras lo editabas. Recargamos los datos más recientes: revisa y vuelve a aplicar tu cambio.',
   FUND_MOVEMENT_NOT_ACTIVE: 'El movimiento ya está anulado o fue reemplazado. Actualiza la pantalla.',
   RECORD_REFERENCED_BY_FUND: RECORD_REFERENCED_BY_FUND_MESSAGE,
-  TRANSFER_REFERENCED_BY_FUND: TRANSFER_REFERENCED_BY_FUND_MESSAGE
+  TRANSFER_REFERENCED_BY_FUND: TRANSFER_REFERENCED_BY_FUND_MESSAGE,
+  FUND_CARD_ACCOUNT_REFERENCED: 'No puedes cambiar ni quitar la tarjeta del fondo mientras existan retiros activos que referencian un pago de esa tarjeta. Anula primero esos retiros.',
+  RECORD_REFERENCED_BY_CARD:
+    'No se puede editar ni anular este gasto porque un movimiento de tarjeta lo referencia. Anula primero ese movimiento en Tarjetas.'
 };
 
 const STATUS_FALLBACKS: Readonly<Record<number, string>> = {

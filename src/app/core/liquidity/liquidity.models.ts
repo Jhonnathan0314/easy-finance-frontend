@@ -98,6 +98,8 @@ export interface BalanceView {
   loanProceeds: number | null;
   moneyLent: number | null;
   collections: number | null;
+  /** EF-11: base del pasivo de tarjeta (`ALL_CARD_CHARGES`: todos los cargos no cancelados, sin importar su estado de pago). */
+  cardLiabilityBasis?: string;
 }
 
 export interface LedgerEntry {
@@ -188,6 +190,8 @@ export interface LiquidityView {
   liabilityTotal: number;
   /** Liquidez menos deuda de tarjetas. (`financialNetPosition` del backend está deprecado y no se usa.) */
   liquidNetPosition: number;
+  /** EF-11: base del pasivo de tarjeta (`ALL_CARD_CHARGES`). */
+  cardLiabilityBasis?: string;
   unassigned: UnassignedView;
   unassignedCardCharges: UnassignedView | null;
   completeness: Completeness;

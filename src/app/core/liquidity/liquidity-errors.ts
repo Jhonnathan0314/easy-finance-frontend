@@ -1,4 +1,5 @@
 import { FOREIGN_ACCOUNT_MESSAGE, GENERIC_ERROR_MESSAGE } from '../../features/debts/interest-only/interest-only-errors';
+import { LINK_REFERENCED_BY_CARD_MESSAGE, RECORD_REFERENCED_BY_CARD_MESSAGE, linkReferencedMessage } from '../cards/cards-errors';
 import { RECORD_REFERENCED_BY_FUND_MESSAGE, TRANSFER_REFERENCED_BY_FUND_MESSAGE } from '../funds/funds-errors';
 import { apiErrorCode } from '../../features/debts/reconciliation/reconciliation-messages';
 
@@ -78,6 +79,9 @@ export const LIQUIDITY_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // EF-10: las transferencias y gastos referenciados por fondos no se anulan
   TRANSFER_REFERENCED_BY_FUND: TRANSFER_REFERENCED_BY_FUND_MESSAGE,
   RECORD_REFERENCED_BY_FUND: RECORD_REFERENCED_BY_FUND_MESSAGE,
+  // EF-11: un gasto referenciado por un movimiento de tarjeta no se edita ni se anula
+  RECORD_REFERENCED_BY_CARD: RECORD_REFERENCED_BY_CARD_MESSAGE,
+  PAYMENT_METHOD_LINK_REFERENCED_BY_CARD: LINK_REFERENCED_BY_CARD_MESSAGE,
   INCOME_DESTINATION_BEFORE_OPENING: 'La fecha del ingreso debe ser posterior al saldo de apertura de la cuenta destino. Los ingresos anteriores no se reinterpretan.'
 };
 
@@ -100,6 +104,9 @@ export function liquidityMessage(code: string | null | undefined): string | null
 
 /** Mensaje en español para un error HTTP: por código; si no, por estado HTTP; si no, el texto genérico. */
 export function liquidityErrorMessage(error: unknown, fallback: string = GENERIC_ERROR_MESSAGE): string {
+  if (apiErrorCode(error) === 'PAYMENT_METHOD_LINK_REFERENCED_BY_CARD') {
+    return linkReferencedMessage(error);
+  }
   const mapped = liquidityMessage(apiErrorCode(error));
 
   if (mapped) {

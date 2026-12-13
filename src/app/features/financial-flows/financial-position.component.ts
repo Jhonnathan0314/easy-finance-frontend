@@ -9,6 +9,7 @@ import {
   coverageLabel,
   copText
 } from '../../core/financial-flows/financial-flows.utils';
+import { cardLiabilityBasisLabel } from '../../core/cards/cards.utils';
 import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
 import { FlowNoticesComponent } from './flow-notices.component';
 
@@ -32,7 +33,7 @@ import { FlowNoticesComponent } from './flow-notices.component';
           <div class="figure"><dt>Liquidez</dt><dd data-testid="pos-liquidity">{{ money(p.components.liquidity) }}</dd></div>
           <div class="figure"><dt>Por cobrar (capital)</dt><dd data-testid="pos-receivables">{{ money(p.components.receivablesPrincipal) }}</dd></div>
           <div class="figure liability"><dt>Deudas (capital pendiente)</dt><dd data-testid="pos-debts">{{ money(p.components.debtsPrincipal) }}</dd></div>
-          <div class="figure liability"><dt>Deuda de tarjetas</dt><dd data-testid="pos-cards">{{ money(p.components.cardLiabilities) }}</dd></div>
+          <div class="figure liability"><dt>Deuda de tarjetas</dt><dd data-testid="pos-cards">{{ money(p.components.cardLiabilities) }}</dd>@if (basisLabel(p.cardLiabilityBasis); as basis) { <small data-testid="pos-cards-basis">{{ basis }}.</small> }</div>
           <div class="figure net"><dt>{{ scope }} neto</dt><dd data-testid="pos-net" [class.neg]="(p.financialNetPosition ?? 0) < 0">{{ p.financialNetPosition === null ? 'No calculable' : money(p.financialNetPosition) }}</dd></div>
         </dl>
         @if (p.reconciliationToLiquidity; as b) {
@@ -71,6 +72,7 @@ export class FinancialPositionComponent {
   protected readonly otherLiabilitiesPending = OTHER_LIABILITIES_PENDING_TEXT;
   protected readonly totalPending = TOTAL_NET_WORTH_PENDING_TEXT;
   protected readonly money = copText;
+  protected readonly basisLabel = cardLiabilityBasisLabel;
   protected val(v: number | null): string {
     return v === null ? 'No calculable' : copText(v);
   }

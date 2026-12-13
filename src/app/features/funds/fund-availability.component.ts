@@ -9,6 +9,8 @@ import { FundsStore } from '../../core/funds/funds.store';
 import { RESERVED_NOTICE, copText, todayBogota } from '../../core/funds/funds.utils';
 import { kindLabel } from '../../core/liquidity/liquidity.utils';
 import { AccountStore } from '../../core/state/account.store';
+import { BasisBadgeComponent } from '../cards/card-shared.component';
+import { overdueKindLabel } from '../../core/cards/cards.utils';
 import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.component';
 import { FundWarningsComponent } from './fund-warnings.component';
 import { FUNDS_STYLES } from './funds-styles';
@@ -21,7 +23,7 @@ import { FUNDS_STYLES } from './funds-styles';
 @Component({
   selector: 'ef-fund-availability',
   standalone: true,
-  imports: [RouterLink, LiquidityWarningsComponent, FundWarningsComponent],
+  imports: [RouterLink, LiquidityWarningsComponent, FundWarningsComponent, BasisBadgeComponent],
   styles: [FUNDS_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="fa-title" data-testid="availability-page">
@@ -98,6 +100,30 @@ import { FUNDS_STYLES } from './funds-styles';
           </ul>
         </section>
 
+        @if (d.cardObligations; as co) {
+          <section class="panel stack" aria-labelledby="fa-cards-title" data-testid="card-obligations">
+            <h2 id="fa-cards-title">Pagos de tarjeta próximos <ef-basis [basis]="co.basis" /></h2>
+            <p class="info" role="note" data-testid="card-obligations-note">Informativo: las obligaciones de tarjeta <strong>no se restan</strong> de lo reservado ni de lo libre (no hay doble descuento). Es una estimación con aplicación FIFO de pagos no confirmada por el banco.</p>
+            <dl class="summary">
+              <div class="figure"><dt>Pago total facturado y vencido o próximo (30 días) <ef-basis [basis]="co.basis" /></dt><dd data-testid="card-due-total">{{ co.dueTotal != null ? money(co.dueTotal) : 'No calculable' }}</dd></div>
+              <div class="figure"><dt>Pago mínimo <ef-basis basis="DECLARED" /></dt><dd data-testid="card-minimum">{{ co.minimum != null ? money(co.minimum) : 'No declarado' }}</dd>@if (co.minimum == null) { <small>No todas las tarjetas declaran un mínimo.</small> }</div>
+              <div class="figure"><dt>Fecha de pago más próxima <ef-basis [basis]="co.dueDate?.basis" /></dt><dd data-testid="card-due-date">{{ co.dueDate?.date ?? 'No estimable' }}</dd></div>
+              <div class="figure net"><dt>Libre tras pagos de tarjeta (informativo)</dt><dd data-testid="free-after-card-due" [class.neg]="(d.freeAfterCardDue ?? 0) < 0">{{ d.freeAfterCardDue != null ? money(d.freeAfterCardDue) : 'No calculable' }}</dd><small>Disponible para gastar − pago total de tarjetas.</small></div>
+            </dl>
+            @if (co.cards?.length) {
+              <ul class="plain" data-testid="card-obligation-lines">
+                @for (c of co.cards ?? []; track c.cardFinancialAccountId) {
+                  <li [attr.data-testid]="'card-line-' + c.cardFinancialAccountId">
+                    {{ store.financialAccountName(c.cardFinancialAccountId) }}: {{ c.dueTotal != null ? money(c.dueTotal) : 'No calculable' }}
+                    · mínimo {{ c.minimumKnown ? 'declarado' : 'no declarado' }}@if (overdueLabel(c.overdueKind); as o) { · <span class="badge warn">{{ o }}</span> }
+                  </li>
+                }
+              </ul>
+            }
+            <a [routerLink]="['/app/accounts', accountId(), 'cards']" data-testid="card-obligations-link">Ver tarjetas</a>
+          </section>
+        }
+
         @if (d.availability !== 'NOT_AVAILABLE' && d.byAccount.length) {
           <section class="panel stack" aria-labelledby="fa-acc-title" data-testid="by-account">
             <h2 id="fa-acc-title">Por cuenta financiera</h2>
@@ -138,6 +164,7 @@ export class FundAvailabilityComponent {
   readonly error = signal<string | null>(null);
   protected readonly money = copText;
   protected readonly kind = kindLabel;
+  protected readonly overdueLabel = overdueKindLabel;
   /** ADMIN elige participante; MEMBER solo puede verse a sí mismo. */
   protected readonly effectiveParticipant = computed(() => (this.store.isAdmin() ? this.participantId() ?? this.store.activeMembers()[0]?.participantId ?? this.store.participantId() : this.store.participantId()));
 

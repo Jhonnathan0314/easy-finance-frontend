@@ -154,6 +154,7 @@ describe('FinancialFlowsPageComponent (EF-09)', () => {
     expect(q('pos-receivables')?.textContent).toContain('700.000');
     expect(q('pos-debts')?.textContent).toContain('248.000.000');
     expect(q('pos-cards')?.textContent).toContain('300.000');
+    expect(q('pos-cards-basis')?.textContent).toContain('todos los cargos de tarjeta');
     expect(q('pos-net')?.textContent).toContain('244.600.000');
     expect(q('pos-other-assets')?.textContent?.trim()).toBe('Otros activos: pendiente de EF-12');
     expect(q('pos-total-networth')?.textContent?.trim()).toBe('Patrimonio total: pendiente de EF-12');

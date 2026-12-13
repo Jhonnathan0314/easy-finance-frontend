@@ -53,6 +53,14 @@ export interface FundHeld {
   reconciliation?: FundReconciliation;
 }
 
+/** EF-11: reserva informativa del fondo vinculado a una tarjeta; `suggested = max(due − balance, 0)`. Nada se mueve. */
+export interface CardPaymentReserve {
+  due?: number;
+  balance?: number;
+  suggested?: number;
+  basis: 'CALCULATED' | 'DECLARED' | 'ESTIMATED' | string;
+}
+
 export interface FundView {
   id: number;
   name: string;
@@ -64,6 +72,9 @@ export interface FundView {
   version: number;
   renewalCount: number;
   heldFinancialAccountId?: number;
+  /** EF-11: tarjeta de crédito cuyo pago reserva este fondo. */
+  cardFinancialAccountId?: number;
+  cardPaymentReserve?: CardPaymentReserve;
   target?: FundTarget;
   balance: number;
   declaredOpeningBalance?: number;
@@ -93,6 +104,8 @@ export interface FundMovementView {
   status: 'ACTIVE' | 'CANCELLED';
   cancelReason?: string;
   replacesMovementId?: number;
+  /** EF-11: retiro que financia el pago de la tarjeta (transferencia `LIABILITY_PAYMENT`). */
+  cardPaymentTransferId?: number;
   createdAt?: string;
 }
 
@@ -160,6 +173,22 @@ export interface FundAccountAvailability {
   availableToSpend: number;
 }
 
+export interface CardObligationLine {
+  cardFinancialAccountId: number;
+  dueTotal?: number;
+  minimumKnown: boolean;
+  overdueKind?: string;
+}
+
+/** EF-11: obligaciones de tarjeta. INFORMATIVO: nunca se resta de lo reservado ni de lo libre. */
+export interface CardObligationsView {
+  dueTotal?: number;
+  minimum?: number;
+  basis: string;
+  dueDate?: { date?: string; basis: string };
+  cards?: CardObligationLine[];
+}
+
 export interface FundAvailabilityView {
   asOf: string;
   scope: 'FAMILY' | 'INDIVIDUAL' | string;
@@ -177,6 +206,10 @@ export interface FundAvailabilityView {
   completeness?: string;
   limitations?: FundWarning[];
   dataWarnings?: FundWarning[];
+  /** EF-11 (informativo): obligaciones de pago de tarjetas. */
+  cardObligations?: CardObligationsView;
+  /** EF-11 (informativo): disponible para gastar − obligaciones de tarjeta; ausente con `availability = NOT_AVAILABLE`. */
+  freeAfterCardDue?: number;
 }
 
 export interface FundExpenseCoverageLine {
@@ -222,6 +255,9 @@ export interface UpdateFundRequest {
   expectedAmount?: number | null;
   recurrenceMonths?: number | null;
   clearTarget?: boolean | null;
+  /** EF-11: vincula el fondo a una tarjeta (reserva de pago). */
+  cardFinancialAccountId?: number | null;
+  clearCardFinancialAccount?: boolean | null;
 }
 
 export interface RenewFundRequest {
@@ -243,6 +279,8 @@ export interface RegisterFundMovementRequest {
   expenseId?: number | null;
   participantId?: number | null;
   reason?: string | null;
+  /** EF-11: solo retiros; transferencia `LIABILITY_PAYMENT` ACTIVA hacia la tarjeta del fondo. */
+  cardPaymentTransferId?: number | null;
   idempotencyKey: string;
 }
 
@@ -255,6 +293,24 @@ export interface FundEligibleTransfer {
   fromFinancialAccountId?: number;
   fromFinancialAccountName?: string;
   description?: string;
+}
+
+export interface FundEligibleCardPayment {
+  transferId: number;
+  date: string;
+  amount: number;
+  referenced: number;
+  remaining: number;
+  fromFinancialAccountId?: number;
+  fromFinancialAccountName?: string;
+  description?: string;
+}
+
+export interface FundEligibleCardPaymentsView {
+  fundId: number;
+  cardFinancialAccountId?: number;
+  replacingMovementId?: number;
+  payments: FundEligibleCardPayment[];
 }
 
 export interface FundEligibleTransfersView {

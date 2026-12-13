@@ -55,6 +55,11 @@ describe('LiquidityPageComponent (EF-08)', () => {
     expect(q('liability-total')?.parentElement?.textContent).toContain('no se suma a la liquidez');
   });
 
+  it('EF-11: labels the card liability with its basis (all card charges regardless of payment state)', () => {
+    setup();
+    expect(q('liability-basis')?.textContent).toContain('todos los cargos de tarjeta no cancelados');
+  });
+
   it('shows the Hogar block separately from accounts with an owner', () => {
     setup();
     expect(q('household-block')?.textContent).toContain('Caja hogar');

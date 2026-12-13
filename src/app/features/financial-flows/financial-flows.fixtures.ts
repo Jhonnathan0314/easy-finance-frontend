@@ -70,6 +70,7 @@ export function positionView(partial: Partial<FinancialPositionView> = {}): Fina
     asOf: '2026-12-12',
     scope: 'FINANCIAL',
     components: { liquidity: 3_000_000, receivablesPrincipal: 700_000, debtsPrincipal: 248_000_000, cardLiabilities: 300_000, otherAssets: null, otherLiabilities: null },
+    cardLiabilityBasis: 'ALL_CARD_CHARGES',
     financialNetPosition: -244_600_000,
     reconciliationToLiquidity: { liquidity: 3_000_000, cardLiabilities: 300_000, liquidNetPosition: 2_700_000, receivablesPrincipal: 700_000, debtsPrincipal: 248_000_000, financialNetPosition: -244_600_000, formula: 'liquidNetPosition + receivablesPrincipal - debtsPrincipal' },
     totalNetWorth: null,

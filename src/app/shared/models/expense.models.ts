@@ -140,6 +140,8 @@ export interface CreditCardClosingPreviewResponseDto {
   totalCount: number;
   byCategory: CreditCardClosingCategoryItemDto[];
   expenses: ExpenseResponseDto[];
+  /** EF-11: códigos de aviso (p. ej. `CLOSING_OVERLAPS_STATEMENT`); el cierre no cambia por ellos. Ausente = sin avisos. */
+  warnings?: string[];
 }
 
 export interface CreditCardClosingResultResponseDto {
@@ -149,6 +151,8 @@ export interface CreditCardClosingResultResponseDto {
   totalAmount: number;
   updatedCount: number;
   targetState?: ClosingTargetState;
+  /** EF-11: códigos de aviso (p. ej. `CLOSING_OVERLAPS_STATEMENT`). */
+  warnings?: string[];
 }
 
 /** EF-04: capital pendiente/original y porcentaje amortizado, solo con datos consistentes y capital original > 0. */

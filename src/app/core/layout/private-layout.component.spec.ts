@@ -7,7 +7,7 @@ import { AuthService } from '../auth/auth.service';
 import { AuthStore } from '../auth/auth.store';
 import { AccountStore } from '../state/account.store';
 import { GlobalErrorStore } from '../state/global-error.store';
-import { PrivateLayoutComponent } from './private-layout.component';
+import { PrivateLayoutComponent, isHandledByCardsPage } from './private-layout.component';
 
 describe('PrivateLayoutComponent', () => {
   let fixture: ComponentFixture<PrivateLayoutComponent>;
@@ -134,6 +134,21 @@ describe('PrivateLayoutComponent', () => {
 
     expect(link).toBeDefined();
     expect(link?.getAttribute('href')).toBe('/app/accounts/1/liquidity');
+  });
+
+  it('EF-11: shows the Tarjetas menu entry pointing at the selected account cards page', () => {
+    const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Tarjetas');
+
+    expect(link).toBeDefined();
+    expect(link?.getAttribute('href')).toBe('/app/accounts/1/cards');
+  });
+
+  it('EF-11: card errors are handled in their own page and translated in the global banner', () => {
+    expect(isHandledByCardsPage('/api/v1/accounts/1/card-accounts/13/statements', '/app/accounts/1/cards/13')).toBeTrue();
+    expect(isHandledByCardsPage('/api/v1/accounts/1/card-accounts/13/statements', '/app/accounts/1/expenses')).toBeFalse();
+    const banner = (error: { code: string; message: string; path: string }) => (fixture.componentInstance as unknown as { bannerMessage(e: typeof error): string }).bannerMessage(error);
+    expect(banner({ code: 'CARD_ACCOUNT_NOT_ALLOWED', message: 'English', path: '/api/v1/accounts/1/card-accounts/13/movements' })).toContain('titular de la tarjeta');
+    expect(banner({ code: 'RECORD_REFERENCED_BY_CARD', message: 'English', path: '/api/v1/accounts/1/expenses/5' })).toContain('movimiento de tarjeta');
   });
 
   it('shows the Fondos menu entry pointing at the selected account funds page', () => {
