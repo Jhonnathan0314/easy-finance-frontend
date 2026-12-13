@@ -23,6 +23,8 @@ export interface ProjectSummary {
   balanceToCommit: number;
   overspent: number;
   variancePercent: number;
+  capitalPaid: number;
+  capitalPending: number;
 }
 
 export interface ProjectDetail {
@@ -57,5 +59,26 @@ export interface ProjectExpenseAllocationRequest {
   stageId?: number | null;
   budgetLineId?: number | null;
   reason?: string | null;
+  idempotencyKey: string;
+}
+
+export interface ProjectCommitmentRequest {
+  description: string;
+  expectedAmount: number;
+  expectedDate?: string | null;
+  stageId?: number | null;
+  budgetLineId?: number | null;
+  idempotencyKey: string;
+}
+
+export interface ProjectCommitmentRealizationRequest {
+  expenseId: number;
+  amount: number;
+  idempotencyKey: string;
+}
+
+export interface ProjectBudgetRevisionRequest {
+  plannedAmount: number;
+  reason: string;
   idempotencyKey: string;
 }
