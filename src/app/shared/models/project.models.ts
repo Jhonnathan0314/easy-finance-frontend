@@ -53,6 +53,16 @@ export interface ProjectBudgetLineRequest {
   idempotencyKey: string;
 }
 
+export interface ProjectStageRequest {
+  name: string;
+  sequenceNumber: number;
+  plannedStartDate?: string | null;
+  plannedEndDate?: string | null;
+  idempotencyKey: string;
+}
+
+export interface ProjectAssociationCancelRequest { reason: string; }
+
 export interface ProjectExpenseAllocationRequest {
   expenseId: number;
   amount: number;
@@ -77,8 +87,23 @@ export interface ProjectCommitmentRealizationRequest {
   idempotencyKey: string;
 }
 
+export interface ProjectFinancingRequest { sourceKind: 'OWN_FUNDS' | 'FUND' | 'DEBT'; fundId?: number | null; debtId?: number | null; plannedAmount: number; idempotencyKey: string; }
+export interface ProjectAssetLinkRequest { stageId?: number | null; assetId: number; role: 'TARGET' | 'RELATED' | 'IMPROVEMENT'; reason?: string | null; idempotencyKey: string; }
+
 export interface ProjectBudgetRevisionRequest {
   plannedAmount: number;
   reason: string;
   idempotencyKey: string;
+}
+
+export type ProjectRow = Record<string, unknown>;
+
+export interface ProjectWorkspace {
+  stages: ProjectRow[];
+  budgetLines: ProjectRow[];
+  allocations: ProjectRow[];
+  commitments: ProjectRow[];
+  financing: ProjectRow[];
+  assets: ProjectRow[];
+  deviations: ProjectRow[];
 }
