@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -20,20 +20,20 @@ export class ApiClient {
     return this.http.get(this.url(path), { responseType: 'blob' });
   }
 
-  post<TResponse, TBody = unknown>(path: string, body: TBody, options?: { withCredentials?: boolean }): Observable<TResponse> {
+  post<TResponse, TBody = unknown>(path: string, body: TBody, options?: { withCredentials?: boolean; headers?: HttpHeaders }): Observable<TResponse> {
     return this.http.post<TResponse>(this.url(path), body, options);
   }
 
-  put<TResponse, TBody = unknown>(path: string, body: TBody): Observable<TResponse> {
-    return this.http.put<TResponse>(this.url(path), body);
+  put<TResponse, TBody = unknown>(path: string, body: TBody, options?: { headers?: HttpHeaders }): Observable<TResponse> {
+    return this.http.put<TResponse>(this.url(path), body, options);
   }
 
-  patch<TResponse, TBody = unknown>(path: string, body: TBody): Observable<TResponse> {
-    return this.http.patch<TResponse>(this.url(path), body);
+  patch<TResponse, TBody = unknown>(path: string, body: TBody, options?: { headers?: HttpHeaders }): Observable<TResponse> {
+    return this.http.patch<TResponse>(this.url(path), body, options);
   }
 
-  delete<T>(path: string): Observable<T> {
-    return this.http.delete<T>(this.url(path));
+  delete<T>(path: string, options?: { headers?: HttpHeaders }): Observable<T> {
+    return this.http.delete<T>(this.url(path), options);
   }
 
   private url(path: string): string {
