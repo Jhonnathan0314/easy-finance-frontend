@@ -46,6 +46,7 @@ import { AccountStore } from '../../core/state/account.store';
       <p class="audit-status" aria-live="polite">
         @if (loading()) { Actualizando auditoría… }
       </p>
+      @if (validationError()) { <p class="error" role="alert">{{ validationError() }}</p> }
       @if (error()) { <p class="error" role="alert">No se pudo consultar la auditoría. <button type="button" (click)="reload()">Reintentar</button></p> }
 
       @if (page(); as result) {
@@ -85,10 +86,12 @@ export class AuditPageComponent {
   private readonly accountStore = inject(AccountStore);
   private readonly api = inject(AuditApiService);
   private requestSequence = 0;
+  private failedPage: number | null = null;
 
   readonly page = signal<AuditEventPage | null>(null);
   readonly loading = signal(false);
   readonly error = signal(false);
+  readonly validationError = signal<string | null>(null);
 
   readonly draftEventType = signal('');
   readonly draftAggregateType = signal('');
@@ -107,7 +110,7 @@ export class AuditPageComponent {
       const accountId = this.accountStore.selectedAccountId();
       // load() reads page, filters and loading signals. Keep those reads out of this effect;
       // otherwise every response/page transition would schedule another HTTP request.
-      untracked(() => { if (accountId) this.load(0); });
+      untracked(() => this.accountChanged(accountId));
     });
   }
 
@@ -115,6 +118,7 @@ export class AuditPageComponent {
     const accountId = this.accountStore.selectedAccountId();
     if (!accountId) return;
     const sequence = ++this.requestSequence;
+    this.failedPage = null;
     this.loading.set(true);
     this.error.set(false);
     this.api.list(accountId, { ...this.appliedFilters(), page: pageNumber, size: 25 }).pipe(take(1)).subscribe({
@@ -122,18 +126,26 @@ export class AuditPageComponent {
         if (sequence !== this.requestSequence) return;
         this.page.set(result);
         this.loading.set(false);
+        this.failedPage = null;
       },
       error: () => {
         if (sequence !== this.requestSequence) return;
         this.error.set(true);
         this.loading.set(false);
+        this.failedPage = pageNumber;
       }
     });
   }
 
   applyFilters(event: Event): void {
     event.preventDefault();
-    this.appliedFilters.set(this.filtersFromDraft());
+    const filters = this.filtersFromDraft();
+    if (typeof filters === 'string') {
+      this.validationError.set(filters);
+      return;
+    }
+    this.validationError.set(null);
+    this.appliedFilters.set(filters);
     this.load(0);
   }
 
@@ -148,10 +160,11 @@ export class AuditPageComponent {
     this.draftToDate.set('');
     this.draftToTime.set('');
     this.appliedFilters.set({});
+    this.validationError.set(null);
     this.load(0);
   }
 
-  reload(): void { this.load(this.page()?.page ?? 0); }
+  reload(): void { this.load(this.failedPage ?? this.page()?.page ?? 0); }
 
   go(pageNumber: number): void { this.load(pageNumber); }
 
@@ -161,7 +174,9 @@ export class AuditPageComponent {
     return JSON.stringify({ before: event.previousState, after: event.newState });
   }
 
-  private filtersFromDraft(): AuditEventFilters {
+  private filtersFromDraft(): AuditEventFilters | string {
+    const validation = this.validateDraft();
+    if (validation) return validation;
     return {
       eventType: this.optionalText(this.draftEventType()),
       aggregateType: this.optionalText(this.draftAggregateType()),
@@ -181,8 +196,7 @@ export class AuditPageComponent {
   private optionalNumber(value: string): number | undefined {
     const normalized = value.trim();
     if (!normalized) return undefined;
-    const parsed = Number(normalized);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+    return Number(normalized);
   }
 
   /** Converts the Easy Finance local display (America/Bogota) to an ISO instant for Spring. */
@@ -200,5 +214,65 @@ export class AuditPageComponent {
       return `${next.getUTCFullYear()}-${nextMonth}-${nextDay}T00:00:00-05:00`;
     }
     return `${year}-${month}-${day}T${time || '00:00'}:00-05:00`;
+  }
+
+  private accountChanged(accountId: number | null): void {
+    this.requestSequence++;
+    this.failedPage = null;
+    this.page.set(null);
+    this.loading.set(false);
+    this.error.set(false);
+    if (accountId) this.load(0);
+  }
+
+  private validateDraft(): string | null {
+    const numericFields: Array<[string, string]> = [
+      ['ID del agregado', this.draftAggregateId()],
+      ['ID del actor', this.draftActorUserId()]
+    ];
+    for (const [label, value] of numericFields) {
+      if (value.trim() && (!/^\d+$/.test(value.trim()) || Number(value) <= 0)) {
+        return `${label} debe ser un entero positivo.`;
+      }
+    }
+
+    const dates: Array<[string, string]> = [
+      ['Desde', this.draftFromDate()],
+      ['Hasta', this.draftToDate()]
+    ];
+    for (const [label, value] of dates) {
+      if (value.trim() && !this.isRealDate(value.trim())) {
+        return `${label}: usa una fecha real con formato dd/MM/yyyy.`;
+      }
+    }
+
+    const times: Array<[string, string, string]> = [
+      ['Desde', this.draftFromDate(), this.draftFromTime()],
+      ['Hasta', this.draftToDate(), this.draftToTime()]
+    ];
+    for (const [label, date, time] of times) {
+      if (time.trim() && !date.trim()) return `${label}: la hora requiere una fecha.`;
+      if (time.trim() && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) {
+        return `${label}: usa una hora válida con formato HH:mm.`;
+      }
+    }
+
+    const from = this.toInstant(this.draftFromDate(), this.draftFromTime(), false);
+    const to = this.toInstant(this.draftToDate(), this.draftToTime(), true);
+    if (from && to && new Date(from).getTime() >= new Date(to).getTime()) {
+      return 'El rango de fechas es inválido: Desde debe ser anterior a Hasta.';
+    }
+    return null;
+  }
+
+  private isRealDate(value: string): boolean {
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+    if (!match) return false;
+    const [, dayText, monthText, yearText] = match;
+    const day = Number(dayText);
+    const month = Number(monthText);
+    const year = Number(yearText);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
   }
 }
