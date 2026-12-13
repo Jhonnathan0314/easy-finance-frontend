@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, finalize, tap } from 'rxjs';
+import { Observable, catchError, finalize, tap, throwError } from 'rxjs';
 
 import { ProjectsApiService } from './projects-api.service';
 import { CreateProjectRequest, ProjectDetail, ProjectView } from '../../shared/models';
@@ -14,7 +14,11 @@ export class ProjectsStore {
 
   load(accountId: number): Observable<ProjectView[]> {
     this.loading.set(true); this.error.set(null);
-    return this.api.list(accountId).pipe(tap((items) => this.projects.set(items)), finalize(() => this.loading.set(false)));
+    return this.api.list(accountId).pipe(
+      tap((items) => this.projects.set(items)),
+      catchError((error: unknown) => { this.error.set(error); return throwError(() => error); }),
+      finalize(() => this.loading.set(false))
+    );
   }
   open(accountId: number, projectId: number): Observable<ProjectDetail> {
     this.loading.set(true); this.error.set(null);

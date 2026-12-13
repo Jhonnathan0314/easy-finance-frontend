@@ -20,8 +20,9 @@ import { money } from '../../core/assets/assets.utils';
           <div class="actions"><button class="button btn-success" type="submit" [disabled]="store.loading()">Crear proyecto</button></div>
         </form>
       </section>
+      @if (store.error()) { <p class="error" role="alert">No se pudieron cargar los proyectos. Intenta nuevamente.</p> }
       @if (store.loading() && store.projects().length === 0) { <p class="meta">Cargando proyectos…</p> }
-      @if (!store.loading() && store.projects().length === 0) { <section class="panel"><h2>Aún no hay proyectos</h2><p class="meta">Crea un proyecto para controlar su presupuesto sin crear gastos paralelos.</p></section> }
+      @if (!store.loading() && !store.error() && store.projects().length === 0) { <section class="panel"><h2>Aún no hay proyectos</h2><p class="meta">Crea un proyecto para controlar su presupuesto sin crear gastos paralelos.</p></section> }
       @if (store.projects().length > 0) {
         <div class="table-wrap"><table data-testid="projects-table"><thead><tr><th>Proyecto</th><th>Estado</th><th>Fechas</th><th class="num">Ejecutado</th><th class="num">Comprometido</th><th class="num">Saldo por comprometer</th></tr></thead>
           <tbody>@for (p of store.projects(); track p.id) { <tr><th><a [routerLink]="[p.id]">{{ p.name }}</a></th><td>{{ p.state }}</td><td>{{ p.plannedStartDate || '—' }} → {{ p.plannedEndDate || '—' }}</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>}</tbody>
