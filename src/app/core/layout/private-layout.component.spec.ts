@@ -158,6 +158,20 @@ describe('PrivateLayoutComponent', () => {
     expect(link?.getAttribute('href')).toBe('/app/accounts/1/funds');
   });
 
+  it('shows the Activos and Patrimonio menu entries pointing at the selected account', () => {
+    const links = Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[];
+
+    expect(links.find((item) => item.textContent?.trim() === 'Activos')?.getAttribute('href')).toBe('/app/accounts/1/assets');
+    expect(links.find((item) => item.textContent?.trim() === 'Patrimonio')?.getAttribute('href')).toBe('/app/accounts/1/net-worth');
+  });
+
+  it('translates EF-12 errors in the global banner (record referenced by an asset)', () => {
+    const banner = (error: { code: string; message: string; path: string }) => (fixture.componentInstance as unknown as { bannerMessage(e: typeof error): string }).bannerMessage(error);
+
+    expect(banner({ code: 'RECORD_REFERENCED_BY_ASSET', message: 'English', path: '/api/v1/accounts/1/incomes/5' })).toContain('activo');
+    expect(banner({ code: 'ASSET_HAS_ACTIVE_DISPOSAL', message: 'English', path: '/api/v1/accounts/1/assets/3/valuations/2/cancel' })).toContain('venta vigente');
+  });
+
   it('shows the Flujos financieros menu entry pointing at the selected account financial-flows page', () => {
     const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Flujos financieros');
 

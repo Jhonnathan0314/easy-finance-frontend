@@ -10,9 +10,12 @@ export { copText };
 
 /** Rótulo obligatorio: EF-09 mide SIEMPRE el patrimonio financiero, nunca el patrimonio total. */
 export const NET_WORTH_SCOPE_LABEL = 'Patrimonio financiero';
-export const TOTAL_NET_WORTH_PENDING_TEXT = 'Patrimonio total: pendiente de EF-12';
-export const OTHER_ASSETS_PENDING_TEXT = 'Otros activos: pendiente de EF-12';
-export const OTHER_LIABILITIES_PENDING_TEXT = 'Otros pasivos: pendiente de EF-12';
+export const TOTAL_NET_WORTH_PENDING_TEXT = 'Patrimonio total: pendiente de registrar activos (consúltalo en Patrimonio)';
+export const OTHER_ASSETS_PENDING_TEXT = 'Otros activos: pendiente de registrar activos';
+export const OTHER_LIABILITIES_PENDING_TEXT = 'Otros pasivos: no modelados por diseño';
+export const OTHER_LIABILITIES_BASIS_NOTE = '(no modelados por diseño)';
+export const CAPITALIZED_INVESTMENT_NOTE = 'Inversión capitalizada en activos: dinero que pasó a un activo (adquisición o mejora). No es consumo.';
+export const ASSET_DISPOSAL_PROCEEDS_NOTE = 'Recibido por venta de activos: ya no cuenta como ingreso operativo.';
 
 export const WITHHELD_INTEREST_NOTE =
   'El interés retenido es informativo: el ingreso registrado ya viene neto de ese descuento, por eso no se descuenta dos veces del resultado económico.';
@@ -20,9 +23,9 @@ export const WITHHELD_INTEREST_NOTE =
 /** Avisos estructurales (qué no cubre el modelo por diseño). */
 export const STRUCTURAL_WARNING_TEXTS: Readonly<Record<string, string>> = {
   NON_FINANCIAL_ASSETS_NOT_INCLUDED_EF12:
-    'Esta cifra es de patrimonio financiero: no incluye activos no financieros (vivienda, lote, vehículo). Una deuda como la hipoteca se resta sin su activo hasta EF-12, así que la variación puede verse negativa de forma estructural.',
+    'Esta cifra es de patrimonio financiero y aún no hay activos no financieros registrados (vivienda, lote, vehículo): pendiente de registrar activos en Activos. Una deuda como la hipoteca se resta sin su activo hasta que lo registres, así que la variación puede verse negativa de forma estructural.',
   CONSUMPTION_MAY_INCLUDE_ASSET_ACQUISITIONS_EF12:
-    'El consumo puede incluir compras de activos (por ejemplo vivienda o vehículo): hasta EF-12 no se separan de los gastos de consumo.'
+    'El consumo puede incluir compras de activos (por ejemplo vivienda o vehículo) aún sin clasificar: pendiente de clasificar adquisiciones. Clasifícalas como adquisición o mejora en Activos para separarlas del consumo.'
 };
 
 /** Limitaciones de cobertura: motivos concretos por los que `completeness` es PARTIAL. */
@@ -142,6 +145,7 @@ export const BRIDGE_LABELS: Readonly<Record<string, string>> = {
   PRINCIPAL_REPAYMENTS: '− Capital de deudas pagado (amortización: pasivo, no consumo)',
   MONEY_LENT_AS_EXPENSE: '− Gastos que son dinero prestado (referencia verificada)',
   WITHHELD_INTEREST: '+ Interés retenido antes de recibir el ingreso (costo financiero sin caja)',
+  ASSET_CAPITALIZED: '− Compras de activos capitalizadas (adquisición o mejora: inversión, no consumo)',
   ECONOMIC_CONSUMPTION: '= Consumo económico'
 };
 

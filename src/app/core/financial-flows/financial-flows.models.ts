@@ -12,6 +12,8 @@ export interface FinancialCost {
 
 /** total = nonFinancial + financialCost.paid + financialCost.withheld; monetaryTotal = total - withheld. */
 export interface FlowConsumption {
+  /** EF-12 (aditivo, forma asumida): inversión capitalizada en activos; el consumo ya la excluye. */
+  capitalizedInvestment?: number | null;
   nonFinancial: number;
   financialCost: FinancialCost;
   total: number;
@@ -19,6 +21,8 @@ export interface FlowConsumption {
 }
 
 export interface FlowIncome {
+  /** EF-12 (aditivo, forma asumida): recibido por venta de activos; ya no es ingreso operativo. */
+  assetDisposalProceeds?: number | null;
   operating: number;
   financial: number;
   total: number;
@@ -90,6 +94,9 @@ export interface FlowPeriodInfo {
 }
 
 export interface PeriodFlows {
+  /** EF-12 (aditivos, forma asumida a nivel de período; también se acepta dentro de consumption/income). */
+  capitalizedInvestment?: number | null;
+  assetDisposalProceeds?: number | null;
   period: FlowPeriodInfo | null;
   consumption: FlowConsumption;
   income: FlowIncome;
@@ -120,7 +127,7 @@ export interface FinancialFlowsView {
   groupBy: FlowsGroupBy | string;
   periodType: string | null;
   scope: 'FINANCIAL' | string;
-  /** Siempre null hasta EF-12. */
+  /** Patrimonio total (EF-12) cuando es calculable; si no, null. */
   totalNetWorth: number | null;
   periods: PeriodFlows[];
   total: PeriodFlows;
@@ -146,9 +153,10 @@ export interface PositionComponents {
   receivablesPrincipal: number | null;
   debtsPrincipal: number | null;
   cardLiabilities: number | null;
-  /** null = pendiente EF-12. */
+  /** Activos no financieros (EF-12) cuando existen; null = pendiente de registrar activos. */
   otherAssets: number | null;
   otherLiabilities: number | null;
+  otherLiabilitiesBasis?: string | null;
 }
 
 export interface PositionCoverage {

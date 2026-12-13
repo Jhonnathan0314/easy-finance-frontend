@@ -13,3 +13,4 @@ export * from './period.models';
 export * from './personal-note.models';
 export * from './reconciliation.models';
 export * from './receivable.models';
+export * from './asset.models';

@@ -84,11 +84,11 @@ describe('FinancialFlowsPageComponent (EF-09)', () => {
     expect(q('cash-net')).toBeNull();
   });
 
-  it('labels the net worth variation as FINANCIAL, shows both methods, the explained difference and «Patrimonio total: pendiente de EF-12»', () => {
+  it('labels the net worth variation as FINANCIAL, shows both methods, the explained difference and «Patrimonio total: pendiente de registrar activos»', () => {
     setup();
     expect(q('networth-scope')?.textContent).toContain('Patrimonio financiero');
     expect(q('networth-scope')?.textContent).toContain('No es el patrimonio total');
-    expect(q('total-networth-pending')?.textContent?.trim()).toBe('Patrimonio total: pendiente de EF-12');
+    expect(q('total-networth-pending')?.textContent?.trim()).toContain('Patrimonio total: pendiente de registrar activos');
     expect(q('byflows-total')?.textContent).toContain('690.000');
     expect(q('snapshot-start')?.textContent).toContain('5.000.000');
     expect(q('snapshot-end')?.textContent).toContain('4.300.000');
@@ -108,8 +108,8 @@ describe('FinancialFlowsPageComponent (EF-09)', () => {
 
   it('shows both structural warnings in Spanish on every response', () => {
     setup();
-    expect(q('structural-NON_FINANCIAL_ASSETS_NOT_INCLUDED_EF12')?.textContent).toContain('no incluye activos no financieros');
-    expect(q('structural-CONSUMPTION_MAY_INCLUDE_ASSET_ACQUISITIONS_EF12')?.textContent).toContain('puede incluir compras de activos');
+    expect(q('structural-NON_FINANCIAL_ASSETS_NOT_INCLUDED_EF12')?.textContent).toContain('pendiente de registrar activos');
+    expect(q('structural-CONSUMPTION_MAY_INCLUDE_ASSET_ACQUISITIONS_EF12')?.textContent).toContain('pendiente de clasificar adquisiciones');
     expect(q('notice-structural')?.textContent).toContain('patrimonio financiero');
   });
 
@@ -148,7 +148,7 @@ describe('FinancialFlowsPageComponent (EF-09)', () => {
     expect(q('coverage-cash')?.textContent).toContain('2026-12-01');
   });
 
-  it('renders the financial position with otherAssets «pendiente EF-12», limitations and structural warning', () => {
+  it('renders the financial position with otherAssets «pendiente de registrar activos», limitations and structural warning', () => {
     setup();
     expect(q('pos-liquidity')?.textContent).toContain('3.000.000');
     expect(q('pos-receivables')?.textContent).toContain('700.000');
@@ -156,10 +156,43 @@ describe('FinancialFlowsPageComponent (EF-09)', () => {
     expect(q('pos-cards')?.textContent).toContain('300.000');
     expect(q('pos-cards-basis')?.textContent).toContain('todos los cargos de tarjeta');
     expect(q('pos-net')?.textContent).toContain('244.600.000');
-    expect(q('pos-other-assets')?.textContent?.trim()).toBe('Otros activos: pendiente de EF-12');
-    expect(q('pos-total-networth')?.textContent?.trim()).toBe('Patrimonio total: pendiente de EF-12');
+    expect(q('pos-other-assets')?.textContent?.trim()).toBe('Otros activos: pendiente de registrar activos');
+    expect(q('pos-total-networth')?.textContent?.trim()).toContain('Patrimonio total: pendiente de registrar activos');
     expect(q('financial-position')?.textContent).toContain('Patrimonio financiero');
     expect(q('financial-position')?.textContent).toContain('sin fecha exacta');
+  });
+
+  it('renders the additive EF-12 lines only when present and keeps the existing figures untouched', () => {
+    setup();
+    expect(q('capitalized-investment')).toBeNull();
+    expect(q('asset-disposal-proceeds')).toBeNull();
+    TestBed.resetTestingModule();
+    setup((api) =>
+      api.getFlows.and.returnValue(
+        of(
+          flowsView({
+            total: periodFlows({ capitalizedInvestment: 8_000_000, assetDisposalProceeds: 90_000_000 }),
+            legacyBridge: [{ code: 'ASSET_CAPITALIZED', label: 'x', amount: -8_000_000 }, { code: 'ECONOMIC_CONSUMPTION', label: 'consumo', amount: 480_000 }]
+          })
+        )
+      )
+    );
+    expect(q('capitalized-investment')?.textContent).toContain('8.000.000');
+    expect(q('asset-disposal-proceeds')?.textContent).toContain('90.000.000');
+    expect(q('consumption-total')?.textContent).toContain('480.000');
+    expect(q('income-operating')?.textContent).toContain('1.000.000');
+    expect(q('bridge-ASSET_CAPITALIZED')?.textContent).toContain('Compras de activos capitalizadas');
+  });
+
+  it('renders totalNetWorth, otherAssets and the otherLiabilities basis when the position carries them', () => {
+    setup((api) =>
+      api.getPosition.and.returnValue(
+        of(positionView({ totalNetWorth: 500_000_000, components: { ...positionView().components, otherAssets: 250_000_000, otherLiabilities: 0, otherLiabilitiesBasis: 'NOT_MODELED_BY_DESIGN' } }))
+      )
+    );
+    expect(q('pos-other-assets')?.textContent).toContain('250.000.000');
+    expect(q('pos-total-networth')?.textContent).toContain('500.000.000');
+    expect(q('pos-other-liabilities')?.textContent).toContain('no modelados por diseño');
   });
 
   it('shows the by-period breakdown only when the response has periods', () => {

@@ -4,6 +4,8 @@ import { PeriodFlows } from '../../core/financial-flows/financial-flows.models';
 import {
   NET_WORTH_SCOPE_LABEL,
   TOTAL_NET_WORTH_PENDING_TEXT,
+  ASSET_DISPOSAL_PROCEEDS_NOTE,
+  CAPITALIZED_INVESTMENT_NOTE,
   WITHHELD_INTEREST_NOTE,
   copText,
   explanationLabel
@@ -24,6 +26,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
           <div class="figure"><dt>Consumo no financiero</dt><dd data-testid="consumption-nonfinancial">{{ money(d.consumption.nonFinancial) }}</dd></div>
           <div class="figure"><dt>Costo financiero pagado</dt><dd data-testid="cost-paid">{{ money(d.consumption.financialCost.paid) }}</dd><small>Interés que salió de tu dinero.</small></div>
           <div class="figure"><dt>Costo financiero retenido</dt><dd data-testid="cost-withheld">{{ money(d.consumption.financialCost.withheld) }}</dd><small>Interés descontado antes de recibir el ingreso (sin movimiento de dinero).</small></div>
+          @if (capitalized(d) != null) { <div class="figure"><dt>Inversión capitalizada en activos</dt><dd data-testid="capitalized-investment">{{ money(capitalized(d)) }}</dd><small>{{ capitalizedNote }}</small></div> }
           <div class="figure net"><dt>Consumo económico total</dt><dd data-testid="consumption-total">{{ money(d.consumption.total) }}</dd><small>No financiero + costo financiero pagado + retenido.</small></div>
           <div class="figure"><dt>Consumo monetario</dt><dd data-testid="consumption-monetary">{{ money(d.consumption.monetaryTotal) }}</dd><small>Total menos el costo retenido: lo que realmente salió.</small></div>
         </dl>
@@ -32,6 +35,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
         <dl class="summary">
           <div class="figure"><dt>Ingresos operativos</dt><dd data-testid="income-operating">{{ money(d.income.operating) }}</dd><small>Ingresos registrados (ya netos de lo retenido).</small></div>
           <div class="figure"><dt>Ingreso financiero</dt><dd data-testid="income-financial">{{ money(d.income.financial) }}</dd><small>Interés cobrado de dinero prestado.</small></div>
+          @if (disposal(d) != null) { <div class="figure"><dt>Recibido por venta de activos</dt><dd data-testid="asset-disposal-proceeds">{{ money(disposal(d)) }}</dd><small>{{ disposalNote }}</small></div> }
           <div class="figure"><dt>Ingresos totales</dt><dd data-testid="income-total">{{ money(d.income.total) }}</dd></div>
           <div class="figure net"><dt>Resultado económico</dt><dd data-testid="economic-result" [class.neg]="d.economicResult < 0">{{ money(d.economicResult) }}</dd><small>Ingresos totales menos consumo monetario.</small></div>
         </dl>
@@ -120,6 +124,15 @@ export class PeriodFlowsComponent {
   readonly totalNetWorth = input<number | null>(null);
 
   protected readonly withheldNote = WITHHELD_INTEREST_NOTE;
+  protected readonly capitalizedNote = CAPITALIZED_INVESTMENT_NOTE;
+  protected readonly disposalNote = ASSET_DISPOSAL_PROCEEDS_NOTE;
+  /** EF-12 aditivos: solo se muestran si el backend los envía (presencia, no valor). */
+  protected capitalized(d: PeriodFlows): number | null {
+    return d.capitalizedInvestment ?? d.consumption.capitalizedInvestment ?? null;
+  }
+  protected disposal(d: PeriodFlows): number | null {
+    return d.assetDisposalProceeds ?? d.income.assetDisposalProceeds ?? null;
+  }
   protected readonly scopeLabel = NET_WORTH_SCOPE_LABEL;
   protected readonly totalNetWorthPending = TOTAL_NET_WORTH_PENDING_TEXT;
   protected readonly money = copText;
