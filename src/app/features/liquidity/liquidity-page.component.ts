@@ -5,6 +5,7 @@ import { take } from 'rxjs';
 import { LiquidityQuery, LiquidityViewMode, AccountLine } from '../../core/liquidity/liquidity.models';
 import { liquidityErrorMessage } from '../../core/liquidity/liquidity-errors';
 import { LiquidityStore } from '../../core/liquidity/liquidity.store';
+import { cardLiabilityBasisLabel } from '../../core/cards/cards.utils';
 import { copText, kindLabel, ownerLabel, todayBogota, unassignedText } from '../../core/liquidity/liquidity.utils';
 import { PeriodStore } from '../../core/periods/period.store';
 import { AccountStore } from '../../core/state/account.store';
@@ -105,7 +106,7 @@ type DateMode = 'DATE' | 'PERIOD';
         } @else {
           <dl class="summary" data-testid="liquidity-summary">
             <div class="figure"><dt>Liquidez total ({{ data.view === 'FAMILY' ? 'familiar' : 'individual' }})</dt><dd data-testid="liquid-total">{{ money(data.liquidTotal) }}</dd></div>
-            <div class="figure liability"><dt>Deuda de tarjetas de crédito</dt><dd data-testid="liability-total">{{ money(data.liabilityTotal) }}</dd><small>Aparte: no se suma a la liquidez.</small></div>
+            <div class="figure liability"><dt>Deuda de tarjetas de crédito</dt><dd data-testid="liability-total">{{ money(data.liabilityTotal) }}</dd><small>Aparte: no se suma a la liquidez.</small>@if (basisLabel(data.cardLiabilityBasis); as basis) { <small data-testid="liability-basis">{{ basis }}.</small> }</div>
             <div class="figure net"><dt>Liquidez neta (liquidez − tarjetas)</dt><dd data-testid="net-position" [class.neg]="data.liquidNetPosition < 0">{{ money(data.liquidNetPosition) }}</dd><small>No incluye por cobrar ni deudas: el patrimonio financiero está en Flujos financieros.</small></div>
           </dl>
 
@@ -228,6 +229,7 @@ export class LiquidityPageComponent {
 
   protected readonly kind = kindLabel;
   protected readonly money = copText;
+  protected readonly basisLabel = cardLiabilityBasisLabel;
 
   constructor() {
     // Si la cuenta seleccionada cambia, se vuelve a consultar.

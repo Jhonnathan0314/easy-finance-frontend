@@ -4,6 +4,7 @@ import { PeriodLabel, PeriodSelection } from '../../shared/models';
 import { CycleConfigEntry, resolveSelectionPeriod, spanLastPeriods } from '../periods/period-resolver';
 import { copText } from '../liquidity/liquidity.utils';
 import { LiquidityWarning } from '../liquidity/liquidity.models';
+import { CARD_WARNING_TEXTS } from '../cards/cards-errors';
 
 export { copText };
 
@@ -26,6 +27,8 @@ export const STRUCTURAL_WARNING_TEXTS: Readonly<Record<string, string>> = {
 
 /** Limitaciones de cobertura: motivos concretos por los que `completeness` es PARTIAL. */
 export const LIMITATION_TEXTS: Readonly<Record<string, string>> = {
+  // EF-11: limitaciones de cobertura de tarjetas (textos en español por código)
+  ...CARD_WARNING_TEXTS,
   UNASSIGNED_MOVEMENTS: 'Hay movimientos sin cuenta financiera asignada: no entran en los saldos ni en el flujo de caja.',
   ACCOUNT_NOT_INITIALIZED: 'Hay cuentas financieras sin saldo de apertura: su saldo no se puede calcular todavía.',
   UNDATED_FINANCING_MOVEMENTS: 'Hay préstamos o cobros con efecto de caja sin fecha exacta: no se imputan a ningún período ni saldo.',
@@ -35,6 +38,8 @@ export const LIMITATION_TEXTS: Readonly<Record<string, string>> = {
 
 /** Avisos de datos informativos (no degradan la cobertura). */
 export const DATA_WARNING_TEXTS: Readonly<Record<string, string>> = {
+  // EF-11: avisos de datos de tarjetas
+  ...CARD_WARNING_TEXTS,
   HISTORICAL_MOVEMENTS_WITHOUT_CASH_EFFECT:
     'Informativo: hay movimientos históricos sin efecto de caja (por ejemplo una deuda anterior al corte). Se conservan tal como están y no se imputan a la liquidez.',
   UNASSIGNED_MOVEMENTS: 'Hay movimientos sin cuenta asignada.'

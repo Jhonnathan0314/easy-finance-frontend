@@ -53,6 +53,13 @@ export class FundsStore {
     )
   );
 
+  /** EF-11: tarjetas de crédito activas que el usuario puede elegir como destino de pago de un fondo: ADMIN todas; MEMBER solo las suyas. */
+  readonly cardAccounts = computed(() =>
+    this.financialAccounts().filter(
+      (account) => account.status === 'ACTIVE' && account.kind === 'CREDIT_CARD' && (this.isAdmin() || (account.ownerParticipantId != null && account.ownerParticipantId === this.participantId()))
+    )
+  );
+
   canManage(fund: FundView): boolean {
     return canManageFund(this.actor(), fund);
   }

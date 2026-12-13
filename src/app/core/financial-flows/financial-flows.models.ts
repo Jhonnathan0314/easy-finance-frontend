@@ -182,6 +182,8 @@ export interface FinancialPositionView {
   limitations: LiquidityWarning[];
   structuralWarnings: LiquidityWarning[];
   dataWarnings: LiquidityWarning[];
+  /** EF-11: base del pasivo de tarjeta (`ALL_CARD_CHARGES`). */
+  cardLiabilityBasis?: string;
 }
 
 export interface FinancialEventView {

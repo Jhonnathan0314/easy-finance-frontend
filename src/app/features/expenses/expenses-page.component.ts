@@ -8,6 +8,7 @@ import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
 import { ExpensesStore } from '../../core/expenses/expenses.store';
+import { RECORD_REFERENCED_BY_CARD_MESSAGE } from '../../core/cards/cards-errors';
 import { RECORD_REFERENCED_BY_FUND_MESSAGE } from '../../core/funds/funds-errors';
 import { AccountStore } from '../../core/state/account.store';
 import {
@@ -1035,6 +1036,7 @@ export class ExpensesPageComponent implements OnInit {
       EXPENSE_DEBT_PAYMENT_UPDATE_NOT_ALLOWED: 'Este gasto fue generado por un pago de deuda y debe gestionarse desde la deuda asociada.',
       EXPENSE_DEBT_PAYMENT_CANCEL_NOT_ALLOWED: 'Este gasto fue generado por un pago de deuda y debe gestionarse desde la deuda asociada.',
       RECORD_REFERENCED_BY_FUND: RECORD_REFERENCED_BY_FUND_MESSAGE,
+      RECORD_REFERENCED_BY_CARD: RECORD_REFERENCED_BY_CARD_MESSAGE,
       VALIDATION_ERROR: 'Revisa los datos del formulario.'
     };
 

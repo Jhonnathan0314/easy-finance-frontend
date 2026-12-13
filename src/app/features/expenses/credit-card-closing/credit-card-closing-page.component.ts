@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { take } from 'rxjs';
 
+import { cardWarningText } from '../../../core/cards/cards-errors';
 import { CatalogsApiService } from '../../../core/catalogs/catalogs-api.service';
 import { CreditCardClosingStore } from '../../../core/expenses/credit-card-closing.store';
 import { AccountStore } from '../../../core/state/account.store';
@@ -39,6 +40,11 @@ import { MultiSelectDropdownComponent, MultiSelectOption } from '../../../shared
 
         @if (store.result(); as result) {
           <div class="panel success-panel">
+            @if (result.warnings?.length) {
+              <div class="panel warning-panel" role="note" data-testid="closing-result-warnings">
+                @for (code of result.warnings ?? []; track code) { <p [attr.data-testid]="'closing-warning-' + code">{{ warningText(code) }}</p> }
+              </div>
+            }
             <p>
               Se {{ result.targetState === 'IN_POCKET' ? 'pasaron a en bolsillo' : 'marcaron como pagados' }}
               <strong>{{ result.updatedCount }}</strong> gastos por un total de
@@ -102,6 +108,11 @@ import { MultiSelectDropdownComponent, MultiSelectOption } from '../../../shared
                 {{ selectedExpenses().length }} de {{ preview.totalCount }} gastos seleccionados entre {{ preview.from }} y {{ preview.to }}.
               </p>
               <strong class="closing-total">{{ selectedTotal() | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+              @if (preview.warnings?.length) {
+                <div class="panel warning-panel" role="note" data-testid="closing-preview-warnings">
+                  @for (code of preview.warnings ?? []; track code) { <p [attr.data-testid]="'closing-warning-' + code">{{ warningText(code) }}</p> }
+                </div>
+              }
 
               @if (preview.expenses.length) {
                 <div class="table-scroll">
@@ -181,6 +192,7 @@ import { MultiSelectDropdownComponent, MultiSelectOption } from '../../../shared
 })
 export class CreditCardClosingPageComponent implements OnInit {
   protected readonly store = inject(CreditCardClosingStore);
+  protected readonly warningText = cardWarningText;
   protected readonly accountStore = inject(AccountStore);
   private readonly catalogsApi = inject(CatalogsApiService);
   private readonly fb = inject(NonNullableFormBuilder);

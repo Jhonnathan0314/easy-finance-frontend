@@ -61,7 +61,7 @@ export function coverage(partial: Partial<FundExpenseCoverageView> = {}): FundEx
 }
 
 export const FUNDS_API_METHODS = [
-  'list', 'get', 'create', 'update', 'changeState', 'renew', 'targetHistory', 'summary', 'availability', 'listMovements', 'registerMovement', 'cancelMovement', 'replaceMovement', 'eligibleTransfers', 'expenseCoverage'
+  'list', 'get', 'create', 'update', 'changeState', 'renew', 'targetHistory', 'summary', 'availability', 'listMovements', 'registerMovement', 'cancelMovement', 'replaceMovement', 'eligibleTransfers', 'eligibleCardPayments', 'expenseCoverage'
 ] as const;
 
 export function fundsApiSpy(): jasmine.SpyObj<FundsApiService> {
@@ -72,6 +72,7 @@ export function fundsApiSpy(): jasmine.SpyObj<FundsApiService> {
   spy.targetHistory.and.returnValue(of(historyRows));
   spy.listMovements.and.returnValue(of({ content: [movement()], page: 0, size: 50, totalElements: 1, totalPages: 1 }));
   spy.availability.and.returnValue(of(availability()));
+  spy.eligibleCardPayments.and.returnValue(of({ fundId: 1, cardFinancialAccountId: 13, payments: [] }));
   spy.expenseCoverage.and.returnValue(of(coverage()));
   spy.eligibleTransfers.and.returnValue(
     of({ fundId: 1, heldFinancialAccountId: 11, transfers: [{ transferId: 21, date: '2026-12-05', amount: 500_000, referenced: 200_000, remaining: 300_000, fromFinancialAccountId: 12, fromFinancialAccountName: 'Efectivo' }] })

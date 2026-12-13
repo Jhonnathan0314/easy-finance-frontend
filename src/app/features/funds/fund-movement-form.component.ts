@@ -6,7 +6,7 @@ import { take } from 'rxjs';
 import { ExpensesApiService } from '../../core/expenses/expenses-api.service';
 import { FundsApiService } from '../../core/funds/funds-api.service';
 import { fundErrorMessage } from '../../core/funds/funds-errors';
-import { FundEligibleTransfer, FundExpenseCoverageView, FundMovementResult, FundMovementType, FundMovementView, FundView, FundingMode } from '../../core/funds/funds.models';
+import { FundEligibleCardPayment, FundEligibleTransfer, FundExpenseCoverageView, FundMovementResult, FundMovementType, FundMovementView, FundView, FundingMode } from '../../core/funds/funds.models';
 import { FundsStore } from '../../core/funds/funds.store';
 import {
   FUNDING_MODE_LABELS,
@@ -88,6 +88,22 @@ import { FUNDS_STYLES } from './funds-styles';
           </label>
         }
       }
+      @if (form.controls.type.value === 'WITHDRAWAL' && fund().cardFinancialAccountId != null) {
+        <label class="field wide">
+          <span>Pago de tarjeta que financia este retiro (opcional, hacia {{ store.financialAccountName(fund().cardFinancialAccountId) }})</span>
+          <select formControlName="cardPayment" data-testid="movement-card-payment">
+            <option value="">Ninguno: retiro libre</option>
+            @for (p of cardPayments(); track p.payment.transferId) { <option [value]="p.payment.transferId">#{{ p.payment.transferId }} · {{ p.payment.date }} · pago {{ money(p.payment.amount) }} · restante {{ money(p.remaining) }}</option> }
+          </select>
+          @if (cardPaymentsLoaded() && cardPayments().length === 0) {
+            <small class="hint" data-testid="no-card-payments">No hay pagos de esta tarjeta (transferencias «Pago de tarjeta» activas) para referenciar. Regístralo primero en Liquidez.</small>
+          }
+          @if (selectedCardPayment(); as p) {
+            <small class="hint" data-testid="card-payment-remaining">Pago #{{ p.payment.transferId }}: importe {{ money(p.payment.amount) }}, restante {{ money(p.remaining) }} (considera los retiros de todos los fondos). El retiro no mueve caja: solo libera la reserva.</small>
+            @if (overCardPayment()) { <small class="form-error" role="alert" data-testid="over-card-payment">El monto supera lo que queda del pago ({{ money(p.remaining) }}).</small> }
+          }
+        </label>
+      }
       @if (form.controls.type.value === 'UTILIZATION') {
         <label class="field wide">
           <span>Gasto que se paga con el fondo (opcional)</span>
@@ -143,6 +159,9 @@ export class FundMovementFormComponent implements OnInit {
   readonly transfersLoaded = signal(false);
   readonly expenses = signal<ExpenseResponseDto[]>([]);
   readonly coverage = signal<FundExpenseCoverageView | null>(null);
+  /** EF-11: pagos de tarjeta (LIABILITY_PAYMENT activos hacia la tarjeta del fondo) con lo que queda por referenciar. */
+  readonly cardPayments = signal<Array<{ payment: FundEligibleCardPayment; remaining: number }>>([]);
+  readonly cardPaymentsLoaded = signal(false);
 
   readonly form = new FormGroup({
     type: new FormControl<FundMovementType>('CONTRIBUTION', { nonNullable: true }),
@@ -152,6 +171,7 @@ export class FundMovementFormComponent implements OnInit {
     mode: new FormControl<FundingMode>('VIRTUAL', { nonNullable: true }),
     transfer: new FormControl('', { nonNullable: true }),
     expense: new FormControl('', { nonNullable: true }),
+    cardPayment: new FormControl('', { nonNullable: true }),
     reason: new FormControl('', { nonNullable: true })
   });
   private readonly formValue = signal(this.form.getRawValue());
@@ -165,6 +185,17 @@ export class FundMovementFormComponent implements OnInit {
     const v = this.formValue();
 
     return v.type === 'CONTRIBUTION' && v.mode === 'TRANSFERRED' && v.transfer ? this.transfers().find((t) => String(t.transferId) === v.transfer) ?? null : null;
+  });
+  protected readonly selectedCardPayment = computed(() => {
+    const v = this.formValue();
+
+    return v.type === 'WITHDRAWAL' && v.cardPayment ? this.cardPayments().find((p) => String(p.payment.transferId) === v.cardPayment) ?? null : null;
+  });
+  protected readonly overCardPayment = computed(() => {
+    const p = this.selectedCardPayment();
+    const amount = Number(this.formValue().amount);
+
+    return !!p && Number.isFinite(amount) && amount > p.remaining;
   });
   protected readonly overRemaining = computed(() => {
     const t = this.selectedTransfer();
@@ -200,6 +231,7 @@ export class FundMovementFormComponent implements OnInit {
         mode: old.fundingMode,
         transfer: old.transferId != null ? String(old.transferId) : '',
         expense: old.expenseId != null ? String(old.expenseId) : '',
+        cardPayment: old.cardPaymentTransferId != null ? String(old.cardPaymentTransferId) : '',
         participant: old.participantId != null && this.isAdmin() ? String(old.participantId) : ''
       });
     }
@@ -213,6 +245,9 @@ export class FundMovementFormComponent implements OnInit {
     this.form.controls.type.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((type) => {
       if (type !== 'CONTRIBUTION') {
         this.form.patchValue({ mode: 'VIRTUAL', transfer: '' }, { emitEvent: false });
+      }
+      if (type !== 'WITHDRAWAL') {
+        this.form.patchValue({ cardPayment: '' }, { emitEvent: false });
       }
       this.maybeLoadLists();
     });
@@ -243,12 +278,27 @@ export class FundMovementFormComponent implements OnInit {
           }
         });
     }
+    const card = this.fund().cardFinancialAccountId;
+    if (raw.type === 'WITHDRAWAL' && card != null && !this.cardPaymentsLoaded()) {
+      this.loadCardPayments();
+    }
     if (raw.type === 'UTILIZATION' && this.expenses().length === 0) {
       this.expensesApi
         .listExpenses(this.accountId(), { status: 'ACTIVE', size: 50, sort: 'expenseDate,desc' })
         .pipe(take(1))
         .subscribe({ next: (page) => this.expenses.set(page.content), error: () => this.expenses.set([]) });
     }
+  }
+
+  private loadCardPayments(): void {
+    this.cardPaymentsLoaded.set(true);
+    this.api
+      .eligibleCardPayments(this.accountId(), this.fund().id, this.replacing()?.id ?? null)
+      .pipe(take(1))
+      .subscribe({
+        next: (view) => this.cardPayments.set(view.payments.map((payment) => ({ payment, remaining: payment.remaining }))),
+        error: () => this.cardPayments.set([])
+      });
   }
 
   private loadCoverage(expenseId: number | null): void {
@@ -283,6 +333,11 @@ export class FundMovementFormComponent implements OnInit {
       this.error.set(`El monto supera lo que queda de la transferencia (${copText(picked.remaining)}). Reduce el aporte o elige otra transferencia.`);
       return;
     }
+    const pickedPayment = raw.type === 'WITHDRAWAL' && raw.cardPayment ? this.selectedCardPayment() : null;
+    if (pickedPayment && Number(raw.amount) > pickedPayment.remaining) {
+      this.error.set(`El monto supera lo que queda del pago de la tarjeta (${copText(pickedPayment.remaining)}). Reduce el retiro o elige otro pago.`);
+      return;
+    }
     const reason = raw.reason.trim();
     if (old && (reason.length < 5 || reason.length > 500)) {
       this.error.set('Escribe el motivo del reemplazo (5 a 500 caracteres).');
@@ -297,6 +352,7 @@ export class FundMovementFormComponent implements OnInit {
       expenseId: raw.type === 'UTILIZATION' && raw.expense ? Number(raw.expense) : null,
       participantId: this.isAdmin() ? (raw.participant ? Number(raw.participant) : null) : this.store.participantId(),
       reason: reason || null,
+      cardPaymentTransferId: raw.type === 'WITHDRAWAL' && raw.cardPayment ? Number(raw.cardPayment) : null,
       idempotencyKey: this.key.current
     };
 

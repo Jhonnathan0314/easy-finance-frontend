@@ -54,6 +54,16 @@ import { FundTargetFieldsComponent, newTargetGroup } from './fund-target-fields.
         @if (!form.controls.held.value) { <p class="hint wide" data-testid="virtual-note">{{ virtualNotice }}</p> }
       }
       <ef-fund-target-fields [group]="form.controls.target" [kind]="currentKind()" />
+      @if (fund()) {
+        <label class="field wide">
+          <span>Tarjeta de crédito cuyo pago reserva este fondo (opcional)</span>
+          <select formControlName="card" data-testid="fund-card">
+            <option value="">Ninguna</option>
+            @for (a of store.cardAccounts(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
+          </select>
+        </label>
+        <p class="hint wide" data-testid="fund-card-note">Es informativo: el fondo sugiere cuánto reservar para el pago de la tarjeta. Pagar la tarjeta se registra en Liquidez y se descarga con un retiro del fondo; no se usa «Utilizar» con gastos de crédito.</p>
+      }
       <label class="field wide"><span>Notas (opcional)</span><input type="text" maxlength="1000" formControlName="notes" data-testid="fund-notes"></label>
       @if (fund() && hasTarget()) {
         <label class="field wide"><input type="checkbox" formControlName="clearTarget" data-testid="fund-clear-target"> Quitar el objetivo (el fondo queda sin meta; el cambio queda en el historial)</label>
@@ -90,6 +100,7 @@ export class FundFormComponent implements OnInit {
     scope: new FormControl<FundScope>('INDIVIDUAL', { nonNullable: true }),
     owner: new FormControl('', { nonNullable: true }),
     held: new FormControl('', { nonNullable: true }),
+    card: new FormControl('', { nonNullable: true }),
     notes: new FormControl('', { nonNullable: true }),
     clearTarget: new FormControl(false, { nonNullable: true }),
     target: newTargetGroup()
@@ -111,6 +122,7 @@ export class FundFormComponent implements OnInit {
       this.form.patchValue({
         name: fund.name,
         notes: fund.notes ?? '',
+        card: fund.cardFinancialAccountId != null ? String(fund.cardFinancialAccountId) : '',
         target: {
           targetAmount: fund.kind === 'RECURRING' ? null : t?.amount ?? null,
           expectedAmount: t?.expectedAmount ?? null,
@@ -190,6 +202,7 @@ export class FundFormComponent implements OnInit {
         version: fund.version,
         name: raw.name.trim(),
         notes: raw.notes.trim() || null,
+        ...cardChange(fund, raw.card),
         ...(clear
           ? { clearTarget: true }
           : changedTarget(fund, target ?? null))
@@ -214,6 +227,17 @@ export class FundFormComponent implements OnInit {
       }
     });
   }
+}
+
+/** EF-11: solo se envía el vínculo con la tarjeta si cambió (`clearCardFinancialAccount` para quitarlo). */
+export function cardChange(fund: FundView, selected: string): { cardFinancialAccountId?: number; clearCardFinancialAccount?: boolean } {
+  const current = fund.cardFinancialAccountId != null ? String(fund.cardFinancialAccountId) : '';
+
+  if (selected === current) {
+    return {};
+  }
+
+  return selected === '' ? { clearCardFinancialAccount: true } : { cardFinancialAccountId: Number(selected) };
 }
 
 /** PATCH: los campos null no se tocan, así que solo se envía lo que cambió respecto al objetivo vigente. */

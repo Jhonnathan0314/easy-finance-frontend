@@ -33,4 +33,9 @@ describe('liquidity-errors (EF-08)', () => {
     expect(isLiquidityPath('/api/v1/accounts/1/payment-methods')).toBeFalse();
     expect(isLiquidityPath('/api/v1/accounts/1/expenses')).toBeFalse();
   });
+
+  it('EF-11: translates the 409 of a card-referenced record and of a fund-referenced card payment', () => {
+    expect(liquidityErrorMessage(http(409, 'RECORD_REFERENCED_BY_CARD'))).toContain('movimiento de tarjeta');
+    expect(liquidityErrorMessage(http(409, 'TRANSFER_REFERENCED_BY_FUND'))).toContain('fondo');
+  });
 });

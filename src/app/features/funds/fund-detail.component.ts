@@ -32,6 +32,7 @@ import { FundFormComponent } from './fund-form.component';
 import { FundMovementFormComponent } from './fund-movement-form.component';
 import { FundRenewFormComponent } from './fund-renew-form.component';
 import { FundWarningsComponent } from './fund-warnings.component';
+import { BasisBadgeComponent } from '../cards/card-shared.component';
 import { FUNDS_STYLES } from './funds-styles';
 
 type StateAction = 'close' | 'reopen' | 'archive';
@@ -47,7 +48,7 @@ const STATE_ACTION_TEXT: Record<StateAction, { title: string; help: string; butt
 @Component({
   selector: 'ef-fund-detail',
   standalone: true,
-  imports: [RouterLink, ReasonBoxComponent, FundFormComponent, FundMovementFormComponent, FundRenewFormComponent, FundWarningsComponent],
+  imports: [RouterLink, ReasonBoxComponent, FundFormComponent, FundMovementFormComponent, FundRenewFormComponent, FundWarningsComponent, BasisBadgeComponent],
   styles: [FUNDS_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="fd-title" data-testid="fund-detail">
@@ -106,6 +107,20 @@ const STATE_ACTION_TEXT: Record<StateAction, { title: string; help: string; butt
           </section>
         } @else {
           <p class="hint" data-testid="fund-virtual">{{ virtualNotice }}</p>
+        }
+        @if (f.cardFinancialAccountId != null) {
+          <section class="panel stack" aria-labelledby="fd-card-title" data-testid="fund-card-reserve">
+            <h2 id="fd-card-title">Reserva para el pago de la tarjeta</h2>
+            <p>Tarjeta: <strong>{{ store.financialAccountName(f.cardFinancialAccountId) }}</strong>.</p>
+            @if (f.cardPaymentReserve; as r) {
+              <dl class="summary">
+                <div class="figure"><dt>Obligación de pago <ef-basis [basis]="r.basis" /></dt><dd data-testid="card-reserve-due">{{ r.due != null ? money(r.due) : 'No calculable' }}</dd></div>
+                <div class="figure"><dt>Saldo de los fondos de esta tarjeta</dt><dd data-testid="card-reserve-balance">{{ r.balance != null ? money(r.balance) : 'No calculable' }}</dd></div>
+                <div class="figure net"><dt>Aporte sugerido <ef-basis [basis]="r.basis" /></dt><dd data-testid="card-reserve-suggested">{{ r.suggested != null ? money(r.suggested) : 'No calculable' }}</dd></div>
+              </dl>
+            }
+            <p class="hint" data-testid="card-reserve-note">Informativo: no mueve caja ni cambia el consumo. Cuando pagues la tarjeta en Liquidez, registra un retiro de este fondo que referencie ese pago para liberar la reserva.</p>
+          </section>
         }
         @if (f.notes) { <p class="meta" data-testid="fund-notes">Notas: {{ f.notes }}</p> }
 

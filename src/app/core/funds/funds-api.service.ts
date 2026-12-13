@@ -5,7 +5,7 @@ import { ApiClient } from '../http/api-client';
 import {
   CreateFundRequest,
   FundAvailabilityView,
-  FundEligibleTransfersView,
+  FundEligibleCardPaymentsView, FundEligibleTransfersView,
   FundExpenseCoverageView,
   FundListFilters,
   FundMovementResult,
@@ -86,6 +86,11 @@ export class FundsApiService {
   /** Transferencias que pueden respaldar un aporte TRANSFERRED (con importe, referenciado y restante). `replacingMovementId` excluye la referencia del movimiento que se reemplaza. */
   eligibleTransfers(accountId: number, fundId: number, replacingMovementId?: number | null): Observable<FundEligibleTransfersView> {
     return this.api.get<FundEligibleTransfersView>(`${this.base(accountId)}/${fundId}/eligible-transfers`, { replacingMovementId });
+  }
+
+  /** EF-11: pagos de tarjeta (LIABILITY_PAYMENT activos hacia la tarjeta del fondo) con `remaining` que considera los retiros de TODOS los fondos. */
+  eligibleCardPayments(accountId: number, fundId: number, replacingMovementId?: number | null): Observable<FundEligibleCardPaymentsView> {
+    return this.api.get<FundEligibleCardPaymentsView>(`${this.base(accountId)}/${fundId}/eligible-card-payments`, { replacingMovementId });
   }
 
   expenseCoverage(accountId: number, expenseId: number): Observable<FundExpenseCoverageView> {

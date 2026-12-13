@@ -72,6 +72,7 @@ export const liquidityView: LiquidityView = {
   cardLiabilities: [line({ financialAccountId: 13, name: 'Visa', kind: 'CREDIT_CARD', balance: 300_000 })],
   liabilityTotal: 300_000,
   liquidNetPosition: 950_000,
+  cardLiabilityBasis: 'ALL_CARD_CHARGES',
   unassigned: { count: 3, amount: -45_000, inflows: 0, outflows: -45_000 },
   unassignedCardCharges: { count: 0, amount: 0 },
   completeness: 'PARTIAL',
