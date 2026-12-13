@@ -140,9 +140,9 @@ describe('AuditPageComponent', () => {
     setup(first);
     expect(api.list).toHaveBeenCalledOnceWith(1, { page: 0, size: 25 });
 
+    api.list.and.returnValue(second);
     accountId.set(2);
     fixture.detectChanges();
-    api.list.and.returnValue(second);
     expect(api.list.calls.mostRecent().args[0]).toBe(2);
     expect(fixture.componentInstance.page()).toBeNull();
 
