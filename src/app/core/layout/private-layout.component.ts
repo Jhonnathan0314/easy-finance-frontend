@@ -207,6 +207,7 @@ export class PrivateLayoutComponent implements OnInit {
     { label: 'Catalogos', segment: 'catalogs' },
     { label: 'Importaciones', segment: 'imports' },
     { label: 'Exportaciones', segment: 'exports' }
+    ,{ label: 'Auditoría', segment: 'audit' }
   ];
 
   ngOnInit(): void {

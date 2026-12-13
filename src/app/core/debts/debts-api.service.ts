@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 
 import {
   CapitalMovementResponse,
@@ -27,10 +27,13 @@ import {
   UpdateDebtPaymentRequest
 } from '../../shared/models';
 import { ApiClient } from '../http/api-client';
+import { IdempotencyKeyService } from '../http/idempotency-key.service';
+import { HttpHeaders } from '@angular/common/http';
 
 @Injectable({ providedIn: 'root' })
 export class DebtsApiService {
   private readonly api = inject(ApiClient);
+  private readonly keys = inject(IdempotencyKeyService);
 
   listDebts(accountId: number, filters: DebtListFilters = {}): Observable<PageResponseDto<DebtResponseDto>> {
     return this.api.get<PageResponseDto<DebtResponseDto>>(`/accounts/${accountId}/debts`, normalizeDebtFilters(filters));
@@ -64,10 +67,7 @@ export class DebtsApiService {
     debtId: number,
     request: RegisterDebtPaymentRequest
   ): Observable<RegisterDebtPaymentResponseDto> {
-    return this.api.post<RegisterDebtPaymentResponseDto, RegisterDebtPaymentRequest>(
-      `/accounts/${accountId}/debts/${debtId}/payments`,
-      request
-    );
+    return this.keyed(`debt:payment:create:${accountId}:${debtId}`, request, (headers) => this.api.post(`/accounts/${accountId}/debts/${debtId}/payments`, request, { headers }));
   }
 
   updatePayment(
@@ -76,14 +76,16 @@ export class DebtsApiService {
     paymentId: number,
     request: UpdateDebtPaymentRequest
   ): Observable<RegisterDebtPaymentResponseDto> {
-    return this.api.put<RegisterDebtPaymentResponseDto, UpdateDebtPaymentRequest>(
-      `/accounts/${accountId}/debts/${debtId}/payments/${paymentId}`,
-      request
-    );
+    return this.keyed(`debt:payment:update:${accountId}:${debtId}:${paymentId}`, request, (headers) => this.api.put(`/accounts/${accountId}/debts/${debtId}/payments/${paymentId}`, request, { headers }));
   }
 
   cancelPayment(accountId: number, debtId: number, paymentId: number): Observable<void> {
-    return this.api.delete<void>(`/accounts/${accountId}/debts/${debtId}/payments/${paymentId}`);
+    return this.keyed(`debt:payment:cancel:${accountId}:${debtId}:${paymentId}`, {}, (headers) => this.api.delete<void>(`/accounts/${accountId}/debts/${debtId}/payments/${paymentId}`, { headers }));
+  }
+
+  private keyed<T>(scope: string, payload: unknown, send: (headers: HttpHeaders) => Observable<T>): Observable<T> {
+    const key = this.keys.key(scope, payload);
+    return send(new HttpHeaders({ 'Idempotency-Key': key })).pipe(tap({ next: () => this.keys.complete(scope, payload) }));
   }
 
   reclassifyPaymentCashflowTreatment(

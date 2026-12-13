@@ -95,6 +95,11 @@ export const ACCOUNTS_ROUTES: Routes = [
     loadChildren: () => import('../exports/exports.routes').then((m) => m.EXPORTS_ROUTES)
   },
   {
+    path: ':accountId/audit',
+    canActivate: [accountRouteGuard],
+    loadChildren: () => import('../audit/audit.routes').then((m) => m.AUDIT_ROUTES)
+  },
+  {
     path: ':accountId/catalogs',
     canActivate: [accountRouteGuard],
     loadChildren: () => import('../catalogs/catalogs.routes').then((m) => m.CATALOGS_ROUTES)

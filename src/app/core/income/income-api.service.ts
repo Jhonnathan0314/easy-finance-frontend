@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 
 import {
   CreateIncomeRequest,
@@ -10,18 +10,21 @@ import {
   UpdateIncomeRequest
 } from '../../shared/models';
 import { ApiClient } from '../http/api-client';
+import { IdempotencyKeyService } from '../http/idempotency-key.service';
+import { HttpHeaders } from '@angular/common/http';
 import { periodQueryParams } from '../periods/period-query';
 
 @Injectable({ providedIn: 'root' })
 export class IncomeApiService {
   private readonly api = inject(ApiClient);
+  private readonly keys = inject(IdempotencyKeyService);
 
   listIncomes(accountId: number, filters: IncomeListFilters = {}): Observable<PageResponseDto<IncomeResponseDto>> {
     return this.api.get<PageResponseDto<IncomeResponseDto>>(`/accounts/${accountId}/incomes`, normalizeFilters(filters));
   }
 
   createIncome(accountId: number, request: CreateIncomeRequest): Observable<IncomeResponseDto> {
-    return this.api.post<IncomeResponseDto, CreateIncomeRequest>(`/accounts/${accountId}/incomes`, request);
+    return this.withKey('income:create', accountId, request, (headers) => this.api.post(`/accounts/${accountId}/incomes`, request, { headers }));
   }
 
   getIncome(accountId: number, incomeId: number): Observable<IncomeResponseDto> {
@@ -29,15 +32,20 @@ export class IncomeApiService {
   }
 
   updateIncome(accountId: number, incomeId: number, request: UpdateIncomeRequest): Observable<IncomeResponseDto> {
-    return this.api.put<IncomeResponseDto, UpdateIncomeRequest>(`/accounts/${accountId}/incomes/${incomeId}`, request);
+    return this.withKey(`income:update:${accountId}:${incomeId}`, accountId, request, (headers) => this.api.put(`/accounts/${accountId}/incomes/${incomeId}`, request, { headers }));
   }
 
   duplicateIncome(accountId: number, incomeId: number, request: DuplicateIncomeRequest): Observable<IncomeResponseDto> {
-    return this.api.post<IncomeResponseDto, DuplicateIncomeRequest>(`/accounts/${accountId}/incomes/${incomeId}/duplicate`, request);
+    return this.withKey(`income:duplicate:${accountId}:${incomeId}`, accountId, request, (headers) => this.api.post(`/accounts/${accountId}/incomes/${incomeId}/duplicate`, request, { headers }));
   }
 
   cancelIncome(accountId: number, incomeId: number): Observable<void> {
-    return this.api.patch<void, Record<string, never>>(`/accounts/${accountId}/incomes/${incomeId}/cancel`, {});
+    return this.withKey(`income:cancel:${accountId}:${incomeId}`, accountId, {}, (headers) => this.api.patch(`/accounts/${accountId}/incomes/${incomeId}/cancel`, {}, { headers }));
+  }
+
+  private withKey<T>(scope: string, accountId: number, payload: unknown, send: (headers: HttpHeaders) => Observable<T>): Observable<T> {
+    const identity = `${scope}:${accountId}`;
+    return send(new HttpHeaders({ 'Idempotency-Key': this.keys.key(identity, payload) })).pipe(tap({ next: () => this.keys.complete(identity, payload) }));
   }
 }
 

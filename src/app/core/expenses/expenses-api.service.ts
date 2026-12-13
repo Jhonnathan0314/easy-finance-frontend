@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 
 import {
   CreateExpenseRequest,
@@ -11,17 +11,20 @@ import {
   UpdateExpenseRequest
 } from '../../shared/models';
 import { ApiClient } from '../http/api-client';
+import { IdempotencyKeyService } from '../http/idempotency-key.service';
+import { HttpHeaders } from '@angular/common/http';
 
 @Injectable({ providedIn: 'root' })
 export class ExpensesApiService {
   private readonly api = inject(ApiClient);
+  private readonly keys = inject(IdempotencyKeyService);
 
   listExpenses(accountId: number, filters: ExpenseListFilters = {}): Observable<PageResponseDto<ExpenseResponseDto>> {
     return this.api.get<PageResponseDto<ExpenseResponseDto>>(`/accounts/${accountId}/expenses`, normalizeFilters(filters));
   }
 
   createExpense(accountId: number, request: CreateExpenseRequest): Observable<ExpenseResponseDto> {
-    return this.api.post<ExpenseResponseDto, CreateExpenseRequest>(`/accounts/${accountId}/expenses`, request);
+    return this.withKey('expense:create', accountId, request, (headers) => this.api.post(`/accounts/${accountId}/expenses`, request, { headers }));
   }
 
   getExpense(accountId: number, expenseId: number): Observable<ExpenseResponseDto> {
@@ -29,22 +32,24 @@ export class ExpensesApiService {
   }
 
   updateExpense(accountId: number, expenseId: number, request: UpdateExpenseRequest): Observable<ExpenseResponseDto> {
-    return this.api.put<ExpenseResponseDto, UpdateExpenseRequest>(`/accounts/${accountId}/expenses/${expenseId}`, request);
+    return this.withKey(`expense:update:${accountId}:${expenseId}`, accountId, request, (headers) => this.api.put(`/accounts/${accountId}/expenses/${expenseId}`, request, { headers }));
   }
 
   duplicateExpense(accountId: number, expenseId: number, request: DuplicateExpenseRequest): Observable<ExpenseResponseDto> {
-    return this.api.post<ExpenseResponseDto, DuplicateExpenseRequest>(`/accounts/${accountId}/expenses/${expenseId}/duplicate`, request);
+    return this.withKey(`expense:duplicate:${accountId}:${expenseId}`, accountId, request, (headers) => this.api.post(`/accounts/${accountId}/expenses/${expenseId}/duplicate`, request, { headers }));
   }
 
   cancelExpense(accountId: number, expenseId: number): Observable<void> {
-    return this.api.patch<void, Record<string, never>>(`/accounts/${accountId}/expenses/${expenseId}/cancel`, {});
+    return this.withKey(`expense:cancel:${accountId}:${expenseId}`, accountId, {}, (headers) => this.api.patch(`/accounts/${accountId}/expenses/${expenseId}/cancel`, {}, { headers }));
   }
 
   createInstallmentExpense(accountId: number, request: CreateInstallmentExpenseRequest): Observable<ExpenseResponseDto> {
-    return this.api.post<ExpenseResponseDto, CreateInstallmentExpenseRequest>(
-      `/accounts/${accountId}/expenses/installments`,
-      request
-    );
+    return this.withKey('expense:installment:create', accountId, request, (headers) => this.api.post(`/accounts/${accountId}/expenses/installments`, request, { headers }));
+  }
+
+  private withKey<T>(scope: string, accountId: number, payload: unknown, send: (headers: HttpHeaders) => Observable<T>): Observable<T> {
+    const key = this.keys.key(`${scope}:${accountId}`, payload);
+    return send(new HttpHeaders({ 'Idempotency-Key': key })).pipe(tap({ next: () => this.keys.complete(`${scope}:${accountId}`, payload) }));
   }
 }
 
