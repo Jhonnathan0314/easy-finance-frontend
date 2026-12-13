@@ -158,6 +158,13 @@ describe('PrivateLayoutComponent', () => {
     expect(link?.getAttribute('href')).toBe('/app/accounts/1/funds');
   });
 
+  it('shows the Metas de ahorro menu entry with separate Fondos child segments', () => {
+    const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Metas de ahorro');
+
+    expect(link).toBeDefined();
+    expect(link?.getAttribute('href')).toBe('/app/accounts/1/funds/goals');
+  });
+
   it('shows the Activos and Patrimonio menu entries pointing at the selected account', () => {
     const links = Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[];
 
