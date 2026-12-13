@@ -1,0 +1,7 @@
+import { FundDatePrecision, FundKind, FundScope, FundView } from '../funds/funds.models';
+export type SavingsGoalPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type SavingsGoalState = 'ACTIVE' | 'PAUSED' | 'ACHIEVED' | 'CLOSED';
+export interface SavingsGoalView { id: number; fundId: number; purpose?: string; priority: SavingsGoalPriority | string; goalState: SavingsGoalState | string; achievement: string; fulfilled: boolean; progress?: number; fund: FundView; projects: Array<Record<string, unknown>>; createdAt?: string; updatedAt?: string; replayed: boolean; version: number; }
+export interface GoalHistoryView { id: number; changeType: string; previousPurpose?: string; newPurpose?: string; previousPriority?: string; newPriority?: string; previousState?: string; newState?: string; reason?: string; changedAt?: string; changedBy?: number; }
+export interface CreateSavingsGoalRequest { name: string; purpose?: string | null; kind?: FundKind; scope?: FundScope; targetAmount?: number | null; targetDate?: string | null; targetDatePrecision?: FundDatePrecision; priority?: SavingsGoalPriority; idempotencyKey: string; }
+export interface UpdateSavingsGoalRequest { version: number; fundVersion: number; purpose?: string | null; priority?: SavingsGoalPriority; targetAmount?: number | null; targetDate?: string | null; targetDatePrecision?: FundDatePrecision; clearTarget?: boolean; reason?: string | null; idempotencyKey: string; }
