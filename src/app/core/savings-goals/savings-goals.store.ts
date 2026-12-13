@@ -9,7 +9,7 @@ export class SavingsGoalsStore {
   create(accountId: number, body: CreateSavingsGoalRequest) { this.saving.set(true); return this.api.create(accountId, body).pipe(tap((v) => this.goals.update((all) => [v, ...all])), finalize(() => this.saving.set(false))); }
   attach(accountId: number, fundId: number, body: { purpose?: string; priority?: 'LOW'|'MEDIUM'|'HIGH'|'CRITICAL'; idempotencyKey: string }) { this.saving.set(true); return this.api.attach(accountId, fundId, body).pipe(tap((v) => this.goals.update((all) => [v, ...all])), finalize(() => this.saving.set(false))); }
   update(accountId: number, goalId: number, body: UpdateSavingsGoalRequest) { this.saving.set(true); return this.api.update(accountId, goalId, body).pipe(tap((v) => this.replace(v)), finalize(() => this.saving.set(false))); }
-  transition(accountId: number, goalId: number, action: 'pause'|'resume'|'achieve'|'close'|'reopen', reason?: string) { this.saving.set(true); return this.api.transition(accountId, goalId, action, reason).pipe(tap((v) => this.replace(v)), finalize(() => this.saving.set(false))); }
+  transition(accountId: number, goalId: number, action: 'pause'|'resume'|'achieve'|'close'|'reopen', reason?: string, releaseFundBalance = false) { this.saving.set(true); return this.api.transition(accountId, goalId, action, reason, releaseFundBalance).pipe(tap((v) => this.replace(v)), finalize(() => this.saving.set(false))); }
   loadHistory(accountId: number, goalId: number) { return this.api.history(accountId, goalId).pipe(tap((v) => this.history.set(v))); }
   private replace(value: SavingsGoalView) { this.goals.update((all) => all.map((g) => g.id === value.id ? value : g)); }
 }

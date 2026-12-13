@@ -13,5 +13,5 @@ export class SavingsGoalsApiService {
   create(accountId: number, body: CreateSavingsGoalRequest): Observable<SavingsGoalView> { return this.api.post(this.base(accountId), body); }
   attach(accountId: number, fundId: number, body: { purpose?: string; priority?: SavingsGoalPriority; idempotencyKey: string }): Observable<SavingsGoalView> { return this.api.post(`${this.base(accountId)}/from-fund/${fundId}`, body); }
   update(accountId: number, goalId: number, body: UpdateSavingsGoalRequest): Observable<SavingsGoalView> { return this.api.patch(`${this.base(accountId)}/${goalId}`, body); }
-  transition(accountId: number, goalId: number, action: 'pause'|'resume'|'achieve'|'close'|'reopen', reason?: string): Observable<SavingsGoalView> { return this.api.post(`${this.base(accountId)}/${goalId}/${action}`, { reason: reason ?? null, idempotencyKey: `goal-${action}-${goalId}-${Date.now()}` }); }
+  transition(accountId: number, goalId: number, action: 'pause'|'resume'|'achieve'|'close'|'reopen', reason?: string, releaseFundBalance = false): Observable<SavingsGoalView> { return this.api.post(`${this.base(accountId)}/${goalId}/${action}`, { reason: reason ?? null, releaseFundBalance, idempotencyKey: `goal-${action}-${goalId}-${Date.now()}` }); }
 }
