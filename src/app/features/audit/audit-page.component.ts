@@ -59,7 +59,7 @@ import { AccountStore } from '../../core/state/account.store';
                 <tbody>
                   @for (event of result.content; track event.id) {
                     <tr>
-                      <td>{{ event.occurredAt | date:'dd/MM/yyyy HH:mm':'America/Bogota' }}</td>
+                      <td>{{ event.occurredAt | date:'dd/MM/yyyy HH:mm':'-0500' }}</td>
                       <td>{{ event.eventType }}</td>
                       <td>{{ event.aggregateType }} #{{ event.aggregateId ?? '—' }}</td>
                       <td>{{ event.actorUserId ?? '—' }}</td>
