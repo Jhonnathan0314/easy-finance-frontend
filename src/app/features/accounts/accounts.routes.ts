@@ -75,6 +75,11 @@ export const ACCOUNTS_ROUTES: Routes = [
     loadChildren: () => import('../forecasts/forecasts.routes').then((m) => m.FORECASTS_ROUTES)
   },
   {
+    path: ':accountId/alerts',
+    canActivate: [accountRouteGuard],
+    loadChildren: () => import('../alerts/alerts.routes').then((m) => m.ALERTS_ROUTES)
+  },
+  {
     path: ':accountId/budgets',
     canActivate: [accountRouteGuard],
     loadChildren: () => import('../budgets/budgets.routes').then((m) => m.BUDGETS_ROUTES)

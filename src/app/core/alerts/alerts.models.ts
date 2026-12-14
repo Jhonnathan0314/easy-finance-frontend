@@ -1,0 +1,7 @@
+export type AlertState = 'UNREAD' | 'READ' | 'SNOOZED' | 'DISMISSED' | 'RESOLVED';
+export interface AlertView { id: number; kind: string; sourceType: string; sourceId: number | null; severity: string; basis: 'CONFIRMED'|'ESTIMATED'|'UNKNOWN'; title: string; details: string | null; dueAt: string | null; state: AlertState; participantId: number; dedupKey: string; }
+export interface AlertPage { items: AlertView[]; total: number; page: number; size: number; }
+export interface RecurrenceRule { id: number; kind: 'INCOME'|'EXPENSE'; description: string; amount: number; currency: string; participantId: number | null; categoryId: number | null; paymentMethodId: number | null; financialAccountId: number | null; frequency: string; daySpec: string; startOn: string; endOn: string | null; state: string; version: number; }
+export interface RecurrenceRequest { kind: 'INCOME'|'EXPENSE'; description: string; amount: number; participantId: number | null; categoryId: number | null; paymentMethodId: number | null; financialAccountId: number | null; frequency: string; daySpec: string; startOn: string; endOn: string | null; idempotencyKey: string; }
+export interface AlertPreferences { enabled: boolean; dueDaysBefore: number; budgetThresholdPercent: number | null; budgetThresholdAmount: number | null; digestFrequency: string; }
+export interface RecurrenceOccurrence { id:number; ruleId:number; occurrenceKey:string; scheduledOn:string; amount:number; state:string; linkedRecordId:number|null; }
