@@ -191,6 +191,7 @@ export class PrivateLayoutComponent implements OnInit {
     { label: 'Cuentas', segment: null },
     { label: 'Acciones rápidas', segment: 'quick-actions' },
     { label: 'Dashboard', segment: 'dashboard' },
+    { label: 'Consulta financiera', segment: 'analytics' },
     { label: 'Gastos', segment: 'expenses' },
     { label: 'Deudas', segment: 'debts' },
     { label: 'Por cobrar', segment: 'receivables' },
