@@ -333,7 +333,10 @@ export class CatalogsPageComponent implements OnInit {
     const selectedType = this.categoryForm.controls.type.getRawValue() as CategoryType;
     const editingId = this.editingCategory()?.id;
     return this.catalogStore.categories().filter((category) =>
-      category.type === selectedType && category.status === 'ACTIVE' && category.depth === 0 && category.id !== editingId
+      category.type === selectedType &&
+      category.status === 'ACTIVE' &&
+      (category.depth === 0 || (category.depth == null && category.parentCategoryId == null)) &&
+      category.id !== editingId
     );
   }
 
