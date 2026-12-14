@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { tap } from 'rxjs';
 
 import {
   CatalogListFilters,
@@ -12,17 +14,19 @@ import {
   UpdatePaymentMethodRequest
 } from '../../shared/models';
 import { ApiClient } from '../http/api-client';
+import { IdempotencyKeyService } from '../http/idempotency-key.service';
 
 @Injectable({ providedIn: 'root' })
 export class CatalogsApiService {
   private readonly api = inject(ApiClient);
+  private readonly keys = inject(IdempotencyKeyService);
 
   listCategories(accountId: number, filters: CatalogListFilters = {}): Observable<PageResponseDto<CategoryResponseDto>> {
     return this.api.get<PageResponseDto<CategoryResponseDto>>(`/accounts/${accountId}/categories`, normalizeFilters(filters));
   }
 
   createCategory(accountId: number, request: CreateCategoryRequest): Observable<CategoryResponseDto> {
-    return this.api.post<CategoryResponseDto, CreateCategoryRequest>(`/accounts/${accountId}/categories`, request);
+    return this.withKey('category:create', accountId, request, (headers) => this.api.post(`/accounts/${accountId}/categories`, request, { headers }));
   }
 
   getCategory(accountId: number, categoryId: number): Observable<CategoryResponseDto> {
@@ -30,11 +34,11 @@ export class CatalogsApiService {
   }
 
   updateCategory(accountId: number, categoryId: number, request: UpdateCategoryRequest): Observable<CategoryResponseDto> {
-    return this.api.put<CategoryResponseDto, UpdateCategoryRequest>(`/accounts/${accountId}/categories/${categoryId}`, request);
+    return this.withKey(`category:update:${categoryId}`, accountId, request, (headers) => this.api.put(`/accounts/${accountId}/categories/${categoryId}`, request, { headers }));
   }
 
   deactivateCategory(accountId: number, categoryId: number): Observable<void> {
-    return this.api.delete<void>(`/accounts/${accountId}/categories/${categoryId}`);
+    return this.withKey(`category:deactivate:${categoryId}`, accountId, {}, (headers) => this.api.delete(`/accounts/${accountId}/categories/${categoryId}`, { headers }));
   }
 
   listPaymentMethods(
@@ -71,6 +75,11 @@ export class CatalogsApiService {
 
   deactivatePaymentMethod(accountId: number, paymentMethodId: number): Observable<void> {
     return this.api.delete<void>(`/accounts/${accountId}/payment-methods/${paymentMethodId}`);
+  }
+
+  private withKey<T>(scope: string, accountId: number, payload: unknown, send: (headers: HttpHeaders) => Observable<T>): Observable<T> {
+    const key = this.keys.key(`${scope}:${accountId}`, payload);
+    return send(new HttpHeaders({ 'Idempotency-Key': key })).pipe(tap({ next: () => this.keys.complete(`${scope}:${accountId}`, payload) }));
   }
 }
 

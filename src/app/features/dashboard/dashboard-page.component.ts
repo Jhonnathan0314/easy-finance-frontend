@@ -19,6 +19,7 @@ import {
   CashflowGroupBy,
   CashflowItemDto,
   CategoryAmountItemDto,
+  CategoryAggregationLevel,
   CategoryResponseDto,
   PaymentMethodAmountItemDto,
   PaymentMethodResponseDto,
@@ -245,6 +246,14 @@ type AdvancedFilter =
                 }
               </select>
             </label> }
+            <label>
+              <span>Agregacion por categoria</span>
+              <select formControlName="categoryAggregationLevel">
+                <option value="LEAF">Hojas</option>
+                <option value="ROOT">Raices</option>
+                <option value="TREE">Arbol</option>
+              </select>
+            </label>
           </div>
         }
       </form>
@@ -675,6 +684,7 @@ export class DashboardPageComponent implements OnInit {
     incomeStatus: [''],
     expenseType: [''],
     groupBy: ['MONTH' as CashflowGroupBy, [Validators.required]],
+    categoryAggregationLevel: ['LEAF' as CategoryAggregationLevel, [Validators.required]],
     debtState: ['ACTIVE']
   });
 
@@ -897,6 +907,7 @@ export class DashboardPageComponent implements OnInit {
       incomeStatus: raw.incomeStatus || null,
       expenseType: raw.expenseType || null,
       groupBy: raw.groupBy as CashflowGroupBy,
+      categoryAggregationLevel: raw.categoryAggregationLevel as CategoryAggregationLevel,
       debtState: raw.debtState as 'ACTIVE' | 'PAID' | 'CANCELLED' | 'ALL'
     };
   }
@@ -976,7 +987,8 @@ export class DashboardPageComponent implements OnInit {
       incomeStatus: filters.incomeStatus ?? '',
       expenseType: filters.expenseType ?? '',
       debtState: filters.debtState ?? 'ACTIVE',
-      groupBy: filters.groupBy
+      groupBy: filters.groupBy,
+      categoryAggregationLevel: filters.categoryAggregationLevel ?? 'LEAF'
     }, { emitEvent: false });
     this.syncSpecificMonthFromRange();
     this.periodMode.set(this.detectPeriodMode());

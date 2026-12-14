@@ -446,6 +446,13 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                       </select>
                     </label>
                     <label class="field">
+                      <span>Alcance de categoria</span>
+                      <select formControlName="categoryScope">
+                        <option value="EXACT">Solo esta categoria</option>
+                        <option value="DESCENDANTS">Categoria y descendientes</option>
+                      </select>
+                    </label>
+                    <label class="field">
                       <span>Nombre</span>
                       <input type="text" formControlName="name">
                     </label>
@@ -773,6 +780,7 @@ export class BudgetsPageComponent implements OnInit {
     name: ['', [Validators.required, Validators.maxLength(150)]],
     plannedAmount: [0, [Validators.required, Validators.min(0)]],
     participantId: [''],
+    categoryScope: ['EXACT' as 'EXACT' | 'DESCENDANTS'],
     applyForward: [false]
   });
   readonly annualBudgetForm = this.fb.group({
@@ -1143,6 +1151,7 @@ export class BudgetsPageComponent implements OnInit {
       name: subBudget.name,
       plannedAmount: subBudget.plannedAmount,
       participantId: subBudget.participantId?.toString() ?? '',
+      categoryScope: subBudget.categoryScope ?? 'EXACT',
       applyForward: false
     });
     this.showSubBudgetForm.set(true);
@@ -1163,7 +1172,8 @@ export class BudgetsPageComponent implements OnInit {
       categoryId: raw.categoryId || null,
       name: raw.name,
       plannedAmount: raw.plannedAmount,
-      participantId: this.selectedParticipantId(raw.participantId)
+      participantId: this.selectedParticipantId(raw.participantId),
+      categoryScope: raw.categoryScope
     };
 
     if (raw.applyForward) {

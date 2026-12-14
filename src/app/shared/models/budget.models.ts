@@ -39,6 +39,7 @@ export interface CreateSubBudgetRequest {
   name: string;
   plannedAmount: number;
   participantId?: number | null;
+  categoryScope?: 'EXACT' | 'DESCENDANTS' | null;
 }
 
 export interface UpdateSubBudgetRequest {
@@ -46,6 +47,7 @@ export interface UpdateSubBudgetRequest {
   name: string;
   plannedAmount: number;
   participantId?: number | null;
+  categoryScope?: 'EXACT' | 'DESCENDANTS' | null;
 }
 
 export interface BudgetResponse {
@@ -88,6 +90,7 @@ export interface SubBudgetResponse {
   status: SubBudgetStatus;
   sourceType: SubBudgetSourceType;
   participantId?: number | null;
+  categoryScope?: 'EXACT' | 'DESCENDANTS' | null;
   createdAt: string;
   updatedAt: string;
 }

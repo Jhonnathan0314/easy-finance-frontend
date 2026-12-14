@@ -33,6 +33,7 @@ export interface MonthlySummaryResponse {
 export type MonthlySummaryResponseDto = MonthlySummaryResponse;
 
 export type CashflowGroupBy = 'DAY' | 'WEEK' | 'MONTH' | 'CYCLE';
+export type CategoryAggregationLevel = 'LEAF' | 'ROOT' | 'TREE';
 export type DebtAnalyticsState = 'ACTIVE' | 'PAID' | 'CANCELLED' | 'ALL';
 export interface DebtAnalyticsResponse {
   accountId: number; from: string; to: string; groupBy: CashflowGroupBy; state: DebtAnalyticsState;
@@ -59,6 +60,7 @@ export interface AnalyticsDashboardFilters {
   /** EF-07: solo para groupBy=CYCLE. */
   periodType?: PeriodType | null;
   cycleStartDay?: number | null;
+  categoryAggregationLevel?: CategoryAggregationLevel;
 }
 
 export interface CashflowSummaryResponse {
@@ -117,6 +119,7 @@ export interface CategoryAmountItem {
   categoryName: string;
   amount: number;
   count: number;
+  aggregationLevel?: CategoryAggregationLevel;
 }
 
 export type CategoryAmountItemDto = CategoryAmountItem;

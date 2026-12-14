@@ -65,4 +65,18 @@ describe('CatalogsApiService', () => {
     expect(deleteRequest.request.method).toBe('DELETE');
     deleteRequest.flush(null);
   });
+
+  it('sends a stable idempotency key for category retries', () => {
+    const payload = { name: 'Food', description: null, type: 'EXPENSE' as const };
+    service.createCategory(4, payload).subscribe({ error: () => undefined });
+    const first = httpTesting.expectOne('http://localhost:8080/api/v1/accounts/4/categories');
+    const key = first.request.headers.get('Idempotency-Key');
+    expect(key).toBeTruthy();
+    first.flush({ code: 'TEMPORARY', message: 'retry' }, { status: 503, statusText: 'Unavailable' });
+
+    service.createCategory(4, payload).subscribe();
+    const retry = httpTesting.expectOne('http://localhost:8080/api/v1/accounts/4/categories');
+    expect(retry.request.headers.get('Idempotency-Key')).toBe(key);
+    retry.flush({});
+  });
 });
