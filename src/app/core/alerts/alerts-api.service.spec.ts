@@ -19,4 +19,14 @@ describe('AlertsApiService (EF-18)', () => {
     expect(req.request.headers.get('Idempotency-Key')).toBe('ef18-front-001');
     req.flush({ id: 1, ...request, currency: 'COP', state: 'ACTIVE', version: 0 });
   });
+  it('confirms an occurrence with an idempotency key and supports pause/snooze actions', () => {
+    service.confirm(1, 9, 'ef18-confirm-9', 125).subscribe();
+    const confirm = http.expectOne(r => r.url.endsWith('/api/v1/accounts/1/recurrence-occurrences/9/confirm'));
+    expect(confirm.request.headers.get('Idempotency-Key')).toBe('ef18-confirm-9');
+    expect(confirm.request.body).toEqual({ amount: 125 }); confirm.flush(44);
+    service.changeRuleState(1, 3, 'PAUSED').subscribe();
+    const pause = http.expectOne(r => r.url.endsWith('/api/v1/accounts/1/recurrence-rules/3/paused')); pause.flush({});
+    service.change(1, 5, 'SNOOZED').subscribe();
+    const snooze = http.expectOne(r => r.url.endsWith('/api/v1/accounts/1/alerts/5/snoozed')); snooze.flush(null);
+  });
 });
