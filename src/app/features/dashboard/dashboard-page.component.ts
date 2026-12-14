@@ -80,6 +80,7 @@ type AdvancedFilter =
             Nota: el «consumo conceptual» (legado) de este dashboard no es igual al consumo económico.
             <a [routerLink]="['/app/accounts', accountId(), 'financial-flows']" data-testid="financial-flows-link">Ver Flujos financieros</a>
           </p>
+          <p class="page-subtitle"><a [routerLink]="['/app/accounts', accountId(), 'forecasts']" data-testid="forecasts-link">Ver proyecciones financieras</a></p>
         </div>
         @if (accountStore.selectedAccountArchived()) {
           <span class="permission-note">Cuenta archivada: lectura habilitada</span>
