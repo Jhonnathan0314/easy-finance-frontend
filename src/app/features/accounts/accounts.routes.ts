@@ -91,8 +91,8 @@ export const ACCOUNTS_ROUTES: Routes = [
   },
   {
     path: ':accountId/analytics',
-    pathMatch: 'full',
-    redirectTo: ':accountId/dashboard'
+    canActivate: [accountRouteGuard],
+    loadChildren: () => import('../analytics/analytics.routes').then((m) => m.ANALYTICS_ROUTES)
   },
   {
     path: ':accountId/imports',

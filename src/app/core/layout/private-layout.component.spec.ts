@@ -126,7 +126,14 @@ describe('PrivateLayoutComponent', () => {
     const text = fixture.nativeElement.textContent;
 
     expect(text).toContain('Dashboard');
-    expect(text).not.toContain('Analitica');
+    expect(text).toContain('Consulta financiera');
+  });
+
+  it('shows the Consulta financiera menu entry at the account-scoped analytics route', () => {
+    const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Consulta financiera');
+
+    expect(link).toBeDefined();
+    expect(link?.getAttribute('href')).toBe('/app/accounts/1/analytics');
   });
 
   it('shows the Liquidez menu entry pointing at the selected account liquidity page', () => {

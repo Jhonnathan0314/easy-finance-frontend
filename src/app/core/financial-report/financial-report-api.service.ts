@@ -10,6 +10,7 @@ export interface FinancialReportView {
   sections: Record<string, { status: string; reason?: string; totals: Record<string, unknown>; rows: Record<string, unknown>[] }>;
   forecast?: { completeness: string; warnings: string[] };
   warnings: { code: string; message: string }[];
+  completeness: string;
 }
 
 @Injectable({ providedIn: 'root' })
