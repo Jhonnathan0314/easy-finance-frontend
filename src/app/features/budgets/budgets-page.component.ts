@@ -218,7 +218,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                     <select formControlName="categoryId">
                       <option value="">Sin categoria</option>
                       @for (category of expenseCategories(); track category.id) {
-                        <option [ngValue]="category.id">{{ category.name }}</option>
+                        <option [ngValue]="category.id">{{ category.path || category.name }}</option>
                       }
                     </select>
                   </label>
@@ -389,7 +389,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                     >
                       <option value="">Todas</option>
                       @for (category of subBudgetCategories(); track category.id) {
-                        <option [value]="category.id">{{ category.name }}</option>
+                        <option [value]="category.id">{{ category.path || category.name }}</option>
                       }
                     </select>
                   </label>
@@ -441,8 +441,15 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                       <select formControlName="categoryId">
                         <option value="">Sin categoria</option>
                         @for (category of expenseCategories(); track category.id) {
-                          <option [ngValue]="category.id">{{ category.name }}</option>
+                          <option [ngValue]="category.id">{{ category.path || category.name }}</option>
                         }
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Alcance de categoria</span>
+                      <select formControlName="categoryScope">
+                        <option value="EXACT">Solo esta categoria</option>
+                        <option value="DESCENDANTS">Categoria y descendientes</option>
                       </select>
                     </label>
                     <label class="field">
@@ -773,6 +780,7 @@ export class BudgetsPageComponent implements OnInit {
     name: ['', [Validators.required, Validators.maxLength(150)]],
     plannedAmount: [0, [Validators.required, Validators.min(0)]],
     participantId: [''],
+    categoryScope: ['EXACT' as 'EXACT' | 'DESCENDANTS'],
     applyForward: [false]
   });
   readonly annualBudgetForm = this.fb.group({
@@ -1143,6 +1151,7 @@ export class BudgetsPageComponent implements OnInit {
       name: subBudget.name,
       plannedAmount: subBudget.plannedAmount,
       participantId: subBudget.participantId?.toString() ?? '',
+      categoryScope: subBudget.categoryScope ?? 'EXACT',
       applyForward: false
     });
     this.showSubBudgetForm.set(true);
@@ -1163,7 +1172,8 @@ export class BudgetsPageComponent implements OnInit {
       categoryId: raw.categoryId || null,
       name: raw.name,
       plannedAmount: raw.plannedAmount,
-      participantId: this.selectedParticipantId(raw.participantId)
+      participantId: this.selectedParticipantId(raw.participantId),
+      categoryScope: raw.categoryScope
     };
 
     if (raw.applyForward) {
@@ -1355,7 +1365,8 @@ export class BudgetsPageComponent implements OnInit {
       return 'Sin categoria';
     }
 
-    return this.expenseCategories().find((category) => category.id === categoryId)?.name ?? `Categoria ${categoryId}`;
+    const category = this.expenseCategories().find((item) => item.id === categoryId);
+    return category?.path || category?.name || `Categoria ${categoryId}`;
   }
 
   participantLabel(member: AccountMemberResponseDto): string {

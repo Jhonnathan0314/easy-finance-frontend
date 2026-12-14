@@ -109,6 +109,14 @@ describe('AnalyticsApiService', () => {
       items: []
     });
   });
+
+  it('sends the requested category aggregation level', () => {
+    service.getExpensesByCategory(4, '2026-05-01', '2026-05-31', { categoryAggregationLevel: 'TREE' }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/4/analytics/expenses-by-category?from=2026-05-01&to=2026-05-31&aggregationLevel=TREE').flush({});
+
+    service.getIncomesByCategory(4, '2026-05-01', '2026-05-31', { categoryAggregationLevel: 'ROOT' }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/4/analytics/incomes-by-category?from=2026-05-01&to=2026-05-31&aggregationLevel=ROOT').flush({});
+  });
   it('keeps monthly-summary and budget endpoints unchanged in calendar mode', () => {
     service.getMonthlySummary(3, 2026, 5).subscribe();
     expectGet('http://localhost:8080/api/v1/accounts/3/analytics/monthly-summary?year=2026&month=5').flush({});

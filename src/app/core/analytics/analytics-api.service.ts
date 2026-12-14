@@ -137,7 +137,8 @@ export class AnalyticsApiService {
       to,
       categoryId: filters.incomeCategoryId,
       participantId: filters.participantId,
-      status: filters.incomeStatus
+      status: filters.incomeStatus,
+      aggregationLevel: filters.categoryAggregationLevel
     });
   }
 
@@ -185,7 +186,8 @@ function expenseQuery(filters: Partial<AnalyticsDashboardFilters>): QueryParams 
     participantId: filters.participantId,
     status: filters.expenseStatus,
     paymentState: filters.expensePaymentState,
-    expenseType: filters.expenseType
+    expenseType: filters.expenseType,
+    aggregationLevel: filters.categoryAggregationLevel
   };
 }
 
