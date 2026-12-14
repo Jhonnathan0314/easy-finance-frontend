@@ -85,7 +85,7 @@ describe('BudgetsApiService', () => {
       year: 2026,
       name: 'Presupuesto 2026',
       status: 'ACTIVE',
-      subBudgets: [{ name: 'Mercado', categoryId: 2, plannedAmount: 500000, categoryScope: 'DESCENDANTS' }]
+      subBudgets: [{ name: 'Mercado', categoryId: 2, plannedAmount: 500000 }]
     });
     request.flush({ accountId: 4, year: 2026, createdBudgets: [] });
   });
