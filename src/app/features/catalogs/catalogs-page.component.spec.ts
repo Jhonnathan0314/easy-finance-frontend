@@ -110,6 +110,22 @@ describe('CatalogsPageComponent', () => {
     expect(component.categoryForm.controls.name.hasError('required')).toBeTrue();
   });
 
+  it('offers only active root parents of the selected type', () => {
+    const fixture = configure();
+    const store = TestBed.inject(CatalogStore) as any;
+    store.categories.set([
+      { id: 10, accountId: 1, name: 'Casa', description: null, type: 'EXPENSE', status: 'ACTIVE', parentCategoryId: null },
+      { id: 11, accountId: 1, name: 'Casa / Comida', description: null, type: 'EXPENSE', status: 'ACTIVE', parentCategoryId: 10 },
+      { id: 12, accountId: 1, name: 'Trabajo', description: null, type: 'EXPENSE', status: 'INACTIVE', parentCategoryId: null },
+      { id: 13, accountId: 1, name: 'Salario', description: null, type: 'INCOME', status: 'ACTIVE', parentCategoryId: null }
+    ] as never);
+    const component = fixture.componentInstance;
+    component.startCreateCategory();
+    component.categoryForm.controls.type.setValue('EXPENSE');
+
+    expect(component.parentCategoryOptions().map((category) => category.id)).toEqual([10]);
+  });
+
   it('validates required payment method type', () => {
     const fixture = configure();
     const component = fixture.componentInstance;

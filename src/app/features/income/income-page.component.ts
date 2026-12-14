@@ -133,7 +133,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             <select formControlName="categoryId">
               <option [ngValue]="0">Selecciona</option>
               @for (category of incomeCategories(); track category.id) {
-                <option [ngValue]="category.id">{{ category.name }}</option>
+                <option [ngValue]="category.id">{{ category.path || category.name }}</option>
               }
             </select>
           </label>
@@ -312,7 +312,7 @@ export class IncomePageComponent implements OnInit {
   readonly canCreate = computed(() => this.accountStore.selectedAccount()?.status === 'ACTIVE');
   readonly hasRequiredCatalogs = computed(() => this.incomeCategories().length > 0);
   readonly categoryFilterOptions = computed<MultiSelectOption[]>(() =>
-    this.incomeCategories().map((category) => ({ id: category.id, label: category.name }))
+    this.incomeCategories().map((category) => ({ id: category.id, label: category.path || category.name }))
   );
   readonly assignableParticipants = computed(() => {
     const activeMembers = this.accountMembers().filter((member) => member.status === 'ACTIVE');
@@ -642,7 +642,8 @@ export class IncomePageComponent implements OnInit {
   }
 
   categoryName(categoryId: number): string {
-    return this.incomeCategories().find((category) => category.id === categoryId)?.name ?? `Categoria ${categoryId}`;
+    const category = this.incomeCategories().find((item) => item.id === categoryId);
+    return category?.path || category?.name || `Categoria ${categoryId}`;
   }
 
   participantLabel(member: AccountMemberResponseDto): string {
