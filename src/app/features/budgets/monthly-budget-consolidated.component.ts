@@ -215,8 +215,7 @@ export class MonthlyBudgetConsolidatedComponent implements OnChanges {
       return 'Sin categoria';
     }
 
-    const category = this.categories().find((item) => item.id === categoryId);
-    return category?.path || category?.name || `Categoria ${categoryId}`;
+    return this.categories().find((category) => category.id === categoryId)?.name ?? `Categoria ${categoryId}`;
   }
 
   private rangeOf(budget: BudgetResponseDto): ResolvedPeriod | null {

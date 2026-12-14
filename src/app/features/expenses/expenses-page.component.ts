@@ -195,7 +195,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
             <select formControlName="categoryId">
               <option [ngValue]="0">Selecciona</option>
               @for (category of expenseCategories(); track category.id) {
-                <option [ngValue]="category.id">{{ category.path || category.name }}</option>
+                <option [ngValue]="category.id">{{ category.name }}</option>
               }
             </select>
           </label>
@@ -487,7 +487,7 @@ export class ExpensesPageComponent implements OnInit {
   readonly accountId = computed(() => this.accountStore.selectedAccountId() ?? 0);
   readonly hasRequiredCatalogs = computed(() => this.expenseCategories().length > 0 && this.paymentMethods().length > 0);
   readonly categoryFilterOptions = computed<MultiSelectOption[]>(() =>
-    this.expenseCategories().map((category) => ({ id: category.id, label: category.path || category.name }))
+    this.expenseCategories().map((category) => ({ id: category.id, label: category.name }))
   );
   readonly paymentMethodFilterOptions = computed<MultiSelectOption[]>(() =>
     this.paymentMethods().map((method) => ({ id: method.id, label: method.name }))
@@ -994,8 +994,7 @@ export class ExpensesPageComponent implements OnInit {
   }
 
   categoryName(categoryId: number): string {
-    const category = this.expenseCategories().find((item) => item.id === categoryId);
-    return category?.path || category?.name || `Categoria ${categoryId}`;
+    return this.expenseCategories().find((category) => category.id === categoryId)?.name ?? `Categoria ${categoryId}`;
   }
 
   paymentMethodName(paymentMethodId: number): string {

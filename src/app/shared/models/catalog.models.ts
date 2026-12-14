@@ -1,14 +1,12 @@
 import { CatalogStatus, CategoryType, PaymentMethodType } from './enums';
 
 export interface CreateCategoryRequest {
-  parentCategoryId?: number | null;
   name: string;
   description?: string | null;
   type: CategoryType;
 }
 
 export interface UpdateCategoryRequest {
-  parentCategoryId?: number | null;
   name: string;
   description?: string | null;
   type?: CategoryType | null;
@@ -17,10 +15,6 @@ export interface UpdateCategoryRequest {
 export interface CategoryResponse {
   id: number;
   accountId: number;
-  parentCategoryId?: number | null;
-  parentCategoryName?: string | null;
-  depth?: number;
-  path?: string;
   name: string;
   description?: string | null;
   type: CategoryType;

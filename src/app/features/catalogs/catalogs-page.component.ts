@@ -115,18 +115,6 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                   <small>El tipo no se cambia despues de crear la categoria.</small>
                 }
               </label>
-              <label class="field">
-                <span>Categoría padre (opcional)</span>
-                <select formControlName="parentCategoryId">
-                  <option [ngValue]="null">Sin padre (categoría raíz)</option>
-                  @for (parent of parentCategoryOptions(); track parent.id) {
-                    <option [ngValue]="parent.id">{{ parent.path || parent.name }}</option>
-                  }
-                </select>
-                @if (editingCategory()?.parentCategoryId) {
-                  <small>Una categoría usada no puede cambiar de padre.</small>
-                }
-              </label>
               <div class="form-actions">
                 <button class="button btn-success" type="submit" [disabled]="categoryForm.invalid || isSaving()">Guardar</button>
                 <button class="btn-danger" type="button" (click)="cancelCategoryForm()">Cancelar</button>
@@ -145,7 +133,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
               @for (category of catalogStore.categories(); track category.id) {
                 <article class="catalog-card">
                   <div>
-                    <h3>{{ category.path || category.name }}</h3>
+                    <h3>{{ category.name }}</h3>
                     <p>{{ category.description || 'Sin descripcion.' }}</p>
                   </div>
                   <div class="badges">
@@ -314,8 +302,7 @@ export class CatalogsPageComponent implements OnInit {
   readonly categoryForm = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
     description: ['', [Validators.maxLength(500)]],
-    type: ['EXPENSE' as CategoryType, [Validators.required]],
-    parentCategoryId: [null as number | null]
+    type: ['EXPENSE' as CategoryType, [Validators.required]]
   });
   readonly paymentMethodForm = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
@@ -327,14 +314,6 @@ export class CatalogsPageComponent implements OnInit {
     this.patchCategoryFilterForm(this.catalogStore.loadPersistedCategoryFilters(this.accountId()));
     this.patchPaymentMethodFilterForm(this.catalogStore.loadPersistedPaymentMethodFilters(this.accountId()));
     this.catalogStore.refreshAll(this.accountId()).pipe(take(1)).subscribe({ error: () => undefined });
-  }
-
-  parentCategoryOptions(): CategoryResponseDto[] {
-    const selectedType = this.categoryForm.controls.type.getRawValue() as CategoryType;
-    const editingId = this.editingCategory()?.id;
-    return this.catalogStore.categories().filter((category) =>
-      category.type === selectedType && category.status === 'ACTIVE' && category.depth === 0 && category.id !== editingId
-    );
   }
 
   applyCategoryFilters(): void {
@@ -383,7 +362,7 @@ export class CatalogsPageComponent implements OnInit {
 
   startCreateCategory(): void {
     this.editingCategory.set(null);
-    this.categoryForm.reset({ name: '', description: '', type: 'EXPENSE', parentCategoryId: null });
+    this.categoryForm.reset({ name: '', description: '', type: 'EXPENSE' });
     this.categoryForm.controls.type.enable();
     this.showCategoryForm.set(true);
   }
@@ -393,8 +372,7 @@ export class CatalogsPageComponent implements OnInit {
     this.categoryForm.reset({
       name: category.name,
       description: category.description ?? '',
-      type: category.type,
-      parentCategoryId: category.parentCategoryId ?? null
+      type: category.type
     });
     this.categoryForm.controls.type.disable();
     this.showCategoryForm.set(true);
@@ -418,14 +396,12 @@ export class CatalogsPageComponent implements OnInit {
     const request$ = editing
       ? this.catalogStore.updateCategory(this.accountId(), editing.id, {
           name: raw.name,
-          description: raw.description || null,
-          parentCategoryId: raw.parentCategoryId
+          description: raw.description || null
         })
       : this.catalogStore.createCategory(this.accountId(), {
           name: raw.name,
           description: raw.description || null,
-          type: raw.type as CategoryType,
-          parentCategoryId: raw.parentCategoryId
+          type: raw.type as CategoryType
         });
 
     request$.pipe(take(1)).subscribe({
@@ -514,10 +490,6 @@ export class CatalogsPageComponent implements OnInit {
       CATEGORY_ALREADY_EXISTS: 'Ya existe una categoria activa con ese nombre.',
       CATEGORY_TYPE_CHANGE_NOT_ALLOWED: 'No se puede cambiar el tipo de una categoria existente.',
       CATEGORY_INACTIVE: 'La categoria esta inactiva.',
-      CATEGORY_PARENT_MUST_BE_ROOT: 'Una subcategoria no puede tener hijas.',
-      CATEGORY_PARENT_TYPE_MISMATCH: 'La categoria padre debe tener el mismo tipo.',
-      CATEGORY_PARENT_INACTIVE: 'La categoria padre esta inactiva.',
-      CATEGORY_PARENT_CHANGE_NOT_ALLOWED_AFTER_USE: 'No se puede cambiar el padre de una categoria ya utilizada.',
       PAYMENT_METHOD_ALREADY_EXISTS: 'Ya existe un medio de pago activo con ese nombre.',
       PAYMENT_METHOD_TYPE_CHANGE_NOT_ALLOWED: 'No se puede cambiar el tipo de un medio de pago existente.',
       PAYMENT_METHOD_INACTIVE: 'El medio de pago esta inactivo.',
