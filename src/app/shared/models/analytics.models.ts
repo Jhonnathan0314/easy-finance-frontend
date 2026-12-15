@@ -1,6 +1,16 @@
 import { PeriodType } from './period.models';
 import type { ReconciliationAnalyticsSummary } from './reconciliation.models';
 
+/** CICLOS-01 F4: ASSIGNED = por período financiero (defecto); RECEIVED = por fecha de recepción (caja real). */
+export type IncomeBasis = 'ASSIGNED' | 'RECEIVED';
+
+/** Los mismos ingresos leídos de dos formas; difference = assigned − received. */
+export interface IncomeBridge {
+  received: number;
+  assigned: number;
+  difference: number;
+}
+
 export interface MonthlySummaryResponse {
   accountId: number;
   year: number;
@@ -28,6 +38,10 @@ export interface MonthlySummaryResponse {
   /** EF-03: campos informativos aditivos; ausentes o en cero cuando no hay conciliaciones. */
   reconciliation?: ReconciliationAnalyticsSummary | null;
   generatedAt: string;
+  incomeBasis?: IncomeBasis | null;
+  receivedIncome?: number | null;
+  assignedIncome?: number | null;
+  incomeBridge?: IncomeBridge | null;
 }
 
 export type MonthlySummaryResponseDto = MonthlySummaryResponse;
@@ -57,6 +71,8 @@ export interface AnalyticsDashboardFilters {
   expenseType?: string | null;
   groupBy: CashflowGroupBy;
   debtState?: DebtAnalyticsState;
+  /** CICLOS-01 F4: base de los ingresos por categoría (ASSIGNED por defecto). */
+  incomeBasis?: IncomeBasis;
   /** EF-07: solo para groupBy=CYCLE. */
   periodType?: PeriodType | null;
   cycleStartDay?: number | null;
@@ -76,6 +92,9 @@ export interface CashflowSummaryResponse {
   totalDebtPaymentAlreadyWithheld: number;
   reconciliation?: ReconciliationAnalyticsSummary | null;
   generatedAt: string;
+  /** Siempre RECEIVED: el flujo de caja real usa la fecha de recepción. */
+  incomeBasis?: IncomeBasis | null;
+  incomeBridge?: IncomeBridge | null;
 }
 
 export type CashflowSummaryResponseDto = CashflowSummaryResponse;
@@ -129,6 +148,9 @@ export interface CategoryBreakdownResponse {
   from: string;
   to: string;
   items: CategoryAmountItem[];
+  /** Solo en ingresos por categoría. */
+  incomeBasis?: IncomeBasis | null;
+  incomeBridge?: IncomeBridge | null;
 }
 
 export type CategoryBreakdownResponseDto = CategoryBreakdownResponse;

@@ -753,4 +753,71 @@ describe('DashboardPageComponent', () => {
       expect(configure().componentInstance.groupByOptions).not.toContain('CYCLE');
     });
   });
+
+  describe('base de los ingresos (CICLOS-01 F4)', () => {
+    const bridge = { received: 3000000, assigned: 3500000, difference: 500000 };
+
+    it('labels the cash flow as real cash by received date and explains the difference with the assigned period only when there is one', () => {
+      const fixture = configure({ cashflowSummary: { ...cashflowSummary, incomeBasis: 'RECEIVED', incomeBridge: bridge } });
+      const text = fixture.nativeElement.textContent as string;
+
+      expect(text).toContain('Caja real: fecha de recepción');
+      expect(text).toContain('Por período asignado:');
+      expect(text).toContain('diferencia');
+      expect(text).toContain('cuenta en ese período, no en el de su fecha');
+
+    });
+
+    it('shows no explanation when both bases agree', () => {
+      const fixture = configure({ cashflowSummary: { ...cashflowSummary, incomeBasis: 'RECEIVED', incomeBridge: { received: 1, assigned: 1, difference: 0 } } });
+      expect(fixture.nativeElement.querySelector('.basis-note')).toBeNull();
+    });
+
+    it('shows no note when the backend does not send a bridge', () => {
+      const fixture = configure();
+      expect(fixture.nativeElement.querySelector('.basis-note')).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Caja real: fecha de recepción');
+    });
+
+    it('offers the income-by-category basis, assigned period by default, with its own explanation', () => {
+      const fixture = configure({ incomesByCategory: { ...incomesByCategory, incomeBasis: 'ASSIGNED', incomeBridge: bridge } });
+      clickTab(fixture, 'Gastos');
+      const select = fixture.nativeElement.querySelector('.basis-select select') as HTMLSelectElement;
+
+      expect(select.value).toBe('ASSIGNED');
+      expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual(['Período asignado', 'Fecha de recepción']);
+      expect(fixture.nativeElement.querySelector('.basis-note')?.textContent).toContain('Por fecha de recepción: ');
+    });
+
+    it('always explains the partial-range rule on the assigned basis, even when both bases agree', () => {
+      const same = { received: 1, assigned: 1, difference: 0 };
+      const fixture = configure({ incomesByCategory: { ...incomesByCategory, incomeBasis: 'ASSIGNED', incomeBridge: same } });
+      clickTab(fixture, 'Gastos');
+
+      expect(fixture.nativeElement.querySelector('.basis-note')).toBeNull();
+      const rule = fixture.nativeElement.querySelector('[data-testid="income-basis-rule"]') as HTMLElement;
+      expect(rule.textContent).toContain('cuenta en la fecha de inicio de ese período');
+      expect(rule.textContent).toContain('no abarca períodos completos');
+    });
+
+    it('does not show the partial-range rule on the received basis', () => {
+      const fixture = configure({ persistedFilters: { from: '2026-05-01', to: '2026-05-31', groupBy: 'WEEK', incomeBasis: 'RECEIVED' } });
+      clickTab(fixture, 'Gastos');
+      expect(fixture.nativeElement.querySelector('[data-testid="income-basis-rule"]')).toBeNull();
+    });
+
+    it('reloads with the chosen basis and restores the saved one', () => {
+      const fixture = configure({ persistedFilters: { from: '2026-05-01', to: '2026-05-31', groupBy: 'WEEK', incomeBasis: 'RECEIVED' } });
+      const store = TestBed.inject(AnalyticsStore) as unknown as { applyFilters: jasmine.Spy };
+      clickTab(fixture, 'Gastos');
+      const select = fixture.nativeElement.querySelector('.basis-select select') as HTMLSelectElement;
+      expect(select.value).toBe('RECEIVED');
+
+      select.value = 'ASSIGNED';
+      select.dispatchEvent(new Event('change'));
+      jasmine.clock().tick(500);
+
+      expect(store.applyFilters).toHaveBeenCalledWith(1, jasmine.objectContaining({ incomeBasis: 'ASSIGNED' }));
+    });
+  });
 });

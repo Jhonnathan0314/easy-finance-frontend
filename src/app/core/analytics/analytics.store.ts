@@ -348,6 +348,7 @@ export function normalizeFilters(filters: AnalyticsDashboardFilters): AnalyticsD
     expenseType: filters.expenseType || null,
     groupBy: filters.groupBy || 'MONTH'
     ,debtState: filters.debtState || 'ACTIVE',
+    incomeBasis: filters.incomeBasis === 'RECEIVED' ? 'RECEIVED' : 'ASSIGNED',
     ...(filters.periodType && filters.periodType !== 'CALENDAR_MONTH' ? { periodType: filters.periodType } : {}),
     ...(filters.periodType === 'RETROSPECTIVE_CYCLE' && filters.cycleStartDay ? { cycleStartDay: filters.cycleStartDay } : {})
   };
@@ -375,7 +376,8 @@ function normalizeSavedAnalyticsFilters(
     incomeStatus: STATUSES.includes(filters.incomeStatus ?? null) ? filters.incomeStatus ?? null : null,
     expenseType: EXPENSE_TYPES.includes(filters.expenseType ?? null) ? filters.expenseType ?? null : null,
     groupBy
-    ,debtState: ['ACTIVE', 'PAID', 'CANCELLED', 'ALL'].includes(filters.debtState as string) ? filters.debtState : 'ACTIVE'
+    ,debtState: ['ACTIVE', 'PAID', 'CANCELLED', 'ALL'].includes(filters.debtState as string) ? filters.debtState : 'ACTIVE',
+    incomeBasis: filters.incomeBasis
   });
 }
 

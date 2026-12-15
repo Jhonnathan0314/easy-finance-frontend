@@ -20,6 +20,8 @@ import {
   CategoryAmountItemDto,
   CategoryAggregationLevel,
   CategoryResponseDto,
+  IncomeBasis,
+  IncomeBridge,
   PaymentMethodAmountItemDto,
   PaymentMethodResponseDto,
   PaymentMethodTypeAmountItemDto,
@@ -31,6 +33,7 @@ import {
 import { enumLabel } from '../../shared/ui/enum-labels';
 import { PeriodSelectorComponent } from '../../shared/ui/period-selector/period-selector.component';
 import { DateTimeEsPipe, MoneyPipe, PercentEsPipe } from '../../shared/format/format.pipes';
+import { formatMoney } from '../../shared/format/format';
 import { serverMessageOrGeneric } from '../../core/errors/error-text';
 import { formatDate } from '../../shared/format/format';
 
@@ -311,8 +314,11 @@ type AdvancedFilter =
                   <h2>Flujo de caja real</h2>
                   <span>{{ cashflow.from }} a {{ cashflow.to }}</span>
                 </div>
-                <span class="badge">Dinero real</span>
+                <span class="badge">Caja real: fecha de recepción</span>
               </div>
+              @if (bridgeNote(cashflow.incomeBridge); as note) {
+                <p class="basis-note" role="note">{{ note }}</p>
+              }
               <div class="kpi-grid">
                 <article class="metric-card">
                   <span>Ingresos reales</span>
@@ -480,6 +486,21 @@ type AdvancedFilter =
                   <span>{{ breakdown.from }} a {{ breakdown.to }}</span>
                 }
               </div>
+              <label class="basis-select">
+                <span>Ver por</span>
+                <select [formControl]="filtersForm.controls.incomeBasis" aria-label="Base de los ingresos por categoría">
+                  <option value="ASSIGNED">Período asignado</option>
+                  <option value="RECEIVED">Fecha de recepción</option>
+                </select>
+              </label>
+              @if (filtersForm.controls.incomeBasis.value === 'ASSIGNED') {
+                <p class="basis-rule" data-testid="income-basis-rule">
+                  Por período asignado, un ingreso con período asignado cuenta en la fecha de inicio de ese período. Si el rango no abarca períodos completos, puede no aparecer aunque se solape con su período.
+                </p>
+              }
+              @if (bridgeNote(analyticsStore.incomesByCategory()?.incomeBridge); as note) {
+                <p class="basis-note" role="note">{{ note }}</p>
+              }
               @if (analyticsStore.incomesByCategory()?.items?.length) {
                 <div class="breakdown-list">
                   @for (item of analyticsStore.incomesByCategory()?.items ?? []; track item.categoryId) {
@@ -688,7 +709,8 @@ export class DashboardPageComponent implements OnInit {
     expenseType: [''],
     groupBy: ['MONTH' as CashflowGroupBy, [Validators.required]],
     categoryAggregationLevel: ['LEAF' as CategoryAggregationLevel, [Validators.required]],
-    debtState: ['ACTIVE']
+    debtState: ['ACTIVE'],
+    incomeBasis: ['ASSIGNED' as IncomeBasis]
   });
 
   constructor() {
@@ -717,7 +739,8 @@ export class DashboardPageComponent implements OnInit {
       controls.incomeStatus.valueChanges,
       controls.expenseType.valueChanges,
       controls.groupBy.valueChanges,
-      controls.debtState.valueChanges
+      controls.debtState.valueChanges,
+      controls.incomeBasis.valueChanges
     )
       .pipe(debounceTime(400), takeUntilDestroyed())
       .subscribe(() => this.autoApply());
@@ -911,8 +934,19 @@ export class DashboardPageComponent implements OnInit {
       expenseType: raw.expenseType || null,
       groupBy: raw.groupBy as CashflowGroupBy,
       categoryAggregationLevel: raw.categoryAggregationLevel as CategoryAggregationLevel,
-      debtState: raw.debtState as 'ACTIVE' | 'PAID' | 'CANCELLED' | 'ALL'
+      debtState: raw.debtState as 'ACTIVE' | 'PAID' | 'CANCELLED' | 'ALL',
+      incomeBasis: raw.incomeBasis as IncomeBasis
     };
+  }
+
+  /** CICLOS-01 F4: cuando la lectura por período asignado difiere de la caja real, lo dice con palabras (no solo con un número). */
+  bridgeNote(bridge: IncomeBridge | null | undefined): string | null {
+    if (!bridge || Number(bridge.difference) === 0) {
+      return null;
+    }
+
+    const money = (value: number) => formatMoney(value);
+    return `Por fecha de recepción: ${money(bridge.received)} · Por período asignado: ${money(bridge.assigned)} (diferencia ${money(bridge.difference)}). Un ingreso asignado a otro período cuenta en ese período, no en el de su fecha.`;
   }
 
   advancedFilterVisible(filter: AdvancedFilter): boolean {
@@ -991,7 +1025,8 @@ export class DashboardPageComponent implements OnInit {
       expenseType: filters.expenseType ?? '',
       debtState: filters.debtState ?? 'ACTIVE',
       groupBy: filters.groupBy,
-      categoryAggregationLevel: filters.categoryAggregationLevel ?? 'LEAF'
+      categoryAggregationLevel: filters.categoryAggregationLevel ?? 'LEAF',
+      incomeBasis: filters.incomeBasis ?? 'ASSIGNED'
     }, { emitEvent: false });
     this.syncSpecificMonthFromRange();
     this.periodMode.set(this.detectPeriodMode());
