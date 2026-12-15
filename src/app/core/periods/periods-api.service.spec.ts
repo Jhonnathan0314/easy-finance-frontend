@@ -57,6 +57,34 @@ describe('PeriodsApiService', () => {
     httpTesting.expectOne(`${base}/period-config`).flush({});
   });
 
+  it('keeps the key on uncertain outcomes (no response, 5xx, 408, idempotency in progress) and releases it on a definitive rejection', () => {
+    const body = { cycleStartDay: 15, previewHash: 'h1' };
+    const keyOf = () => {
+      service.applyUniformCycle(1, body).subscribe({ error: () => undefined });
+      const req = httpTesting.expectOne(`${base}/period-config`);
+      return { req, key: req.request.headers.get('Idempotency-Key') };
+    };
+    const uncertain: Array<[object, { status: number; statusText: string }]> = [
+      [{ code: 'X' }, { status: 503, statusText: 'Unavailable' }],
+      [{ code: 'X' }, { status: 408, statusText: 'Timeout' }],
+      [{ code: 'IDEMPOTENCY_CONFLICT' }, { status: 409, statusText: 'Conflict' }]
+    ];
+    let { req, key } = keyOf();
+    req.error(new ProgressEvent('network'));
+    for (const [payload, opts] of uncertain) {
+      const next = keyOf();
+      expect(next.key).toBe(key);
+      next.req.flush(payload, opts);
+    }
+
+    const definitive = keyOf();
+    expect(definitive.key).toBe(key);
+    definitive.req.flush({ code: 'PERIOD_PREVIEW_STALE' }, { status: 409, statusText: 'Conflict' });
+    const afterRejection = keyOf();
+    expect(afterRejection.key).not.toBe(key);
+    afterRejection.req.flush({});
+  });
+
   it('resolves by label and by date, sending cycleStartDay only for retrospective', () => {
     service.resolvePeriod(1, { year: 2027, month: 1, periodType: 'FINANCIAL_CYCLE', cycleStartDay: 15 }).subscribe();
     httpTesting.expectOne(`${base}/periods/resolve?year=2027&month=1&periodType=FINANCIAL_CYCLE`).flush({});

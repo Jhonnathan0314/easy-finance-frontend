@@ -3,7 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 
 import { Subscription, take } from 'rxjs';
 
-import { PERIOD_ERROR_MESSAGES, periodErrorCode, periodErrorMessage } from '../../../core/periods/period-errors';
+import { PERIOD_ERROR_MESSAGES, isDefinitiveRejection, periodErrorCode, periodErrorMessage } from '../../../core/periods/period-errors';
 import { formatDayMonth } from '../../../core/periods/period-dates';
 import { PeriodStore } from '../../../core/periods/period.store';
 import { formatLabelOnly, formatPeriodLabel, isValidCycleStartDay, startDayFor } from '../../../core/periods/period-resolver';
@@ -12,6 +12,13 @@ import { AccountStore } from '../../../core/state/account.store';
 import { MoneyPipe } from '../../../shared/format/format.pipes';
 import { DialogService } from '../../../shared/dialog/dialog.service';
 import { UniformPreviewDto } from '../../../shared/models';
+
+interface Intent {
+  accountId: number;
+  day: number;
+  hash: string;
+  preview: UniformPreviewDto;
+}
 
 const INCONSISTENT_MESSAGE =
   'La cuenta o el día cambiaron mientras confirmabas, así que no se aplicó nada. Vuelve a ver los efectos y confirma de nuevo.';
@@ -34,8 +41,8 @@ const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Activa', PAID: 'Pagada'
       </div>
       <p class="pc-help">
         Tu cuenta usa <strong>un único día de inicio</strong> para todo el historial: cada ciclo va desde ese día hasta el día anterior del mes siguiente y
-        se nombra con el mes en que termina. Al cambiarlo, los presupuestos y las cuotas de deudas se reubican en los ciclos nuevos; no cambia ningún importe,
-        gasto ni ingreso, y las asignaciones de ingresos que elegiste a mano se conservan.
+        se nombra con el mes en que termina. Al cambiarlo, cada presupuesto conserva su etiqueta (mes) y su plan, pero su ventana de fechas se reinterpreta con el día nuevo (por eso el gasto que cuenta en él puede cambiar),
+        y las cuotas de deudas se reubican en el presupuesto que les corresponde. No se modifica ningún gasto, ingreso ni cuota registrada, y las asignaciones de ingresos que elegiste a mano se conservan.
       </p>
 
       @if (periodStore.loading() && !periodStore.config()) {
@@ -83,6 +90,23 @@ const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Activa', PAID: 'Pagada'
         @if (successMessage(); as success) {
           <div class="pc-success" role="status">{{ success }}</div>
         }
+        @if (reloadFailed()) {
+          <div class="pc-error" role="alert">
+            El cambio se aplicó, pero no pudimos actualizar esta pantalla con la configuración nueva.
+            <button class="button secondary" type="button" (click)="refreshAfterApply()">Actualizar</button>
+          </div>
+        }
+        @if (uncertain(); as pendingIntent) {
+          <div class="pc-error" role="alert">
+            <p>
+              No pudimos confirmar si el día {{ pendingIntent.day }} se aplicó (se perdió la conexión o el servidor no respondió a tiempo).
+              Es posible que el cambio sí se haya guardado.
+            </p>
+            <p>Pulsa «Reintentar»: es seguro, si ya estaba aplicado no se repite ni se duplica nada.</p>
+            <button class="button secondary" type="button" (click)="retryUncertain()" [disabled]="applying()">Reintentar</button>
+            <button class="button secondary" type="button" (click)="dismissUncertain()" [disabled]="applying()">Cerrar</button>
+          </div>
+        }
 
         @if (preview(); as p) {
           <section class="pc-effects" aria-labelledby="pc-effects-title" aria-live="polite">
@@ -92,7 +116,7 @@ const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Activa', PAID: 'Pagada'
               <p class="pc-readonly">La cuenta ya usa el día {{ p.targetDay }} en todo el historial: no hay nada que cambiar.</p>
             } @else {
               <ul class="pc-counts">
-                <li><strong>{{ p.budgetChanges.length }}</strong> presupuestos cambian de fechas (conservan su mes y sus montos).</li>
+                <li><strong>{{ p.budgetChanges.length }}</strong> presupuestos conservan su etiqueta y su plan, y su ventana de fechas se reinterpreta con el día nuevo.</li>
                 <li>
                   <strong>{{ p.impactMoves.length }}</strong> cuotas de deudas se reubican en otro período:
                   {{ movesByStatus('ACTIVE') }} activas, {{ movesByStatus('PAID') }} pagadas y {{ movesByStatus('CANCELLED') }} canceladas.
@@ -100,7 +124,7 @@ const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Activa', PAID: 'Pagada'
                 @if (coherenceCount() > 0) {
                   <li class="pc-note">
                     {{ coherenceCount() }} de ellas ({{ coherenceByStatus() }}) estaban en un presupuesto cuyas fechas no incluían su fecha de vencimiento: se reubican para que cada cuota quede en el ciclo
-                    que contiene su vencimiento. Sus importes, pagos y estados no cambian.
+                    que contiene su vencimiento. Sus importes, pagos y estados no cambian: solo cambia el período donde se cuentan.
                   </li>
                 }
                 @if (p.budgetsToCreate.length) {
@@ -201,7 +225,7 @@ const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Activa', PAID: 'Pagada'
 
               @if (canEdit()) {
                 <div class="pc-confirm">
-                  <button class="button btn-success" type="button" (click)="confirmApply()" [disabled]="applying() || p.blockers.length > 0">
+                  <button class="button btn-success" type="button" (click)="confirmApply()" [disabled]="applying() || uncertain() !== null || p.blockers.length > 0">
                     {{ applying() ? 'Aplicando...' : 'Aplicar el día ' + p.targetDay }}
                   </button>
                   <button class="button secondary" type="button" (click)="discardPreview()" [disabled]="applying()">Descartar</button>
@@ -228,6 +252,10 @@ export class PeriodConfigPanelComponent implements OnInit {
   readonly formError = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly preview = signal<UniformPreviewDto | null>(null);
+  /** Intención cuyo PUT terminó sin respuesta confiable: pudo haberse aplicado. */
+  readonly uncertain = signal<Intent | null>(null);
+  /** El cambio se aplicó pero la pantalla no pudo recargar la configuración. */
+  readonly reloadFailed = signal(false);
 
   readonly form = this.fb.group({
     cycleStartDay: [15, [Validators.required, Validators.min(1), Validators.max(28)]]
@@ -267,6 +295,9 @@ export class PeriodConfigPanelComponent implements OnInit {
         this.resetPreview();
         this.formError.set(null);
         this.successMessage.set(null);
+        this.uncertain.set(null);
+        this.reloadFailed.set(false);
+        this.finishApplying();
       });
     });
   }
@@ -345,8 +376,8 @@ export class PeriodConfigPanelComponent implements OnInit {
     const confirmed = await this.dialogs.confirm({
       title: `¿Aplicar el día ${intent.day} a todo el historial?`,
       message:
-        `Se reubicarán ${preview.budgetChanges.length} presupuestos y ${preview.impactMoves.length} cuotas de deudas. ` +
-        'No cambia ningún importe ni se pierden asignaciones de ingresos. Si algo cambia en la cuenta mientras tanto, no se aplica nada y se te pedirá revisar de nuevo.',
+        `Se reinterpretarán las fechas de ${preview.budgetChanges.length} presupuestos y se reubicarán ${preview.impactMoves.length} cuotas de deudas. ` +
+        'Cada presupuesto conserva su etiqueta y su plan, pero sus fechas se reinterpretan (el gasto que cuenta en cada uno puede cambiar). No se modifica ningún gasto, ingreso ni importe de cuota, ni se pierden asignaciones de ingresos. Si algo cambia en la cuenta mientras tanto, no se aplica nada y se te pedirá revisar de nuevo.',
       confirmLabel: 'Aplicar cambio',
       cancelLabel: 'Volver'
     });
@@ -363,17 +394,59 @@ export class PeriodConfigPanelComponent implements OnInit {
       return;
     }
 
+    this.submit(intent);
+  }
+
+  /** Reintento tras un resultado incierto: misma intención y misma Idempotency-Key, así que si ya se confirmó solo se repite la respuesta. */
+  retryUncertain(): void {
+    const intent = this.uncertain();
+
+    if (!intent || this.applying()) {
+      return;
+    }
+
+    if (this.accountStore.selectedAccountId() !== intent.accountId) {
+      this.uncertain.set(null);
+      return;
+    }
+
+    this.applying.set(true);
+    this.form.disable({ emitEvent: false });
+    this.submit(intent);
+  }
+
+  dismissUncertain(): void {
+    this.uncertain.set(null);
+  }
+
+  /** Reintenta solo la recarga de la configuración, cuando el cambio ya se aplicó pero la pantalla no pudo actualizarse. */
+  refreshAfterApply(): void {
+    const accountId = this.accountStore.selectedAccountId();
+
+    if (accountId) {
+      this.periodStore.refreshConfig(accountId).pipe(take(1)).subscribe((ok) => {
+        if (this.accountStore.selectedAccountId() === accountId) {
+          this.reloadFailed.set(!ok);
+        }
+      });
+    }
+  }
+
+  private submit(intent: Intent): void {
     this.formError.set(null);
+    this.uncertain.set(null);
+    this.reloadFailed.set(false);
     this.periodStore
       .applyUniformCycle(intent.accountId, { cycleStartDay: intent.day, previewHash: intent.hash })
       .pipe(take(1))
       .subscribe({
-        next: () => {
-          this.finishApplying();
+        next: ({ reloaded }) => {
+          this.finishIfCurrent(intent.accountId);
 
           // Si mientras tanto se cambió de cuenta, el resultado pertenece a otra pantalla: no se muestra aquí.
           if (this.accountStore.selectedAccountId() === intent.accountId) {
             this.resetPreview();
+            this.reloadFailed.set(!reloaded);
             this.successMessage.set(
               intent.day === 1
                 ? 'Listo: la cuenta volvió al mes calendario en todo el historial.'
@@ -382,9 +455,15 @@ export class PeriodConfigPanelComponent implements OnInit {
           }
         },
         error: (error: unknown) => {
-          this.finishApplying();
+          this.finishIfCurrent(intent.accountId);
 
           if (this.accountStore.selectedAccountId() !== intent.accountId) {
+            return;
+          }
+
+          if (!isDefinitiveRejection(error)) {
+            // Sin respuesta o error del servidor: el cambio pudo haberse guardado. No se afirma que falló ni se reinicia la vista previa.
+            this.uncertain.set(intent);
             return;
           }
 
@@ -433,6 +512,13 @@ export class PeriodConfigPanelComponent implements OnInit {
     this.previewLoading.set(false);
     this.preview.set(null);
     this.open.set(new Set());
+  }
+
+  /** El bloqueo de «aplicando» pertenece a la cuenta que lo inició: la respuesta tardía de otra cuenta no lo toca. */
+  private finishIfCurrent(accountId: number): void {
+    if (this.accountStore.selectedAccountId() === accountId) {
+      this.finishApplying();
+    }
   }
 
   private finishApplying(): void {

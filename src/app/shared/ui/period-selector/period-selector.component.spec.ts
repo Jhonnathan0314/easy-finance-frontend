@@ -113,6 +113,25 @@ describe('PeriodSelectorComponent', () => {
     expect(select('mode')?.value).toBe('FINANCIAL_CYCLE');
   });
 
+  it('never offers RETROSPECTIVE_CYCLE, even when a consumer lists it in allowedModes', () => {
+    setup(selection(), { cycles: true });
+    fixture.componentRef.setInput('allowedModes', ['CALENDAR_MONTH', 'FINANCIAL_CYCLE', 'RETROSPECTIVE_CYCLE']);
+    fixture.detectChanges();
+
+    const options = Array.from(select('mode')?.querySelectorAll('option') ?? []).map((o) => o.value);
+    expect(options).toEqual(['CALENDAR_MONTH', 'FINANCIAL_CYCLE']);
+    expect(text()).not.toContain('Retrospectivo');
+  });
+
+  it('a legacy RETROSPECTIVE_CYCLE selection with its own day neither shows nor emits that day: the period is the account cycle', () => {
+    setup(selection({ periodType: 'RETROSPECTIVE_CYCLE', year: 2027, month: 1, cycleStartDay: 20 }), { cycles: true });
+
+    expect(emitted.at(-1)).toEqual(jasmine.objectContaining({ periodType: 'FINANCIAL_CYCLE', cycleStartDay: 1 }));
+    // ciclo de la cuenta (día 15): «15 dic – 14 ene», no el 20 que traía la preferencia heredada
+    expect(text()).toContain('15 dic');
+    expect(text()).not.toContain('20 dic');
+  });
+
   it('changes the mode between calendar and cycle', () => {
     setup(selection(), { cycles: true });
     const mode = select('mode') as HTMLSelectElement;

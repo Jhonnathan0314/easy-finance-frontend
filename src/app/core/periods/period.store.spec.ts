@@ -148,7 +148,39 @@ describe('PeriodStore', () => {
       .expectOne(`${base}/period-config`)
       .flush({ code: 'PERIOD_PREVIEW_STALE', message: 'x' }, { status: 409, statusText: 'Conflict' });
     expect(failure).not.toBeNull();
-    expect(store.error()?.code).toBe('PERIOD_PREVIEW_STALE');
+    // un PUT rechazado no toca el estado cargado
+    expect(store.usesCycles()).toBeTrue();
+  });
+
+  it('a failed reload after a successful PUT reports reloaded=false and keeps the previous state (never falls back to calendar)', () => {
+    store.ensureLoaded(1).subscribe();
+    httpTesting.expectOne(`${base}/period-config`).flush(configResponse);
+    expect(store.usesCycles()).toBeTrue();
+
+    let result: { reloaded: boolean } | undefined;
+    store.applyUniformCycle(1, { cycleStartDay: 20, previewHash: 'h' }).subscribe((r) => (result = r));
+    httpTesting.expectOne(`${base}/period-config`).flush({});
+    httpTesting.expectOne(`${base}/period-config`).flush({ code: 'X' }, { status: 500, statusText: 'Server Error' });
+
+    expect(result?.reloaded).toBeFalse();
+    expect(store.usesCycles()).toBeTrue();
+  });
+
+  it('the reload of account A does not overwrite the state once the store moved to account B', () => {
+    store.ensureLoaded(1).subscribe();
+    httpTesting.expectOne(`${base}/period-config`).flush(configResponse);
+
+    let result: { reloaded: boolean } | undefined;
+    store.applyUniformCycle(1, { cycleStartDay: 20, previewHash: 'h' }).subscribe((r) => (result = r));
+    httpTesting.expectOne(`${base}/period-config`).flush({});
+
+    store.ensureLoaded(2).subscribe();
+    httpTesting.expectOne('http://localhost:8080/api/v1/accounts/2/period-config').flush({ accountId: 2, mode: 'CALENDAR_MONTH', configs: [] });
+    httpTesting.expectOne(`${base}/period-config`).flush(configResponse);
+
+    expect(result?.reloaded).toBeTrue();
+    expect(store.usesCycles()).toBeFalse();
+    expect(store['state']()?.accountId).toBe(2);
   });
 
   it('uses the pending vigencia for previews and signature', () => {

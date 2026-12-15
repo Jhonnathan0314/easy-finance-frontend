@@ -10,6 +10,7 @@ import {
   ResolvedPeriodDto,
   UniformPreviewDto
 } from '../../shared/models';
+import { isDefinitiveRejection } from './period-errors';
 import { ApiClient } from '../http/api-client';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
 
@@ -44,7 +45,13 @@ export class PeriodsApiService {
     const headers = new HttpHeaders({ 'Idempotency-Key': this.keys.key(identity, request) });
     return this.api
       .put<PeriodConfigResponseDto, ApplyUniformCycleRequest>(`/accounts/${accountId}/period-config`, request, { headers })
-      .pipe(tap({ next: () => this.keys.complete(identity, request) }));
+      .pipe(
+        tap({
+          next: () => this.keys.complete(identity, request),
+          // Rechazo definitivo: la intención terminó. Con resultado incierto la clave se conserva para reintentar sin duplicar.
+          error: (error: unknown) => isDefinitiveRejection(error) && this.keys.complete(identity, request)
+        })
+      );
   }
 
   resolvePeriod(accountId: number, params: ResolvePeriodParams): Observable<ResolvedPeriodDto> {

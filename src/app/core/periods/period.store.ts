@@ -1,5 +1,5 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, defer, map, of, switchMap, tap, throwError } from 'rxjs';
+import { Observable, catchError, defer, map, of, switchMap, tap } from 'rxjs';
 
 import {
   ApiErrorResponse,
@@ -145,18 +145,30 @@ export class PeriodStore {
     );
   }
 
-  /** Aplica el ciclo uniforme (ADMIN) y recarga el estado; propaga el error al llamador. */
-  applyUniformCycle(accountId: number, request: ApplyUniformCycleRequest): Observable<PeriodConfigState> {
-    this.loading.set(true);
-    this.error.set(null);
+  /**
+   * Aplica el ciclo uniforme (ADMIN). Un error del PUT se propaga sin tocar el estado. Si el PUT tuvo éxito pero la recarga
+   * falla, devuelve `reloaded: false` (el cambio ya está hecho; no se trata como modo calendario).
+   */
+  applyUniformCycle(accountId: number, request: ApplyUniformCycleRequest): Observable<{ reloaded: boolean }> {
+    return this.api().applyUniformCycle(accountId, request).pipe(switchMap(() => this.refreshConfig(accountId).pipe(map((reloaded) => ({ reloaded })))));
+  }
 
-    return this.api().applyUniformCycle(accountId, request).pipe(
-      switchMap(() => this.ensureLoaded(accountId, true)),
-      catchError((error: unknown) => {
-        this.loading.set(false);
-        this.error.set(toApiError(error));
-        return throwError(() => error);
-      })
+  /**
+   * Recarga estricta de la configuración: a diferencia de `ensureLoaded`, un fallo NO sustituye el estado por modo calendario.
+   * Si mientras tanto el store pasó a otra cuenta, la respuesta de esta cuenta no lo sobrescribe.
+   */
+  refreshConfig(accountId: number): Observable<boolean> {
+    return defer(() => this.api().getPeriodConfig(accountId)).pipe(
+      map((dto) => {
+        const current = this.state();
+
+        if (!current || current.accountId === accountId) {
+          this.setState(toPeriodConfigState(accountId, dto));
+        }
+
+        return true;
+      }),
+      catchError(() => of(false))
     );
   }
 

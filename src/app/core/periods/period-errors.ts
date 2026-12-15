@@ -28,3 +28,19 @@ export function periodErrorCode(error: unknown): string | null {
   const body = (error as { error?: { code?: unknown } } | null)?.error;
   return typeof body?.code === 'string' ? body.code : null;
 }
+
+/**
+ * ¿El rechazo es definitivo, es decir, el backend respondió que NO aplicó nada? Solo lo son las respuestas 4xx
+ * (salvo 408 y los conflictos de idempotencia «en curso»). Sin respuesta (red, tiempo agotado) o con 5xx el resultado es
+ * incierto: el cambio pudo haberse confirmado en el servidor y solo se perdió la respuesta.
+ */
+export function isDefinitiveRejection(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  const code = periodErrorCode(error);
+
+  if (typeof status !== 'number' || status < 400 || status >= 500 || status === 408) {
+    return false;
+  }
+
+  return !(code && code.startsWith('IDEMPOTENCY_') && code !== 'IDEMPOTENCY_KEY_REUSED');
+}

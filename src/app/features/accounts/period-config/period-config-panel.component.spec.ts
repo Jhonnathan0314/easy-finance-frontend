@@ -110,7 +110,9 @@ describe('PeriodConfigPanelComponent (ciclo uniforme)', () => {
 
     const content = text();
     expect(content).toContain('Efectos de usar el día 15');
-    expect(content).toContain('1 presupuestos cambian de fechas');
+    expect(content).toContain('1 presupuestos conservan su etiqueta y su plan, y su ventana de fechas se reinterpreta con el día nuevo');
+    expect(content).not.toContain('conservan su mes y sus montos');
+    expect(content).not.toContain('no cambia ningún importe, gasto ni ingreso');
     expect(content).toContain('3 cuotas de deudas se reubican');
     expect(content).toContain('1 activas, 1 pagadas y 1 canceladas');
     expect(content).toContain('2 de ellas (0 activas, 1 pagadas y 1 canceladas)');
@@ -407,5 +409,151 @@ describe('PeriodConfigPanelComponent (ciclo uniforme)', () => {
 
     expect(lockedDuringDialog).toBeTrue();
     expect(component.form.enabled).toBeTrue();
+  });
+
+  describe('resultado incierto del PUT (F3-R01)', () => {
+    const applied = { accountId: 1, mode: 'FINANCIAL_CYCLE', configs: [{ cycleStartDay: 15, effectiveYear: 2000, effectiveMonth: 1 }] };
+
+    async function failFirstPut(fail: (put: ReturnType<HttpTestingController['expectOne']>) => void): Promise<string | null> {
+      showPreview();
+      const done = component.confirmApply();
+      await flushMicrotasks();
+      const put = httpTesting.expectOne(`${base}/period-config`);
+      const key = put.request.headers.get('Idempotency-Key');
+      fail(put);
+      await done;
+      fixture.detectChanges();
+      return key;
+    }
+
+    it('a lost response (no status) is reported as uncertain, not as a definitive failure, and keeps the preview', async () => {
+      setup('ACCOUNT_ADMIN');
+      await failFirstPut((put) => put.error(new ProgressEvent('error')));
+
+      expect(text()).toContain('No pudimos confirmar si el día 15 se aplicó');
+      expect(text()).not.toContain('No se modificó nada');
+      expect(component.uncertain()).not.toBeNull();
+      expect(component.preview()).not.toBeNull();
+      expect(component.applying()).toBeFalse();
+      const apply = Array.from(root().querySelectorAll('.pc-confirm button')).find((b) => b.textContent?.includes('Aplicar el día')) as HTMLButtonElement;
+      expect(apply.disabled).toBeTrue();
+    });
+
+    it('a 5xx is uncertain too', async () => {
+      setup('ACCOUNT_ADMIN');
+      await failFirstPut((put) => put.flush({ code: 'INTERNAL_ERROR' }, { status: 503, statusText: 'Service Unavailable' }));
+      expect(component.uncertain()).not.toBeNull();
+    });
+
+    it('a definitive 4xx rejection is not uncertain', async () => {
+      setup('ACCOUNT_ADMIN');
+      await failFirstPut((put) => put.flush({ code: 'PERIOD_UNIFORM_BLOCKED' }, { status: 422, statusText: 'Unprocessable' }));
+      httpTesting.expectOne(`${base}/period-config/preview?day=15`).flush(preview({ previewHash: 'hash-2' }));
+      expect(component.uncertain()).toBeNull();
+    });
+
+    it('retry after a response lost post-commit reuses the same Idempotency-Key and the same body (backend replays: no duplicate event)', async () => {
+      setup('ACCOUNT_ADMIN');
+      const key = await failFirstPut((put) => put.error(new ProgressEvent('error')));
+
+      component.retryUncertain();
+      const retry = httpTesting.expectOne(`${base}/period-config`);
+      expect(retry.request.method).toBe('PUT');
+      expect(retry.request.headers.get('Idempotency-Key')).toBe(key);
+      expect(retry.request.body).toEqual({ cycleStartDay: 15, previewHash: 'hash-1' });
+      retry.flush({});
+      httpTesting.expectOne(`${base}/period-config`).flush(applied);
+      await flushMicrotasks();
+      fixture.detectChanges();
+
+      expect(text()).toContain('Listo: la cuenta usa el ciclo desde el día 15');
+      expect(component.uncertain()).toBeNull();
+      expect(component.preview()).toBeNull();
+      expect(component.applying()).toBeFalse();
+    });
+
+    it('a new preview (new hash) after success of a different intent gets a different key', async () => {
+      setup('ACCOUNT_ADMIN');
+      const key = await failFirstPut((put) => put.error(new ProgressEvent('error')));
+      component.dismissUncertain();
+      component.discardPreview();
+      showPreview(15, preview({ previewHash: 'hash-9' }));
+
+      const done = component.confirmApply();
+      await flushMicrotasks();
+      const put = httpTesting.expectOne(`${base}/period-config`);
+      expect(put.request.headers.get('Idempotency-Key')).not.toBe(key);
+      put.flush({});
+      httpTesting.expectOne(`${base}/period-config`).flush(applied);
+      await done;
+    });
+
+    it('a failed reload after a successful PUT reports the change as applied and does not fall back to calendar mode', async () => {
+      setup('ACCOUNT_ADMIN', applied);
+      const before = component.currentStartDay();
+      showPreview(20, preview({ targetDay: 20, previewHash: 'h20' }));
+
+      const done = component.confirmApply();
+      await flushMicrotasks();
+      httpTesting.expectOne(`${base}/period-config`).flush({});
+      httpTesting.expectOne(`${base}/period-config`).flush({ code: 'X' }, { status: 500, statusText: 'Server Error' });
+      await done;
+      fixture.detectChanges();
+
+      expect(text()).toContain('Listo: la cuenta usa el ciclo desde el día 20');
+      expect(text()).toContain('El cambio se aplicó, pero no pudimos actualizar esta pantalla');
+      expect(component.uncertain()).toBeNull();
+      expect(component['periodStore'].usesCycles()).toBeTrue();
+      expect(component.currentStartDay()).toBe(before);
+
+      component.refreshAfterApply();
+      httpTesting.expectOne(`${base}/period-config`).flush({ ...applied, configs: [{ cycleStartDay: 20, effectiveYear: 2000, effectiveMonth: 1 }] });
+      fixture.detectChanges();
+      expect(component.currentStartDay()).toBe(20);
+      expect(text()).not.toContain('no pudimos actualizar');
+    });
+  });
+
+  describe('cambio de cuenta durante el PUT (cuenta A en vuelo, cuenta B seleccionada)', () => {
+    it('the late response of account A neither shows success nor overwrites the state of account B', async () => {
+      setup('ACCOUNT_ADMIN');
+      showPreview();
+      const done = component.confirmApply();
+      await flushMicrotasks();
+      const put = httpTesting.expectOne(`${base}/period-config`);
+
+      // se pasa a la cuenta B (su estado de ciclos ya está cargado en el store)
+      component['periodStore']['setState']({ accountId: 2, mode: 'CALENDAR_MONTH', businessDate: null, currentPeriod: null, configs: [], pendingConfig: null });
+      selectedAccountId.set(2);
+      fixture.detectChanges();
+      expect(component.applying()).toBeFalse();
+
+      put.flush({});
+      httpTesting.expectOne(`${base}/period-config`).flush({ accountId: 1, mode: 'FINANCIAL_CYCLE', configs: [{ cycleStartDay: 15, effectiveYear: 2000, effectiveMonth: 1 }] });
+      await done;
+      fixture.detectChanges();
+
+      expect(component['periodStore']['state']()?.accountId).toBe(2);
+      expect(component['periodStore'].usesCycles()).toBeFalse();
+      expect(text()).not.toContain('Listo:');
+      expect(component.uncertain()).toBeNull();
+      expect(component.reloadFailed()).toBeFalse();
+    });
+
+    it('a late uncertain failure of account A does not raise a warning in account B', async () => {
+      setup('ACCOUNT_ADMIN');
+      showPreview();
+      const done = component.confirmApply();
+      await flushMicrotasks();
+      const put = httpTesting.expectOne(`${base}/period-config`);
+      selectedAccountId.set(2);
+      fixture.detectChanges();
+
+      put.error(new ProgressEvent('error'));
+      await done;
+
+      expect(component.uncertain()).toBeNull();
+      expect(component.formError()).toBeNull();
+    });
   });
 });

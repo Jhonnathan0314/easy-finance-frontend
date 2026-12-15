@@ -31,9 +31,9 @@ let nextId = 0;
       @if (modes().length > 1) {
         <label class="ps-field">
           <span>Tipo de período</span>
-          <select [id]="id + '-mode'" [value]="selection().periodType" (change)="onMode($any($event.target).value)">
+          <select [id]="id + '-mode'" [value]="effective().periodType" (change)="onMode($any($event.target).value)">
             @for (mode of modes(); track mode) {
-              <option [value]="mode" [selected]="mode === selection().periodType">{{ modeLabel(mode) }}</option>
+              <option [value]="mode" [selected]="mode === effective().periodType">{{ modeLabel(mode) }}</option>
             }
           </select>
         </label>
@@ -115,17 +115,28 @@ export class PeriodSelectorComponent {
 
   /** Modos ofrecidos: el ciclo operativo solo si la cuenta usa ciclos (o ya está seleccionado). */
   readonly modes = computed<PeriodType[]>(() => {
-    const current = this.selection().periodType;
+    const current = this.effective().periodType;
     const usesCycles = this.periodStore.usesCycles();
 
-    return this.allowedModes().filter((mode) => mode !== 'FINANCIAL_CYCLE' || usesCycles || current === mode);
+    // «Retrospectivo» nunca se ofrece, ni siquiera si un consumidor lo incluye en allowedModes (CICLOS-01: un solo día por cuenta).
+    return this.allowedModes().filter(
+      (mode) => mode !== 'RETROSPECTIVE_CYCLE' && (mode !== 'FINANCIAL_CYCLE' || usesCycles || current === mode)
+    );
+  });
+
+  /**
+   * «Retrospectivo» se retiró: una selección heredada (preferencia guardada o llamador antiguo) se lee como el ciclo de la
+   * cuenta y su día propio se descarta, de modo que nada de lo que se pinta o se consulta usa ese día.
+   */
+  protected readonly effective = computed<PeriodSelection>(() => {
+    const selection = this.selection();
+    return selection.periodType === 'RETROSPECTIVE_CYCLE' ? { ...selection, periodType: 'FINANCIAL_CYCLE', cycleStartDay: 1 } : selection;
   });
 
   constructor() {
-    // «Retrospectivo» se retiró: una selección heredada (preferencia guardada o llamador antiguo) se lee como el ciclo de la cuenta.
     effect(() => {
       if (this.selection().periodType === 'RETROSPECTIVE_CYCLE') {
-        untracked(() => this.selection.update((current) => ({ ...current, periodType: 'FINANCIAL_CYCLE' })));
+        untracked(() => this.selection.set(this.effective()));
       }
     });
   }
@@ -148,11 +159,11 @@ export class PeriodSelectorComponent {
 
   readonly hasMonth = computed(() => Boolean(this.selection().year && this.selection().month));
 
-  readonly period = computed(() => resolveSelectionPeriod(this.selection(), this.periodStore.entries()));
+  readonly period = computed(() => resolveSelectionPeriod(this.effective(), this.periodStore.entries()));
 
   readonly periodText = computed(() => {
     const period = this.period();
-    return period ? formatPeriodLabel(period, { alwaysRange: this.selection().periodType !== 'CALENDAR_MONTH' }) : '';
+    return period ? formatPeriodLabel(period, { alwaysRange: this.effective().periodType !== 'CALENDAR_MONTH' }) : '';
   });
 
   readonly emptyText = computed(() => (this.selection().year ? 'Todos los meses del año' : 'Sin período seleccionado'));
