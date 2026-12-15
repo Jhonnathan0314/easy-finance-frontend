@@ -37,7 +37,7 @@ describe('AccountLedgerComponent (EF-08)', () => {
   it('shows opening, running balance and source type labels', () => {
     setup();
     const text = q('ledger')?.textContent ?? '';
-    expect(text).toContain('Apertura al cierre del 2026-12-14');
+    expect(text).toContain('Apertura al cierre del 14/12/2026');
     expect(text).toContain('Gasto');
     expect(text).toContain('Transferencia recibida');
     expect(text).toContain('980.000');

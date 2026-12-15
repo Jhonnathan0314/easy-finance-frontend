@@ -1,5 +1,4 @@
-import { CurrencyPipe, formatCurrency } from '@angular/common';
-import { Component, ElementRef, LOCALE_ID, OnDestroy, HostListener, Injector, OnInit, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, HostListener, Injector, OnInit, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { take } from 'rxjs';
 
@@ -25,6 +24,8 @@ import {
   treatmentOptionDescription,
   treatmentOptionLabel
 } from './reconciliation-messages';
+import { DateEsPipe, MoneyPipe } from '../../../shared/format/format.pipes';
+import { formatMoney } from '../../../shared/format/format';
 
 /**
  * EF-03 dialog to link an EXISTING expense to a debt payment.
@@ -38,7 +39,7 @@ import {
 @Component({
   selector: 'ef-reconcile-expense-dialog',
   standalone: true,
-  imports: [CurrencyPipe, FormsModule],
+  imports: [DateEsPipe, MoneyPipe, FormsModule],
   styleUrl: './reconciliation-dialog.scss',
   template: `
     <div class="modal-backdrop" (click)="requestClose()">
@@ -57,8 +58,8 @@ import {
           <p class="hint reconcile-notice"><strong>Conciliar no elimina registros ni modifica el saldo de la deuda.</strong></p>
           <dl class="summary">
             <div><dt>Deuda</dt><dd>{{ debt().name }}</dd></div>
-            <div><dt>Fecha del pago</dt><dd>{{ paymentInfo().paymentDate }}</dd></div>
-            <div><dt>Importe del pago</dt><dd>{{ paymentInfo().amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+            <div><dt>Fecha del pago</dt><dd>{{ paymentInfo().paymentDate | dateEs }}</dd></div>
+            <div><dt>Importe del pago</dt><dd>{{ paymentInfo().amount | money }}</dd></div>
           </dl>
 
           @if (!selectedCandidate()) {
@@ -94,7 +95,7 @@ import {
                 <li class="candidate" [class.ineligible]="!candidate.eligible">
                   <div class="candidate-main">
                     <strong>#{{ candidate.expense.id }} · {{ candidate.expense.description }}</strong>
-                    <span>{{ candidate.expense.expenseDate }} · {{ candidate.expense.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</span>
+                    <span>{{ candidate.expense.expenseDate | dateEs }} · {{ candidate.expense.amount | money }}</span>
                     <span>
                       {{ categoryName(candidate.expense.categoryId) }} · {{ paymentMethodName(candidate.expense.paymentMethodId) }} ·
                       {{ participantName(candidate.expense.participantId) }}
@@ -132,7 +133,7 @@ import {
             @let candidate = selectedCandidate()!;
             <p class="selected-expense">
               Gasto elegido: <strong>#{{ candidate.expense.id }} · {{ candidate.expense.description }}</strong>
-              ({{ candidate.expense.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}, {{ candidate.expense.expenseDate }})
+              ({{ candidate.expense.amount | money }}, {{ candidate.expense.expenseDate | dateEs }})
               <button class="button secondary" type="button" [disabled]="debtsStore.isSaving()" (click)="clearSelection()">Elegir otro</button>
             </p>
 
@@ -150,11 +151,11 @@ import {
                   <p class="updating" role="status"><span class="spinner" aria-hidden="true"></span> Actualizando...</p>
                 }
                 <dl class="summary">
-                  <div><dt>Registraste este gasto por</dt><dd>{{ p.expense.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
-                  <div><dt>Registraste este pago de deuda por</dt><dd>{{ p.payment.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                  <div><dt>Registraste este gasto por</dt><dd>{{ p.expense.amount | money }}</dd></div>
+                  <div><dt>Registraste este pago de deuda por</dt><dd>{{ p.payment.amount | money }}</dd></div>
                   <div>
                     <dt>La diferencia es</dt>
-                    <dd>{{ p.differences.amountDifference === 0 ? 'ninguna: los importes coinciden' : (absolute(p.differences.amountDifference) | currency: 'COP':'symbol-narrow':'1.0-0') }}</dd>
+                    <dd>{{ p.differences.amountDifference === 0 ? 'ninguna: los importes coinciden' : (absolute(p.differences.amountDifference) | money) }}</dd>
                   </div>
                   @if (p.differences.daysDifference !== 0) {
                     <div><dt>Diferencia de fecha</dt><dd>{{ signedDays(p.differences.daysDifference) }}</dd></div>
@@ -177,52 +178,52 @@ import {
                     <caption>Dinero contabilizado (solo esta operación)</caption>
                     <thead><tr><th></th><th>Antes</th><th>Después</th></tr></thead>
                     <tbody>
-                      <tr><td>Caja (salidas de dinero)</td><td>{{ p.impact.range.cashBefore | currency: 'COP':'symbol-narrow':'1.0-0' }}</td><td>{{ p.impact.range.cashAfter | currency: 'COP':'symbol-narrow':'1.0-0' }}</td></tr>
-                      <tr><td>Gasto contabilizado</td><td>{{ p.impact.range.conceptualBefore | currency: 'COP':'symbol-narrow':'1.0-0' }}</td><td>{{ p.impact.range.conceptualAfter | currency: 'COP':'symbol-narrow':'1.0-0' }}</td></tr>
+                      <tr><td>Caja (salidas de dinero)</td><td>{{ p.impact.range.cashBefore | money }}</td><td>{{ p.impact.range.cashAfter | money }}</td></tr>
+                      <tr><td>Gasto contabilizado</td><td>{{ p.impact.range.conceptualBefore | money }}</td><td>{{ p.impact.range.conceptualAfter | money }}</td></tr>
                     </tbody>
                   </table>
                   <p><strong>{{ netFlowText(p) }}</strong></p>
                   <p>El saldo y los intereses de la deuda no cambian.</p>
-                  <p>{{ p.impact.budget.changes ? 'Tu presupuesto cambia: ' + (p.impact.budget.note || 'revisa la ejecución del periodo.') : 'Tu presupuesto no cambia.' }}</p>
+                  <p>{{ p.impact.budget.changes ? 'Tu presupuesto cambia: ' + (p.impact.budget.note || 'revisa la ejecución del período.') : 'Tu presupuesto no cambia.' }}</p>
 
                   <details>
                     <summary>Ver detalle por mes</summary>
                     <dl class="summary">
-                      <div><dt>Salida de caja conciliada</dt><dd>{{ p.amounts.cashOutflowAmount | currency: 'COP':'symbol-narrow':'1.0-0' }} el {{ p.impact.paymentCashDate }}</dd></div>
+                      <div><dt>Salida de caja conciliada</dt><dd>{{ p.amounts.cashOutflowAmount | money }} el {{ p.impact.paymentCashDate | dateEs }}</dd></div>
                       @if (p.amounts.excessCashAmount > 0) {
-                        <div><dt>Excedente de caja</dt><dd>{{ p.amounts.excessCashAmount | currency: 'COP':'symbol-narrow':'1.0-0' }} el {{ p.impact.excessCashDate }}</dd></div>
+                        <div><dt>Excedente de caja</dt><dd>{{ p.amounts.excessCashAmount | money }} el {{ p.impact.excessCashDate | dateEs }}</dd></div>
                       }
                       @if (p.amounts.recordDifferenceAmount > 0) {
-                        <div><dt>Diferencia de registro descartada</dt><dd>{{ p.amounts.recordDifferenceAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                        <div><dt>Diferencia de registro descartada</dt><dd>{{ p.amounts.recordDifferenceAmount | money }}</dd></div>
                       }
                       @if (p.amounts.paymentAboveExpenseAmount > 0) {
-                        <div><dt>Pago mayor que el gasto (queda en caja y servicio de deuda)</dt><dd>{{ p.amounts.paymentAboveExpenseAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                        <div><dt>Pago mayor que el gasto (queda en caja y servicio de deuda)</dt><dd>{{ p.amounts.paymentAboveExpenseAmount | money }}</dd></div>
                       }
-                      <div><dt>Duplicidad de caja eliminada</dt><dd>{{ p.amounts.cashDuplicateRemovedAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                      <div><dt>Duplicidad de caja eliminada</dt><dd>{{ p.amounts.cashDuplicateRemovedAmount | money }}</dd></div>
                     </dl>
                     <table class="impact-table">
-                      <caption>Impacto por periodo (solo esta operación)</caption>
+                      <caption>Impacto por período (solo esta operación)</caption>
                       <thead>
-                        <tr><th>Periodo</th><th>Caja antes</th><th>Caja después</th><th>Gasto conceptual antes</th><th>Gasto conceptual después</th></tr>
+                        <tr><th>Período</th><th>Caja antes</th><th>Caja después</th><th>Gasto conceptual antes</th><th>Gasto conceptual después</th></tr>
                       </thead>
                       <tbody>
                         @for (period of p.impact.periods; track period.period) {
                           <tr>
                             <td>{{ period.period }}{{ periodTag(p, period.period) }}</td>
-                            <td>{{ period.cashBefore | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
-                            <td>{{ period.cashAfter | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
-                            <td>{{ period.conceptualBefore | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
-                            <td>{{ period.conceptualAfter | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                            <td>{{ period.cashBefore | money }}</td>
+                            <td>{{ period.cashAfter | money }}</td>
+                            <td>{{ period.conceptualBefore | money }}</td>
+                            <td>{{ period.conceptualAfter | money }}</td>
                           </tr>
                         }
                       </tbody>
                       <tfoot>
                         <tr>
                           <th>Rango completo</th>
-                          <th>{{ p.impact.range.cashBefore | currency: 'COP':'symbol-narrow':'1.0-0' }}</th>
-                          <th>{{ p.impact.range.cashAfter | currency: 'COP':'symbol-narrow':'1.0-0' }}</th>
-                          <th>{{ p.impact.range.conceptualBefore | currency: 'COP':'symbol-narrow':'1.0-0' }}</th>
-                          <th>{{ p.impact.range.conceptualAfter | currency: 'COP':'symbol-narrow':'1.0-0' }}</th>
+                          <th>{{ p.impact.range.cashBefore | money }}</th>
+                          <th>{{ p.impact.range.cashAfter | money }}</th>
+                          <th>{{ p.impact.range.conceptualBefore | money }}</th>
+                          <th>{{ p.impact.range.conceptualAfter | money }}</th>
                         </tr>
                       </tfoot>
                     </table>
@@ -298,7 +299,6 @@ import {
 export class ReconcileExpenseDialogComponent implements OnInit, OnDestroy {
   protected readonly debtsStore = inject(DebtsStore);
   private readonly injector = inject(Injector);
-  private readonly locale = inject(LOCALE_ID);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private static readonly pageSize = 10;
   /** Element that opened the dialog: focus goes back to it on close. */
@@ -643,9 +643,9 @@ export class ReconcileExpenseDialogComponent implements OnInit, OnDestroy {
     );
   }
 
-  /** Same COP format as the CurrencyPipe used in the template. */
+  /** Mismo formato COP que el pipe `money` de la plantilla. */
   private money(value: number): string {
-    return formatCurrency(value, this.locale, '$', 'COP', '1.0-0');
+    return formatMoney(value);
   }
 
   absolute(value: number): number {
@@ -700,11 +700,11 @@ export class ReconcileExpenseDialogComponent implements OnInit, OnDestroy {
     const tags: string[] = [];
 
     if (period === preview.impact.expensePeriod) {
-      tags.push('periodo del gasto');
+      tags.push('período del gasto');
     }
 
     if (period === preview.impact.paymentPeriod) {
-      tags.push('periodo del pago');
+      tags.push('período del pago');
     }
 
     return tags.length ? ` (${tags.join(' y ')})` : '';

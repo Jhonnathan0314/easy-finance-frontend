@@ -6,6 +6,8 @@ import { finalize, take } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { ApiErrorResponse } from '../../../shared/models';
+import { serverMessageOrGeneric } from '../../../core/errors/error-text';
+import { COMMON_ERROR_TEXT } from '../../../core/errors/common-messages';
 
 @Component({
   selector: 'ef-register-page',
@@ -44,7 +46,7 @@ import { ApiErrorResponse } from '../../../shared/models';
             <span>Password</span>
             <input type="password" autocomplete="new-password" formControlName="password">
             @if (form.controls.password.touched && form.controls.password.hasError('required')) {
-              <small>La contrasena es requerida.</small>
+              <small>La contraseña es requerida.</small>
             }
             @if (form.controls.password.touched && form.controls.password.hasError('minlength')) {
               <small>Usa al menos 8 caracteres.</small>
@@ -55,7 +57,7 @@ import { ApiErrorResponse } from '../../../shared/models';
             <span>Confirmar password</span>
             <input type="password" autocomplete="new-password" formControlName="confirmPassword">
             @if (form.controls.confirmPassword.touched && form.controls.confirmPassword.hasError('required')) {
-              <small>Confirma la contrasena.</small>
+              <small>Confirma la contraseña.</small>
             }
             @if (form.controls.confirmPassword.touched && form.hasError('passwordMismatch')) {
               <small>Las contrasenas no coinciden.</small>
@@ -129,11 +131,11 @@ function friendlyRegisterError(error: ApiErrorResponse | null): string | null {
 
   const messages: Record<string, string> = {
     EMAIL_ALREADY_REGISTERED: 'Ese email ya esta registrado.',
-    VALIDATION_ERROR: 'Revisa los datos del formulario.',
-    USER_BLOCKED: 'Tu usuario esta bloqueado. Contacta al administrador.',
-    USER_NOT_ACTIVE: 'Tu usuario no esta activo.',
-    PARTICIPANT_NOT_ACTIVE: 'Tu participante no esta activo.'
+    VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM,
+    USER_BLOCKED: COMMON_ERROR_TEXT.USER_BLOCKED,
+    USER_NOT_ACTIVE: COMMON_ERROR_TEXT.USER_NOT_ACTIVE,
+    PARTICIPANT_NOT_ACTIVE: COMMON_ERROR_TEXT.PARTICIPANT_NOT_ACTIVE
   };
 
-  return messages[error.code] ?? error.message ?? 'No fue posible crear la cuenta.';
+  return messages[error.code] ?? serverMessageOrGeneric(error.code, error.message, 'No fue posible crear la cuenta.');
 }

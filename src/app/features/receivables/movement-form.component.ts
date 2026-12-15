@@ -97,8 +97,8 @@ export function patchMovementGroup(group: MovementGroup, movement: RecMovementVi
         </section>
       }
       <div class="actions wide">
-        <button class="button btn-info mf-preview" type="submit" [disabled]="busy()">{{ previewing() ? 'Calculando…' : 'Calcular vista previa' }}</button>
-        <button class="button btn-success mf-confirm" type="button" [disabled]="!preview() || busy()" (click)="confirm()">{{ submitting() ? 'Guardando…' : confirmLabel() }}</button>
+        <button class="button btn-info mf-preview" type="submit" [disabled]="busy()" [attr.aria-busy]="previewing() ? 'true' : null">{{ previewing() ? 'Calculando…' : 'Calcular vista previa' }}</button>
+        <button class="button btn-success mf-confirm" type="button" [disabled]="!preview() || busy()" (click)="confirm()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Guardando…' : confirmLabel() }}</button>
         <button class="button secondary mf-cancel" type="button" [disabled]="submitting()" (click)="cancelled.emit()">Cancelar</button>
       </div>
     </form>

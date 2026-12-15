@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { take } from 'rxjs';
@@ -16,6 +15,10 @@ import {
   PaymentMethodImportResponseDto
 } from '../../shared/models';
 import { enumLabel } from '../../shared/ui/enum-labels';
+import { DateTimeEsPipe, MoneyPipe } from '../../shared/format/format.pipes';
+import { UNKNOWN_TEXT, formatMoney } from '../../shared/format/format';
+import { serverMessageOrGeneric, warningFallback } from '../../core/errors/error-text';
+import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
 
 type RowFilter = 'all' | 'valid' | 'invalid';
 type ImportMode = 'expenses' | 'incomes' | 'categories' | 'paymentMethods' | 'budgets' | 'debts';
@@ -38,7 +41,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
 @Component({
   selector: 'ef-imports-page',
   standalone: true,
-  imports: [CurrencyPipe, RouterLink],
+  imports: [DateTimeEsPipe, MoneyPipe, RouterLink],
   styleUrl: './imports-page.component.scss',
   template: `
     <section class="page-shell">
@@ -52,7 +55,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
       <div class="mode-tabs" role="tablist" aria-label="Tipo de importacion">
         <button type="button" [class.active]="activeMode() === 'expenses'" (click)="activeMode.set('expenses')">Gastos</button>
         <button type="button" [class.active]="activeMode() === 'incomes'" (click)="activeMode.set('incomes')">Ingresos</button>
-        <button type="button" [class.active]="activeMode() === 'categories'" (click)="activeMode.set('categories')">Categorias</button>
+        <button type="button" [class.active]="activeMode() === 'categories'" (click)="activeMode.set('categories')">Categorías</button>
         <button type="button" [class.active]="activeMode() === 'paymentMethods'" (click)="activeMode.set('paymentMethods')">
           Medios de pago
         </button>
@@ -61,7 +64,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
       </div>
 
       @if (accountStore.selectedAccountArchived()) {
-        <div class="panel warning-panel">La cuenta esta archivada. Las importaciones de gasto estan bloqueadas.</div>
+        <div class="panel warning-panel">La cuenta está archivada. Las importaciones de gasto están bloqueadas.</div>
       }
 
       @if (activeMode() === 'expenses') {
@@ -85,7 +88,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           <p class="form-error" role="alert">{{ templateError }}</p>
         }
         <ul>
-          <li>Solo .xlsx, maximo 5MB y maximo 1500 filas.</li>
+          <li>Solo .xlsx, máximo 5MB y máximo 1500 filas.</li>
           <li>La categoría debe existir, estar activa y ser de gasto.</li>
           <li>MedioPago debe existir y estar activo.</li>
           <li>EstadoPago: PENDING, PARTIAL, IN_POCKET, PAID.</li>
@@ -155,7 +158,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
               <p>Batch {{ batch.batchId }} - {{ enumLabel(batch.status) }}</p>
             </div>
             @if (batch.confirmedAt) {
-              <span class="badge success">Confirmado {{ batch.confirmedAt }}</span>
+              <span class="badge success">Confirmado {{ batch.confirmedAt | dateTimeEs }}</span>
             } @else {
               <span class="badge">{{ enumLabel(batch.status) }}</span>
             }
@@ -175,7 +178,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
               <dd>{{ batch.invalidRows }}</dd>
             </div>
             <div>
-              <dt>Status</dt>
+              <dt>Estado</dt>
               <dd>{{ enumLabel(batch.status) }}</dd>
             </div>
           </dl>
@@ -183,7 +186,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           @if (hasCatalogErrors()) {
             <div class="catalog-cta">
               Hay errores frecuentes de categoria o medio de pago.
-              <a [routerLink]="['/app/accounts', accountId(), 'catalogs']">Revisar catalogos</a>
+              <a [routerLink]="['/app/accounts', accountId(), 'catalogs']">Revisar catálogos</a>
             </div>
           }
 
@@ -217,10 +220,10 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                   <tr>
                     <th>Fila</th>
                     <th>Fecha</th>
-                    <th>Descripcion</th>
+                    <th>Descripción</th>
                     <th>Participante</th>
                     <th>Monto</th>
-                    <th>Categoria</th>
+                    <th>Categoría</th>
                     <th>Medio pago</th>
                     <th>Estado pago</th>
                     <th>Pago deuda</th>
@@ -236,27 +239,27 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                   @for (row of filteredRows(); track row.id) {
                     <tr [class.invalid]="!row.valid">
                       <td>{{ row.rowNumber }}</td>
-                      <td>{{ row.expenseDate || '-' }}</td>
-                      <td>{{ row.description || '-' }}</td>
+                      <td>{{ row.expenseDate || 'Sin información' }}</td>
+                      <td>{{ row.description || 'Sin información' }}</td>
                       <td>{{ participantLabel(row, batch.participantId) }}</td>
                       <td>
                         @if (row.amount !== null && row.amount !== undefined) {
-                          {{ row.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                          {{ row.amount | money }}
                         } @else {
                           -
                         }
                       </td>
                       <td>{{ row.categoryName || categoryLabel(row.categoryId) }}</td>
                       <td>{{ row.paymentMethodName || paymentMethodLabel(row.paymentMethodId) }}</td>
-                      <td>{{ row.paymentState ? enumLabel(row.paymentState) : '-' }}</td>
+                      <td>{{ row.paymentState ? enumLabel(row.paymentState) : 'Sin información' }}</td>
                       <td>
                         <span class="badge" [class.debt]="row.appliesDebtPayment">
                           {{ row.appliesDebtPayment ? 'SI' : 'NO' }}
                         </span>
                       </td>
                       <td>{{ debtLabel(row) }}</td>
-                      <td>{{ row.debtPaymentType ? enumLabel(row.debtPaymentType) : '-' }}</td>
-                      <td>{{ row.debtPaymentNotes || '-' }}</td>
+                      <td>{{ row.debtPaymentType ? enumLabel(row.debtPaymentType) : 'Sin información' }}</td>
+                      <td>{{ row.debtPaymentNotes || 'Sin información' }}</td>
                       <td>
                         @if (row.createdDebtPaymentId) {
                           <span class="badge success">Pago deuda #{{ row.createdDebtPaymentId }}</span>
@@ -275,7 +278,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                         @if (rowErrors(row).length) {
                           <ul class="row-errors">
                             @for (error of rowErrors(row); track error.column + error.code + error.message) {
-                              <li><strong>{{ error.column }}</strong>: {{ error.message }}</li>
+                              <li><strong>{{ error.column }}</strong>: {{ rowErrorMessage(error) }}</li>
                             }
                           </ul>
                         } @else {
@@ -302,7 +305,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           </div>
         </div>
         <div class="template-download">
-          <p>La plantilla se genera con las categorias de ingreso activas de esta cuenta.</p>
+          <p>La plantilla se genera con las categorías de ingreso activas de esta cuenta.</p>
           <button type="button" (click)="downloadIncomeTemplate()" [disabled]="importsStore.isDownloadingTemplate()">
             {{ importsStore.isDownloadingTemplate() ? 'Descargando...' : 'Descargar plantilla de ingresos' }}
           </button>
@@ -311,8 +314,8 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           <p class="form-error" role="alert">{{ templateError }}</p>
         }
         <ul>
-          <li>Solo .xlsx, maximo 5MB y maximo 1000 filas.</li>
-          <li>Columnas requeridas: Fecha, Descripcion, Categoria, Monto.</li>
+          <li>Solo .xlsx, máximo 5MB y máximo 1000 filas.</li>
+          <li>Columnas requeridas: Fecha, Descripción, Categoría, Monto.</li>
           <li>Si alguna fila es invalida, no se crea ningun ingreso.</li>
         </ul>
       </section>
@@ -365,9 +368,9 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           <div class="summary-heading">
             <div>
               <h2>{{ view.result.originalFilename || 'Preview de ingresos' }}</h2>
-              <p>Preview stateless de ingresos. No crea datos en backend.</p>
+              <p>Previsualización de ingresos. No guarda ningún dato.</p>
             </div>
-            <span class="badge">Preview</span>
+            <span class="badge">Previsualizar</span>
           </div>
           <dl class="summary-grid">
             <div>
@@ -398,10 +401,10 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                 <tr>
                   <th>Fila</th>
                   <th>Fecha</th>
-                  <th>Descripcion</th>
+                  <th>Descripción</th>
                   <th>Participante</th>
                   <th>Monto</th>
-                  <th>Categoria</th>
+                  <th>Categoría</th>
                   <th>Valid</th>
                   <th>Errores</th>
                 </tr>
@@ -411,10 +414,10 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                   <tr [class.invalid]="!row.valid">
                     <td>{{ row.rowNumber }}</td>
                     <td>{{ displayValue(row, ['incomeDate', 'Fecha', 'fecha']) }}</td>
-                    <td>{{ displayValue(row, ['description', 'Descripcion', 'Descripción', 'descripcion']) }}</td>
+                    <td>{{ displayValue(row, ['description', 'Descripción', 'Descripción', 'descripcion']) }}</td>
                     <td>{{ participantLabel(row, view.result.participantId) }}</td>
                     <td>{{ amountLabel(row, ['amount', 'Monto', 'monto']) }}</td>
-                    <td>{{ displayValue(row, ['categoryName', 'Categoria', 'Categoría', 'categoria'], categoryLabel(row.categoryId)) }}</td>
+                    <td>{{ displayValue(row, ['categoryName', 'Categoría', 'Categoría', 'categoria'], categoryLabel(row.categoryId)) }}</td>
                     <td>
                       <span class="badge" [class.success]="row.valid" [class.danger]="!row.valid">
                         {{ row.valid ? 'VALID' : 'INVALID' }}
@@ -424,7 +427,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                       @if (rowErrors(row).length) {
                         <ul class="row-errors">
                           @for (error of rowErrors(row); track error.column + error.code + error.message) {
-                            <li><strong>{{ error.column }}</strong>: {{ error.message }}</li>
+                            <li><strong>{{ error.column }}</strong>: {{ rowErrorMessage(error) }}</li>
                           }
                         </ul>
                       } @else {
@@ -477,10 +480,10 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                 <tr>
                   <th>Fila</th>
                   <th>Fecha</th>
-                  <th>Descripcion</th>
+                  <th>Descripción</th>
                   <th>Participante</th>
                   <th>Monto</th>
-                  <th>Categoria</th>
+                  <th>Categoría</th>
                   <th>Resultado</th>
                   <th>Valid</th>
                   <th>Errores</th>
@@ -491,10 +494,10 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                   <tr [class.invalid]="!row.valid">
                     <td>{{ row.rowNumber }}</td>
                     <td>{{ displayValue(row, ['incomeDate', 'Fecha', 'fecha']) }}</td>
-                    <td>{{ displayValue(row, ['description', 'Descripcion', 'Descripción', 'descripcion']) }}</td>
+                    <td>{{ displayValue(row, ['description', 'Descripción', 'Descripción', 'descripcion']) }}</td>
                     <td>{{ participantLabel(row, view.result.participantId) }}</td>
                     <td>{{ amountLabel(row, ['amount', 'Monto', 'monto']) }}</td>
-                    <td>{{ displayValue(row, ['categoryName', 'Categoria', 'Categoría', 'categoria'], categoryLabel(row.categoryId)) }}</td>
+                    <td>{{ displayValue(row, ['categoryName', 'Categoría', 'Categoría', 'categoria'], categoryLabel(row.categoryId)) }}</td>
                     <td>
                       @if (row.createdIncomeId) {
                         <span class="badge success">Ingreso #{{ row.createdIncomeId }}</span>
@@ -511,7 +514,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                       @if (rowErrors(row).length) {
                         <ul class="row-errors">
                           @for (error of rowErrors(row); track error.column + error.code + error.message) {
-                            <li><strong>{{ error.column }}</strong>: {{ error.message }}</li>
+                            <li><strong>{{ error.column }}</strong>: {{ rowErrorMessage(error) }}</li>
                           }
                         </ul>
                       } @else {
@@ -533,7 +536,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
       } @else if (activeMode() === 'categories') {
       <section class="panel instructions">
         <div>
-          <h2>Importar categorias desde Excel</h2>
+          <h2>Importar categorías desde Excel</h2>
           <p>Usa un archivo .xlsx con estas cabeceras exactas:</p>
           <div class="headers-list">
             @for (header of categoryRequiredHeaders; track header) {
@@ -542,19 +545,19 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           </div>
         </div>
         <div class="template-download">
-          <p>La plantilla se genera para importar categorias de gasto e ingreso.</p>
+          <p>La plantilla se genera para importar categorías de gasto e ingreso.</p>
           <button type="button" (click)="downloadCategoryTemplate()" [disabled]="importsStore.isDownloadingTemplate()">
-            {{ importsStore.isDownloadingTemplate() ? 'Descargando...' : 'Descargar plantilla de categorias' }}
+            {{ importsStore.isDownloadingTemplate() ? 'Descargando...' : 'Descargar plantilla de categorías' }}
           </button>
         </div>
         @if (importsStore.categoryTemplateDownloadError(); as templateError) {
           <p class="form-error" role="alert">{{ templateError }}</p>
         }
         <ul>
-          <li>Solo .xlsx, maximo 5MB y maximo 1000 filas.</li>
+          <li>Solo .xlsx, máximo 5MB y máximo 1000 filas.</li>
           <li>Columnas requeridas: Nombre y Tipo.</li>
           <li>Tipo acepta: Gasto, Ingreso, EXPENSE o INCOME.</li>
-          <li>Si alguna fila es invalida, no se crea ninguna categoria.</li>
+          <li>Si alguna fila es invalida, no se crea ninguna categoría.</li>
         </ul>
       </section>
 
@@ -611,10 +614,10 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
         <section class="panel batch-summary">
           <div class="summary-heading">
             <div>
-              <h2>{{ view.result.originalFilename || 'Preview de categorias' }}</h2>
-              <p>Preview stateless de categorias. No crea datos en backend.</p>
+              <h2>{{ view.result.originalFilename || 'Preview de categorías' }}</h2>
+              <p>Previsualización de categorías. No guarda ningún dato.</p>
             </div>
-            <span class="badge">Preview</span>
+            <span class="badge">Previsualizar</span>
           </div>
           <dl class="summary-grid">
             <div>
@@ -645,7 +648,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                 <tr>
                   <th>Fila</th>
                   <th>Nombre</th>
-                  <th>Descripcion</th>
+                  <th>Descripción</th>
                   <th>Tipo</th>
                   <th>Valid</th>
                   <th>Errores</th>
@@ -656,7 +659,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                   <tr [class.invalid]="!row.valid">
                     <td>{{ row.rowNumber }}</td>
                     <td>{{ displayValue(row, ['name', 'Nombre', 'nombre']) }}</td>
-                    <td>{{ displayValue(row, ['description', 'Descripcion', 'Descripción', 'descripcion']) }}</td>
+                    <td>{{ displayValue(row, ['description', 'Descripción', 'Descripción', 'descripcion']) }}</td>
                     <td>{{ enumDisplayValue(row, ['type', 'Tipo', 'tipo']) }}</td>
                     <td>
                       <span class="badge" [class.success]="row.valid" [class.danger]="!row.valid">
@@ -667,7 +670,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                       @if (rowErrors(row).length) {
                         <ul class="row-errors">
                           @for (error of rowErrors(row); track error.column + error.code + error.message) {
-                            <li><strong>{{ error.column }}</strong>: {{ error.message }}</li>
+                            <li><strong>{{ error.column }}</strong>: {{ rowErrorMessage(error) }}</li>
                           }
                         </ul>
                       } @else {
@@ -686,8 +689,8 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
         <section class="panel batch-summary">
           <div class="summary-heading">
             <div>
-              <h2>{{ view.result.originalFilename || 'Importacion de categorias' }}</h2>
-              <p>Resultado de importacion de categorias</p>
+              <h2>{{ view.result.originalFilename || 'Importacion de categorías' }}</h2>
+              <p>Resultado de importacion de categorías</p>
             </div>
           </div>
           <dl class="summary-grid">
@@ -720,7 +723,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                 <tr>
                   <th>Fila</th>
                   <th>Nombre</th>
-                  <th>Descripcion</th>
+                  <th>Descripción</th>
                   <th>Tipo</th>
                   <th>Resultado</th>
                   <th>Valid</th>
@@ -732,11 +735,11 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                   <tr [class.invalid]="!row.valid">
                     <td>{{ row.rowNumber }}</td>
                     <td>{{ displayValue(row, ['name', 'Nombre', 'nombre']) }}</td>
-                    <td>{{ displayValue(row, ['description', 'Descripcion', 'Descripción', 'descripcion']) }}</td>
+                    <td>{{ displayValue(row, ['description', 'Descripción', 'Descripción', 'descripcion']) }}</td>
                     <td>{{ enumDisplayValue(row, ['type', 'Tipo', 'tipo']) }}</td>
                     <td>
                       @if (row.createdCategoryId) {
-                        <span class="badge success">Categoria #{{ row.createdCategoryId }}</span>
+                        <span class="badge success">Categoría #{{ row.createdCategoryId }}</span>
                       } @else {
                         -
                       }
@@ -750,7 +753,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                       @if (rowErrors(row).length) {
                         <ul class="row-errors">
                           @for (error of rowErrors(row); track error.column + error.code + error.message) {
-                            <li><strong>{{ error.column }}</strong>: {{ error.message }}</li>
+                            <li><strong>{{ error.column }}</strong>: {{ rowErrorMessage(error) }}</li>
                           }
                         </ul>
                       } @else {
@@ -765,8 +768,8 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
         </section>
       } @else if (!importsStore.isImportingCategory() && !importsStore.isPreviewingCategory()) {
         <div class="panel empty-state">
-          <h2>Sin importacion de categorias</h2>
-          <p>Sube un Excel, genera un preview y luego importa las categorias.</p>
+          <h2>Sin importacion de categorías</h2>
+          <p>Sube un Excel, genera un preview y luego importa las categorías.</p>
         </div>
       }
       } @else if (activeMode() === 'paymentMethods') {
@@ -790,7 +793,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           <p class="form-error" role="alert">{{ templateError }}</p>
         }
         <ul>
-          <li>Solo .xlsx, maximo 5MB y maximo 1000 filas.</li>
+          <li>Solo .xlsx, máximo 5MB y máximo 1000 filas.</li>
           <li>Columnas requeridas: Nombre y Tipo.</li>
           <li>Si alguna fila tiene error, no se crea ningun medio de pago.</li>
         </ul>
@@ -850,9 +853,9 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           <div class="summary-heading">
             <div>
               <h2>{{ view.result.originalFilename || 'Preview de medios de pago' }}</h2>
-              <p>Preview stateless de medios de pago. No crea datos en backend.</p>
+              <p>Previsualización de medios de pago. No guarda ningún dato.</p>
             </div>
-            <span class="badge">Preview</span>
+            <span class="badge">Previsualizar</span>
           </div>
           <dl class="summary-grid">
             <div>
@@ -883,7 +886,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                 <tr>
                   <th>Fila</th>
                   <th>Nombre</th>
-                  <th>Descripcion</th>
+                  <th>Descripción</th>
                   <th>Tipo</th>
                   <th>Valid</th>
                   <th>Errores</th>
@@ -894,7 +897,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                   <tr [class.invalid]="!row.valid">
                     <td>{{ row.rowNumber }}</td>
                     <td>{{ displayValue(row, ['name', 'Nombre', 'nombre']) }}</td>
-                    <td>{{ displayValue(row, ['description', 'Descripcion', 'Descripción', 'descripcion']) }}</td>
+                    <td>{{ displayValue(row, ['description', 'Descripción', 'Descripción', 'descripcion']) }}</td>
                     <td>{{ enumDisplayValue(row, ['type', 'Tipo', 'tipo']) }}</td>
                     <td>
                       <span class="badge" [class.success]="row.valid" [class.danger]="!row.valid">
@@ -905,7 +908,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                       @if (rowErrors(row).length) {
                         <ul class="row-errors">
                           @for (error of rowErrors(row); track error.column + error.code + error.message) {
-                            <li><strong>{{ error.column }}</strong>: {{ error.message }}</li>
+                            <li><strong>{{ error.column }}</strong>: {{ rowErrorMessage(error) }}</li>
                           }
                         </ul>
                       } @else {
@@ -958,7 +961,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                 <tr>
                   <th>Fila</th>
                   <th>Nombre</th>
-                  <th>Descripcion</th>
+                  <th>Descripción</th>
                   <th>Tipo</th>
                   <th>Resultado</th>
                   <th>Valid</th>
@@ -970,7 +973,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                   <tr [class.invalid]="!row.valid">
                     <td>{{ row.rowNumber }}</td>
                     <td>{{ displayValue(row, ['name', 'Nombre', 'nombre']) }}</td>
-                    <td>{{ displayValue(row, ['description', 'Descripcion', 'Descripción', 'descripcion']) }}</td>
+                    <td>{{ displayValue(row, ['description', 'Descripción', 'Descripción', 'descripcion']) }}</td>
                     <td>{{ enumDisplayValue(row, ['type', 'Tipo', 'tipo']) }}</td>
                     <td>
                       @if (row.createdPaymentMethodId) {
@@ -988,7 +991,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                       @if (rowErrors(row).length) {
                         <ul class="row-errors">
                           @for (error of rowErrors(row); track error.column + error.code + error.message) {
-                            <li><strong>{{ error.column }}</strong>: {{ error.message }}</li>
+                            <li><strong>{{ error.column }}</strong>: {{ rowErrorMessage(error) }}</li>
                           }
                         </ul>
                       } @else {
@@ -1028,7 +1031,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           <p class="form-error" role="alert">{{ templateError }}</p>
         }
         <ul>
-          <li>Columnas: Año, Mes, NombrePresupuesto, Categoria, NombreSubpresupuesto, Valor.</li>
+          <li>Columnas: Año, Mes, NombrePresupuesto, Categoría, NombreSubpresupuesto, Valor.</li>
           <li>Si alguna fila tiene error, no se crea ningun presupuesto.</li>
         </ul>
       </section>
@@ -1087,9 +1090,9 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           <div class="summary-heading">
             <div>
               <h2>{{ view.result.originalFilename || 'Preview de presupuesto anual' }}</h2>
-              <p>Preview stateless de presupuesto anual. No crea datos en backend.</p>
+              <p>Previsualización de presupuesto anual. No guarda ningún dato.</p>
             </div>
-            <span class="badge">Preview</span>
+            <span class="badge">Previsualizar</span>
           </div>
           <dl class="summary-grid">
             <div>
@@ -1123,7 +1126,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                   <th>Mes</th>
                   <th>Meses aplicados</th>
                   <th>Presupuesto</th>
-                  <th>Categoria</th>
+                  <th>Categoría</th>
                   <th>Subpresupuesto</th>
                   <th>Participante</th>
                   <th>Valor</th>
@@ -1139,7 +1142,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                     <td>{{ displayValue(row, ['month', 'Mes', 'mes']) }}</td>
                     <td>{{ appliedMonthsLabel(row) }}</td>
                     <td>{{ displayValue(row, ['budgetName', 'NombrePresupuesto', 'nombrePresupuesto']) }}</td>
-                    <td>{{ displayValue(row, ['categoryName', 'Categoria', 'CategorÃ­a', 'categoria'], categoryLabel(row.categoryId)) }}</td>
+                    <td>{{ displayValue(row, ['categoryName', 'Categoría', 'CategorÃ­a', 'categoria'], categoryLabel(row.categoryId)) }}</td>
                     <td>{{ displayValue(row, ['subBudgetName', 'NombreSubpresupuesto', 'nombreSubpresupuesto']) }}</td>
                     <td>{{ participantLabel(row, view.result.participantId) }}</td>
                     <td>{{ amountLabel(row, ['plannedAmount', 'Valor', 'valor']) }}</td>
@@ -1152,7 +1155,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                       @if (rowErrors(row).length) {
                         <ul class="row-errors">
                           @for (error of rowErrors(row); track error.column + error.code + error.message) {
-                            <li><strong>{{ error.column }}</strong>: {{ error.message }}</li>
+                            <li><strong>{{ error.column }}</strong>: {{ rowErrorMessage(error) }}</li>
                           }
                         </ul>
                       } @else {
@@ -1211,7 +1214,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                   <th>Año</th>
                   <th>Mes</th>
                   <th>Presupuesto</th>
-                  <th>Categoria</th>
+                  <th>Categoría</th>
                   <th>Subpresupuesto</th>
                   <th>Participante</th>
                   <th>Valor</th>
@@ -1226,7 +1229,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                     <td>{{ displayValue(row, ['year', 'AÃ±o', 'Ano', 'anio']) }}</td>
                     <td>{{ displayValue(row, ['month', 'Mes', 'mes']) }}</td>
                     <td>{{ displayValue(row, ['budgetName', 'NombrePresupuesto', 'nombrePresupuesto']) }}</td>
-                    <td>{{ displayValue(row, ['categoryName', 'Categoria', 'CategorÃ­a', 'categoria'], categoryLabel(row.categoryId)) }}</td>
+                    <td>{{ displayValue(row, ['categoryName', 'Categoría', 'CategorÃ­a', 'categoria'], categoryLabel(row.categoryId)) }}</td>
                     <td>{{ displayValue(row, ['subBudgetName', 'NombreSubpresupuesto', 'nombreSubpresupuesto']) }}</td>
                     <td>{{ participantLabel(row, view.result.participantId) }}</td>
                     <td>{{ amountLabel(row, ['plannedAmount', 'Valor', 'valor']) }}</td>
@@ -1239,7 +1242,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                       @if (rowErrors(row).length) {
                         <ul class="row-errors">
                           @for (error of rowErrors(row); track error.column + error.code + error.message) {
-                            <li><strong>{{ error.column }}</strong>: {{ error.message }}</li>
+                            <li><strong>{{ error.column }}</strong>: {{ rowErrorMessage(error) }}</li>
                           }
                         </ul>
                       } @else {
@@ -1279,7 +1282,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           <p class="form-error" role="alert">{{ templateError }}</p>
         }
         <ul>
-          <li>Solo .xlsx, maximo 5MB y maximo 1000 filas.</li>
+          <li>Solo .xlsx, máximo 5MB y máximo 1000 filas.</li>
           <li>Columnas requeridas: Nombre, Capital, FechaInicio. El resto son opcionales.</li>
           <li>NumeroCuotas y ValorCuota deben completarse juntos, o ambos vacios.</li>
           <li>SaldoPendiente es opcional: representa cuanto queda pendiente hoy, util al migrar una deuda que ya se viene pagando. Si se deja vacio, la deuda inicia con el capital completo pendiente.</li>
@@ -1336,9 +1339,9 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
           <div class="summary-heading">
             <div>
               <h2>{{ view.result.originalFilename || 'Preview de deudas' }}</h2>
-              <p>Preview stateless de deudas. No crea datos en backend.</p>
+              <p>Previsualización de deudas. No guarda ningún dato.</p>
             </div>
-            <span class="badge">Preview</span>
+            <span class="badge">Previsualizar</span>
           </div>
           <dl class="summary-grid">
             <div>
@@ -1397,7 +1400,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                       @if (rowErrors(row).length) {
                         <ul class="row-errors">
                           @for (error of rowErrors(row); track error.column + error.code + error.message) {
-                            <li><strong>{{ error.column }}</strong>: {{ error.message }}</li>
+                            <li><strong>{{ error.column }}</strong>: {{ rowErrorMessage(error) }}</li>
                           }
                         </ul>
                       } @else {
@@ -1486,7 +1489,7 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
                       @if (rowErrors(row).length) {
                         <ul class="row-errors">
                           @for (error of rowErrors(row); track error.column + error.code + error.message) {
-                            <li><strong>{{ error.column }}</strong>: {{ error.message }}</li>
+                            <li><strong>{{ error.column }}</strong>: {{ rowErrorMessage(error) }}</li>
                           }
                         </ul>
                       } @else {
@@ -1510,6 +1513,10 @@ export const DEBT_IMPORT_TEMPLATE_FILENAME = 'easy-finance-debt-import-template.
   `
 })
 export class ImportsPageComponent {
+  rowErrorMessage(error: { code?: string; message?: string }): string {
+    return warningFallback(error.code, error.message, 'Dato inválido en esta fila');
+  }
+
   protected readonly importsStore = inject(ImportsStore);
   protected readonly accountStore = inject(AccountStore);
   protected readonly enumLabel = enumLabel;
@@ -1626,11 +1633,11 @@ export class ImportsPageComponent {
 
     return rows;
   });
-  readonly requiredHeaders = ['Fecha', 'Descripcion', 'Monto', 'Categoria', 'MedioPago', 'EstadoPago'];
-  readonly incomeRequiredHeaders = ['Fecha', 'Descripcion', 'Categoria', 'Monto'];
+  readonly requiredHeaders = ['Fecha', 'Descripción', 'Monto', 'Categoría', 'MedioPago', 'EstadoPago'];
+  readonly incomeRequiredHeaders = ['Fecha', 'Descripción', 'Categoría', 'Monto'];
   readonly categoryRequiredHeaders = ['Nombre', 'Tipo'];
   readonly paymentMethodRequiredHeaders = ['Nombre', 'Tipo'];
-  readonly annualBudgetRequiredHeaders = ['Año', 'Mes', 'NombrePresupuesto', 'Categoria', 'NombreSubpresupuesto', 'Valor'];
+  readonly annualBudgetRequiredHeaders = ['Año', 'Mes', 'NombrePresupuesto', 'Categoría', 'NombreSubpresupuesto', 'Valor'];
   readonly debtRequiredHeaders = ['Nombre', 'Capital', 'FechaInicio'];
 
   onFileSelected(event: Event): void {
@@ -2020,7 +2027,7 @@ export class ImportsPageComponent {
     this.categoryFileError.set(null);
 
     if (!this.canWrite()) {
-      this.categoryFileError.set('La cuenta archivada no permite preview de categorias.');
+      this.categoryFileError.set('La cuenta archivada no permite preview de categorías.');
       return;
     }
 
@@ -2040,7 +2047,7 @@ export class ImportsPageComponent {
     this.categoryFileError.set(null);
 
     if (!this.canWrite()) {
-      this.categoryFileError.set('La cuenta archivada no permite importar categorias.');
+      this.categoryFileError.set('La cuenta archivada no permite importar categorías.');
       return;
     }
 
@@ -2055,11 +2062,11 @@ export class ImportsPageComponent {
     this.importsStore.importCategoryFile(this.accountId()).pipe(take(1)).subscribe({
       next: (result) => {
         if (result.invalidRows > 0) {
-          this.categorySuccessMessage.set('No se creo ninguna categoria. Corrige el archivo y vuelve a cargarlo.');
+          this.categorySuccessMessage.set('No se creo ninguna categoría. Corrige el archivo y vuelve a cargarlo.');
           return;
         }
 
-        this.categorySuccessMessage.set(`Se importaron ${result.createdCount} categorias.`);
+        this.categorySuccessMessage.set(`Se importaron ${result.createdCount} categorías.`);
       },
       error: () => undefined
     });
@@ -2310,11 +2317,11 @@ export class ImportsPageComponent {
   }
 
   categoryLabel(categoryId?: number | null): string {
-    return categoryId ? `Categoria ${categoryId}` : '-';
+    return categoryId ? `Categoría ${categoryId}` : UNKNOWN_TEXT;
   }
 
   paymentMethodLabel(paymentMethodId?: number | null): string {
-    return paymentMethodId ? `Medio ${paymentMethodId}` : '-';
+    return paymentMethodId ? `Medio ${paymentMethodId}` : UNKNOWN_TEXT;
   }
 
   participantLabel(row: object, fallbackParticipantId?: number | null): string | number {
@@ -2334,7 +2341,7 @@ export class ImportsPageComponent {
       return `Participante ${participantId}`;
     }
 
-    return fallbackParticipantId ? `Participante ${fallbackParticipantId}` : '-';
+    return fallbackParticipantId ? `Participante ${fallbackParticipantId}` : UNKNOWN_TEXT;
   }
 
   totalRows(result: StatelessImportResult): number {
@@ -2361,7 +2368,7 @@ export class ImportsPageComponent {
     return result.createdSubBudgetsCount ?? 0;
   }
 
-  displayValue(row: object, keys: string[], fallback: string | number = '-'): string | number {
+  displayValue(row: object, keys: string[], fallback: string | number = UNKNOWN_TEXT): string | number {
     const value = this.rowValue(row, keys);
 
     if (value === null || value === undefined || value === '') {
@@ -2378,22 +2385,18 @@ export class ImportsPageComponent {
   enumDisplayValue(row: object, keys: string[]): string {
     const value = this.displayValue(row, keys);
 
-    return value === '-' ? '-' : enumLabel(String(value));
+    return value === UNKNOWN_TEXT ? UNKNOWN_TEXT : enumLabel(String(value));
   }
 
   amountLabel(row: object, keys: string[]): string {
     const value = this.rowValue(row, keys);
 
     if (value === null || value === undefined || value === '') {
-      return '-';
+      return UNKNOWN_TEXT;
     }
 
     if (typeof value === 'number') {
-      return new Intl.NumberFormat('es-CO', {
-        currency: 'COP',
-        maximumFractionDigits: 0,
-        style: 'currency'
-      }).format(value);
+      return formatMoney(value);
     }
 
     return String(value);
@@ -2408,7 +2411,7 @@ export class ImportsPageComponent {
       return {
         column: error.column || 'Fila',
         code: error.code || 'ROW_ERROR',
-        message: error.message || error.code || 'Error de validacion.'
+        message: warningFallback(error.code, error.message, 'Error de validación')
       };
     });
   }
@@ -2417,7 +2420,7 @@ export class ImportsPageComponent {
     const appliedMonths = (row as Record<string, unknown>)['appliedMonths'];
 
     if (!Array.isArray(appliedMonths) || appliedMonths.length === 0) {
-      return '-';
+      return UNKNOWN_TEXT;
     }
 
     return appliedMonths.join(', ');
@@ -2425,92 +2428,92 @@ export class ImportsPageComponent {
 
   debtLabel(row: ExpenseImportRowResponseDto): string {
     if (!row.appliesDebtPayment) {
-      return '-';
+      return UNKNOWN_TEXT;
     }
 
-    return row.debtLabel || (row.debtId ? `Deuda ${row.debtId}` : '-');
+    return row.debtLabel || (row.debtId ? `Deuda ${row.debtId}` : UNKNOWN_TEXT);
   }
 
   friendlyError(error: ApiErrorResponse): string {
     const messages: Record<string, string> = {
       IMPORT_FILE_REQUIRED: 'Selecciona un archivo para importar.',
       IMPORT_FILE_INVALID_TYPE: 'El archivo debe ser .xlsx.',
-      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamano maximo permitido.',
+      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamaño máximo permitido.',
       IMPORT_TEMPLATE_INVALID: 'La plantilla no tiene las cabeceras esperadas.',
-      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el limite de 1500 filas.',
-      IMPORT_BATCH_NOT_FOUND: 'No se encontro el batch de importacion.',
+      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el límite de 1500 filas.',
+      IMPORT_BATCH_NOT_FOUND: 'No se encontró el lote de importación.',
       IMPORT_ALREADY_CONFIRMED: 'Este batch ya fue confirmado.',
       IMPORT_NOT_CONFIRMABLE: 'Este batch no se puede confirmar.',
       IMPORT_CONFIRMATION_FAILED: 'No fue posible confirmar la importacion.',
       IMPORT_NO_VALID_ROWS: 'No hay filas validas para importar.'
     };
 
-    return messages[error.code] ?? error.message;
+    return messages[error.code] ?? serverMessageOrGeneric(error.code, error.message);
   }
 
   friendlyIncomeError(error: ApiErrorResponse): string {
     const messages: Record<string, string> = {
       IMPORT_FILE_REQUIRED: 'Selecciona un archivo para importar.',
       IMPORT_FILE_INVALID_TYPE: 'El archivo debe ser .xlsx.',
-      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamano maximo permitido.',
+      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamaño máximo permitido.',
       IMPORT_TEMPLATE_INVALID: 'La plantilla no tiene las cabeceras esperadas.',
-      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el limite de filas.'
+      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el límite de filas.'
     };
 
-    return messages[error.code] ?? error.message;
+    return messages[error.code] ?? serverMessageOrGeneric(error.code, error.message);
   }
 
   friendlyCategoryError(error: ApiErrorResponse): string {
     const messages: Record<string, string> = {
       IMPORT_FILE_REQUIRED: 'Selecciona un archivo para importar.',
       IMPORT_FILE_INVALID_TYPE: 'El archivo debe ser .xlsx.',
-      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamano maximo permitido.',
+      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamaño máximo permitido.',
       IMPORT_TEMPLATE_INVALID: 'La plantilla no tiene las cabeceras esperadas.',
-      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el limite de filas.',
-      CATEGORY_ALREADY_EXISTS: 'Ya existe una categoria con ese nombre.',
-      CATEGORY_TYPE_INVALID: 'El tipo de categoria no es valido.'
+      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el límite de filas.',
+      CATEGORY_ALREADY_EXISTS: COMMON_ERROR_TEXT.CATEGORY_ALREADY_EXISTS,
+      CATEGORY_TYPE_INVALID: 'El tipo de categoría no es valido.'
     };
 
-    return messages[error.code] ?? error.message;
+    return messages[error.code] ?? serverMessageOrGeneric(error.code, error.message);
   }
 
   friendlyPaymentMethodError(error: ApiErrorResponse): string {
     const messages: Record<string, string> = {
       IMPORT_FILE_REQUIRED: 'Selecciona un archivo para importar.',
       IMPORT_FILE_INVALID_TYPE: 'El archivo debe ser .xlsx.',
-      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamano maximo permitido.',
+      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamaño máximo permitido.',
       IMPORT_TEMPLATE_INVALID: 'La plantilla no tiene las cabeceras esperadas.',
-      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el limite de filas.',
-      PAYMENT_METHOD_ALREADY_EXISTS: 'Ya existe un medio de pago con ese nombre.',
+      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el límite de filas.',
+      PAYMENT_METHOD_ALREADY_EXISTS: COMMON_ERROR_TEXT.PAYMENT_METHOD_ALREADY_EXISTS,
       PAYMENT_METHOD_TYPE_INVALID: 'El tipo de medio de pago no es valido.'
     };
 
-    return messages[error.code] ?? error.message;
+    return messages[error.code] ?? serverMessageOrGeneric(error.code, error.message);
   }
 
   friendlyAnnualBudgetError(error: ApiErrorResponse): string {
     const messages: Record<string, string> = {
       IMPORT_FILE_REQUIRED: 'Selecciona un archivo para importar.',
       IMPORT_FILE_INVALID_TYPE: 'El archivo debe ser .xlsx.',
-      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamano maximo permitido.',
+      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamaño máximo permitido.',
       IMPORT_TEMPLATE_INVALID: 'La plantilla no tiene las cabeceras esperadas.',
-      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el limite de filas.',
-      ANNUAL_BUDGET_MONTH_ALREADY_EXISTS: 'Ya existe al menos un presupuesto para ese año.'
+      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el límite de filas.',
+      ANNUAL_BUDGET_MONTH_ALREADY_EXISTS: COMMON_ERROR_TEXT.ANNUAL_BUDGET_MONTH_ALREADY_EXISTS
     };
 
-    return messages[error.code] ?? error.message;
+    return messages[error.code] ?? serverMessageOrGeneric(error.code, error.message);
   }
 
   friendlyDebtError(error: ApiErrorResponse): string {
     const messages: Record<string, string> = {
       IMPORT_FILE_REQUIRED: 'Selecciona un archivo para importar.',
       IMPORT_FILE_INVALID_TYPE: 'El archivo debe ser .xlsx.',
-      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamano maximo permitido.',
+      IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamaño máximo permitido.',
       IMPORT_TEMPLATE_INVALID: 'La plantilla no tiene las cabeceras esperadas.',
-      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el limite de filas.'
+      IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el límite de filas.'
     };
 
-    return messages[error.code] ?? error.message;
+    return messages[error.code] ?? serverMessageOrGeneric(error.code, error.message);
   }
 
   private statelessView<T extends StatelessImportResult>(result: T | null, imported: boolean): { result: T; imported: boolean } | null {

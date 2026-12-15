@@ -1,7 +1,8 @@
+import { DialogService } from '../../../shared/dialog/dialog.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 
 import { AccountsApiService } from '../../../core/accounts/accounts-api.service';
 import { PeriodsApiService } from '../../../core/periods/periods-api.service';
@@ -130,7 +131,7 @@ describe('AccountMembersPageComponent', () => {
     const text = fixture.nativeElement.textContent;
 
     expect(text).toContain('Volver a cuentas');
-    expect(text).toContain('Ir al dashboard');
+    expect(text).toContain('Ir al resumen general');
   });
 
   it('shows edit account action for admins', () => {
@@ -238,7 +239,7 @@ describe('AccountMembersPageComponent', () => {
     const { fixture } = configure({ archived: true });
     const text = fixture.nativeElement.textContent;
 
-    expect(text).toContain('La cuenta esta archivada');
+    expect(text).toContain('La cuenta está archivada');
     expect(text).not.toContain('Agregar miembro');
     expect(text).not.toContain('Remover');
   });
@@ -312,25 +313,111 @@ describe('AccountMembersPageComponent', () => {
     expect(fixture.componentInstance.hasPendingRoleChange(member)).toBeFalse();
   });
 
-  it('removes an active member after confirmation', () => {
+  it('removes an active member after confirmation', async () => {
     const { fixture, api } = configure();
-    spyOn(globalThis, 'confirm').and.returnValue(true);
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
 
     fixture.componentInstance.removeMember(member);
 
+    await new Promise((resolve) => setTimeout(resolve));
     expect(api.removeMember).toHaveBeenCalledWith(1, 10);
     expect(api.listMembers).toHaveBeenCalledTimes(2);
   });
 
-  it('shows a clear last-admin error', () => {
+  it('does not remove the member when the confirmation is dismissed', async () => {
+    const { fixture, api } = configure();
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(false);
+
+    fixture.componentInstance.removeMember(member);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(api.removeMember).not.toHaveBeenCalled();
+  });
+
+  it('asks a destructive confirmation naming the member and sends a single request while it is in flight', async () => {
+    const { fixture, api } = configure();
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
+    api.removeMember.and.returnValue(new Subject<void>());
+
+    fixture.componentInstance.removeMember(member);
+    fixture.componentInstance.removeMember(member);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(confirm.calls.first().args[0].destructive).toBeTrue();
+    expect(confirm.calls.first().args[0].message).toContain(member.displayName || member.email);
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not demote an administrator when the confirmation is dismissed and demotes after accepting', async () => {
+    const admin = { ...member, role: 'ACCOUNT_ADMIN' as const };
+    const { fixture, api } = configure({ members: [admin] });
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(false);
+    const select = { value: 'ACCOUNT_MEMBER' } as HTMLSelectElement;
+    fixture.componentInstance.stageRoleChange(admin, { target: select } as unknown as Event);
+
+    fixture.componentInstance.saveRoleChange(admin);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(api.changeMemberRole).not.toHaveBeenCalled();
+
+    confirm.and.resolveTo(true);
+    fixture.componentInstance.saveRoleChange(admin);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(api.changeMemberRole).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a clear last-admin error', async () => {
     const admin = { ...member, role: 'ACCOUNT_ADMIN' as const };
     const { fixture } = configure({ members: [admin], changeRoleFails: true });
     const select = { value: 'ACCOUNT_MEMBER' } as HTMLSelectElement;
-    spyOn(globalThis, 'confirm').and.returnValue(true);
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
 
     fixture.componentInstance.stageRoleChange(admin, { target: select } as unknown as Event);
     fixture.componentInstance.saveRoleChange(admin);
 
+    await new Promise((resolve) => setTimeout(resolve));
     expect(fixture.componentInstance.errorMessage()).toBe('La cuenta debe conservar al menos un administrador activo.');
+  });
+
+  it('opens one demotion dialog and one request when the save is triggered twice', async () => {
+    const admin = { ...member, role: 'ACCOUNT_ADMIN' as const };
+    const { fixture, api } = configure({ members: [admin] });
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
+    fixture.componentInstance.stageRoleChange(admin, { target: { value: 'ACCOUNT_MEMBER' } } as unknown as Event);
+
+    fixture.componentInstance.saveRoleChange(admin);
+    fixture.componentInstance.saveRoleChange(admin);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(api.changeMemberRole).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts the demotion when the staged change is discarded while the dialog is open', async () => {
+    const admin = { ...member, role: 'ACCOUNT_ADMIN' as const };
+    const { fixture, api } = configure({ members: [admin] });
+    let accept!: (value: boolean) => void;
+    spyOn(TestBed.inject(DialogService), 'confirm').and.returnValue(new Promise<boolean>((resolve) => (accept = resolve)));
+    fixture.componentInstance.stageRoleChange(admin, { target: { value: 'ACCOUNT_MEMBER' } } as unknown as Event);
+
+    fixture.componentInstance.saveRoleChange(admin);
+    fixture.componentInstance.stageRoleChange(admin, { target: { value: 'ACCOUNT_ADMIN' } } as unknown as Event);
+    accept(true);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(api.changeMemberRole).not.toHaveBeenCalled();
+  });
+
+  it('does not send a second removal request while the first dialog is still open', async () => {
+    const { fixture, api } = configure();
+    let accept!: (value: boolean) => void;
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.returnValue(new Promise<boolean>((resolve) => (accept = resolve)));
+
+    fixture.componentInstance.removeMember(member);
+    fixture.componentInstance.removeMember(member);
+    accept(true);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,8 +1,7 @@
 import { asset } from '../../features/assets/assets.fixtures';
 import { copText } from './assets.utils';
-import {
-  TREATMENT_DEFINITIONS, ageText, asList, assetWarningText, canCreateScope, canManageAsset, carryingPreview, disposalOutcome, disposalOutcomeText, percentText, recognitionHint, valueText
-} from './assets.utils';
+import { ageText, asList, assetWarningText, canCreateScope, canManageAsset, carryingPreview, disposalOutcome, disposalOutcomeText, percentText, recognitionHint, valueText } from './assets.utils';
+import { TREATMENT_DEFINITIONS } from '../../shared/labels/domains/assets.labels';
 
 describe('assets.utils (EF-12)', () => {
   const admin = { isAdmin: true, active: true, participantId: 7 };
@@ -52,10 +51,16 @@ describe('assets.utils (EF-12)', () => {
 
   it('formats percentages with comma, tolerates page or array lists and unknown warnings', () => {
     expect(percentText(12.5)).toBe('12,5 %');
-    expect(percentText(null)).toBe('—');
+    expect(percentText(null)).toBe('Sin información');
     expect(asList([1, 2])).toEqual([1, 2]);
     expect(asList({ content: [3] })).toEqual([3]);
     expect(asList(null)).toEqual([]);
     expect(assetWarningText({ code: 'UNKNOWN' })).toBe('Aviso de datos del activo.');
+  });
+});
+
+describe('ageText date format', () => {
+  it('shows the valuation date as dd/MM/yyyy', () => {
+    expect(ageText({ valuationDate: '2026-06-01', ageMonths: 0, stale: true })).toBe('Valoración del 01/06/2026 (de este mes) · desactualizada');
   });
 });

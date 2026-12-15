@@ -35,7 +35,7 @@ import { ASSETS_STYLES } from './assets-styles';
           </label>
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="link-error">{{ text }}</p> }
           <div class="actions wide">
-            <button class="button btn-success" type="submit" data-testid="link-save" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Vincular' }}</button>
+            <button class="button btn-success" type="submit" data-testid="link-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Vincular' }}</button>
             <button class="button secondary" type="button" (click)="formOpen.set(false)">Cancelar</button>
           </div>
         </form>

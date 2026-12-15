@@ -74,7 +74,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
             </table>
           </div>
         } @else {
-          <p class="notice" role="note" data-testid="cash-unavailable">No hay flujo de caja: ninguna cuenta financiera tiene saldo de apertura. Registra las aperturas en Liquidez para ver este bloque.</p>
+          <p class="notice" role="note" data-testid="cash-unavailable">No hay flujo de caja: ninguna cuenta financiera tiene saldo de apertura. Registra las aperturas en Cuentas financieras para ver este bloque.</p>
         }
       </section>
 

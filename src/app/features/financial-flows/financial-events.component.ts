@@ -11,11 +11,13 @@ import {
 } from '../../core/financial-flows/financial-flows.utils';
 import { sourceTypeLabel } from '../../core/liquidity/liquidity.utils';
 import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /** Libro de eventos clasificados (auditoría de cualquier cifra): paginado y filtrable por clase económica. */
 @Component({
   selector: 'ef-financial-events',
   standalone: true,
+  imports: [DateEsPipe],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="panel stack" aria-labelledby="fe-title" data-testid="financial-events">
@@ -31,7 +33,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
             }
           </select>
         </label>
-        <p class="meta" aria-live="polite" data-testid="events-range">Del {{ from() }} al {{ to() }}.</p>
+        <p class="meta" aria-live="polite" data-testid="events-range">Del {{ from() | dateEs }} al {{ to() | dateEs }}.</p>
       </div>
 
       @if (errorText(); as text) {

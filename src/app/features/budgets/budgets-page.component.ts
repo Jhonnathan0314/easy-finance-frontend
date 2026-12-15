@@ -1,8 +1,7 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormArray, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { take } from 'rxjs';
+import {  take, finalize } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -43,11 +42,16 @@ interface ParticipantFilterOption {
   label: string;
 }
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
+import { MoneyPipe } from '../../shared/format/format.pipes';
+import { serverMessageOrGeneric } from '../../core/errors/error-text';
+import { DialogService } from '../../shared/dialog/dialog.service';
+import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
+import { confirmGuarded } from '../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-budgets-page',
   standalone: true,
-  imports: [ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent],
+  imports: [ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent],
   styleUrl: './budgets-page.component.scss',
   template: `
     <section class="page-shell">
@@ -69,7 +73,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
       </div>
 
       @if (accountStore.selectedAccountArchived()) {
-        <div class="panel warning-panel">La cuenta esta archivada. Las acciones de escritura estan bloqueadas.</div>
+        <div class="panel warning-panel">La cuenta está archivada. Las acciones de escritura están bloqueadas.</div>
       }
 
       @if (!expenseCategories().length) {
@@ -105,8 +109,8 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
               }
             </select>
           </label>
-          <div class="sort-field" aria-label="Orden de presupuestos por periodo">
-            <span>Orden por periodo</span>
+          <div class="sort-field" aria-label="Orden de presupuestos por período">
+            <span>Orden por período</span>
             <div class="sort-actions">
               @for (option of periodSortOptions; track option.value) {
                 <button
@@ -165,7 +169,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             <input type="text" formControlName="name">
           </label>
           <label class="field">
-            <span>Status</span>
+            <span>Estado</span>
             <select formControlName="status">
               @for (status of budgetStatuses; track status) {
                 <option [value]="status">{{ enumLabel(status) }}</option>
@@ -194,7 +198,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             <input type="text" formControlName="name">
           </label>
           <label class="field">
-            <span>Status</span>
+            <span>Estado</span>
             <select formControlName="status">
               @for (status of budgetStatuses; track status) {
                 <option [value]="status">{{ enumLabel(status) }}</option>
@@ -214,9 +218,9 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                     <input type="text" formControlName="name">
                   </label>
                   <label class="field">
-                    <span>Categoria</span>
+                    <span>Categoría</span>
                     <select formControlName="categoryId">
-                      <option value="">Sin categoria</option>
+                      <option value="">Sin categoría</option>
                       @for (category of expenseCategories(); track category.id) {
                         <option [ngValue]="category.id">{{ category.path || category.name }}</option>
                       }
@@ -303,17 +307,17 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
 
               <dl class="summary-grid">
                 <div>
-                  <dt>Expected</dt>
-                  <dd>{{ impactTotals().expected | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd>
+                  <dt>Esperado</dt>
+                  <dd>{{ impactTotals().expected | money }}</dd>
                 </div>
                 <div>
-                  <dt>Paid</dt>
-                  <dd>{{ impactTotals().paid | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd>
+                  <dt>Pagado</dt>
+                  <dd>{{ impactTotals().paid | money }}</dd>
                 </div>
                 <div>
-                  <dt>Pending</dt>
+                  <dt>Pendiente</dt>
                   <dd [class.form-error]="impactTotals().pending < 0">
-                    {{ impactTotals().pending | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                    {{ impactTotals().pending | money }}
                   </dd>
                 </div>
                 <div>
@@ -324,7 +328,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
 
               <div class="progress">
                 <div class="progress-label">
-                  <span>Paid / expected total</span>
+                  <span>Pagado / total esperado</span>
                   <span>{{ impactProgress() }}%</span>
                 </div>
                 <div class="progress-track"><span [style.width.%]="impactProgress()"></span></div>
@@ -382,7 +386,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                     >
                   </label>
                   <label>
-                    <span>Categoria</span>
+                    <span>Categoría</span>
                     <select
                       [value]="subBudgetFilters().categoryId ?? ''"
                       (change)="setSubBudgetCategory($any($event.target).value)"
@@ -400,7 +404,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
               <form class="panel form-grid duplicate-form" efScrollIntoView [formGroup]="duplicateBudgetForm" (ngSubmit)="saveDuplicateBudget()">
                 <h2>Duplicar presupuesto</h2>
                 <p class="form-note">
-                  Origen: {{ monthLabel(detail.budget.month) }} {{ detail.budget.year }}. Se copiaran solo los subpresupuestos manuales activos.
+                  Origen: {{ monthLabel(detail.budget.month) }} {{ detail.budget.year }}. Se copiarán solo los subpresupuestos manuales activos.
                 </p>
                 @if (duplicateBudgetError(); as error) {
                   <p class="form-error">{{ error }}</p>
@@ -437,19 +441,19 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                   <form class="form-grid subbudget-form" [efScrollIntoView]="editingSubBudget()" [formGroup]="subBudgetForm" (ngSubmit)="saveSubBudget()">
                     <h3>{{ editingSubBudget() ? 'Editar subpresupuesto' : 'Crear subpresupuesto' }}</h3>
                     <label class="field">
-                      <span>Categoria</span>
+                      <span>Categoría</span>
                       <select formControlName="categoryId">
-                        <option value="">Sin categoria</option>
+                        <option value="">Sin categoría</option>
                         @for (category of expenseCategories(); track category.id) {
                           <option [ngValue]="category.id">{{ category.path || category.name }}</option>
                         }
                       </select>
                     </label>
                     <label class="field">
-                      <span>Alcance de categoria</span>
+                      <span>Alcance de categoría</span>
                       <select formControlName="categoryScope">
-                        <option value="EXACT">Solo esta categoria</option>
-                        <option value="DESCENDANTS">Categoria y descendientes</option>
+                        <option value="EXACT">Solo esta categoría</option>
+                        <option value="DESCENDANTS">Categoría y descendientes</option>
                       </select>
                     </label>
                     <label class="field">
@@ -503,14 +507,14 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                             </td>
                             <td>
                               @if (item.currentPlannedAmount != null) {
-                                {{ item.currentName }} · {{ item.currentPlannedAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                                {{ item.currentName }} · {{ item.currentPlannedAmount | money }}
                               } @else {
                                 —
                               }
                             </td>
                             <td>
                               @if (item.proposedPlannedAmount != null) {
-                                {{ item.proposedName }} · {{ item.proposedPlannedAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                                {{ item.proposedName }} · {{ item.proposedPlannedAmount | money }}
                               } @else if (forwardAction() === 'DELETE') {
                                 Desactivar
                               } @else {
@@ -559,7 +563,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                         </div>
                         <div class="amount-block">
                           <span>Presupuestado</span>
-                          <strong>{{ subBudget.plannedAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                          <strong>{{ subBudget.plannedAmount | money }}</strong>
                         </div>
                         @if (canMutateSubBudget(subBudget)) {
                           <div class="actions">
@@ -576,7 +580,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
 
               <section class="panel impacts-section">
                 <div class="section-heading">
-                  <h2>Impacts presupuestarios</h2>
+                  <h2>Impactos presupuestarios</h2>
                   <span>{{ detail.impacts.length }} registros</span>
                 </div>
                 <p class="muted">Estos impacts corresponden a cuotas/deudas asociadas al presupuesto mensual.</p>
@@ -589,19 +593,19 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                       <article class="impact-row">
                         <div>
                           <strong>{{ impact.periodYear }}-{{ twoDigits(impact.periodMonth) }}</strong>
-                          <span>Debt {{ impact.debtId }} @if (impact.expenseId) { - Expense {{ impact.expenseId }} }</span>
+                          <span>Deuda {{ impact.debtId }} @if (impact.expenseId) { - Gasto {{ impact.expenseId }} }</span>
                         </div>
                         <div>
-                          <span>Expected</span>
-                          <strong>{{ impact.expectedAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                          <span>Esperado</span>
+                          <strong>{{ impact.expectedAmount | money }}</strong>
                         </div>
                         <div>
-                          <span>Paid</span>
-                          <strong>{{ impact.paidAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                          <span>Pagado</span>
+                          <strong>{{ impact.paidAmount | money }}</strong>
                         </div>
                         <div>
-                          <span>Pending</span>
-                          <strong>{{ impactPending(impact) | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                          <span>Pendiente</span>
+                          <strong>{{ impactPending(impact) | money }}</strong>
                         </div>
                         <div class="badges">
                           <span>{{ enumLabel(impact.status) }}</span>
@@ -619,7 +623,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
               </div>
               <div class="panel empty-state">
                 <h2>No hay presupuesto para este mes</h2>
-                <p>Selecciona otro periodo o crea el presupuesto mensual para comenzar.</p>
+                <p>Selecciona otro período o crea el presupuesto mensual para comenzar.</p>
                 <button class="secondary-button" type="button" (click)="backToAnnualList()">Volver al listado</button>
                 @if (canWrite()) {
                   <button class="button btn-success" type="button" (click)="startUpsertBudget()">Crear presupuesto mensual</button>
@@ -633,6 +637,8 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
   `
 })
 export class BudgetsPageComponent implements OnInit {
+  private readonly inFlight = new Set<string>();
+  private readonly dialog = inject(DialogService);
   protected readonly budgetsStore = inject(BudgetsStore);
   protected readonly accountStore = inject(AccountStore);
   protected readonly enumLabel = enumLabel;
@@ -751,8 +757,8 @@ export class BudgetsPageComponent implements OnInit {
 
   readonly budgetStatuses: BudgetStatus[] = ['ACTIVE', 'CLOSED', 'ARCHIVED'];
   readonly periodSortOptions: Array<{ value: BudgetPeriodSort; label: string }> = [
-    { value: 'month,desc', label: 'Mas recientes primero' },
-    { value: 'month,asc', label: 'Mas antiguos primero' }
+    { value: 'month,desc', label: 'Más recientes primero' },
+    { value: 'month,asc', label: 'Más antiguos primero' }
   ];
   readonly months = MONTH_OPTIONS;
 
@@ -959,31 +965,39 @@ export class BudgetsPageComponent implements OnInit {
       return;
     }
 
-    if (
-      !globalThis.confirm('Se copiaran solo los subpresupuestos manuales activos. No se copiaran impacts ni ejecucion.')
-    ) {
-      return;
-    }
+    const accountId = this.accountId();
+    const inFlightKey = `duplicateBudget:${source.id}`;
 
-    this.successMessage.set(null);
-    this.duplicateBudgetError.set(null);
+    void confirmGuarded(
+      this.inFlight,
+      inFlightKey,
+      () => this.dialog.confirm({ title: '¿Duplicar este presupuesto?', message: 'Se copiarán solo los subpresupuestos manuales activos. No se copiarán impactos ni ejecución.', confirmLabel: 'Duplicar presupuesto' }),
+      () => this.accountId() === accountId && this.canWrite() && this.budgetsStore.selectedBudgetDetail()?.budget.id === source.id
+    ).then((proceed) => {
+      if (!proceed) {
+        return;
+      }
 
-    this.budgetsStore
-      .duplicateBudget(this.accountId(), source.year, source.month, {
-        targetYear: raw.targetYear,
-        targetMonth: raw.targetMonth,
-        name: raw.name || null
-      })
-      .pipe(take(1))
-      .subscribe({
-        next: () => {
-          this.periodForm.patchValue({ year: raw.targetYear, month: raw.targetMonth });
-          this.listFilterForm.patchValue({ year: raw.targetYear });
-          this.successMessage.set('Presupuesto duplicado correctamente.');
-          this.cancelDuplicateBudgetForm();
-        },
-        error: () => undefined
-      });
+      this.successMessage.set(null);
+      this.duplicateBudgetError.set(null);
+
+      this.budgetsStore
+        .duplicateBudget(accountId, source.year, source.month, {
+          targetYear: raw.targetYear,
+          targetMonth: raw.targetMonth,
+          name: raw.name || null
+        })
+        .pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey)))
+        .subscribe({
+          next: () => {
+            this.periodForm.patchValue({ year: raw.targetYear, month: raw.targetMonth });
+            this.listFilterForm.patchValue({ year: raw.targetYear });
+            this.successMessage.set('Presupuesto duplicado correctamente.');
+            this.cancelDuplicateBudgetForm();
+          },
+          error: () => undefined
+        });
+    });
   }
 
   cancelDuplicateBudgetForm(): void {
@@ -1197,17 +1211,26 @@ export class BudgetsPageComponent implements OnInit {
   deactivateSubBudget(subBudget: SubBudgetResponseDto): void {
     const detail = this.budgetsStore.selectedBudgetDetail();
 
-    if (!detail || !this.canMutateSubBudget(subBudget) || !globalThis.confirm(`Desactivar subpresupuesto "${subBudget.name}"?`)) {
+    if (!detail || !this.canMutateSubBudget(subBudget)) {
       return;
     }
 
-    this.budgetsStore
-      .deactivateSubBudget(this.accountId(), detail.budget.id, subBudget.id)
-      .pipe(take(1))
-      .subscribe({
-        next: () => this.successMessage.set('Subpresupuesto desactivado.'),
-        error: () => undefined
-      });
+    const accountId = this.accountId();
+    const inFlightKey = `deactivateSubBudget:${subBudget.id}`;
+
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Desactivar este subpresupuesto?', message: subBudget.name, confirmLabel: 'Desactivar', destructive: true }), () => this.accountId() === accountId && this.budgetsStore.selectedBudgetDetail()?.budget.id === detail.budget.id && this.canMutateSubBudget(subBudget)).then((proceed) => {
+      if (!proceed) {
+        return;
+      }
+
+      this.budgetsStore
+        .deactivateSubBudget(accountId, detail.budget.id, subBudget.id)
+        .pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey)))
+        .subscribe({
+          next: () => this.successMessage.set('Subpresupuesto desactivado.'),
+          error: () => undefined
+        });
+    });
   }
 
   startDeleteForward(subBudget: SubBudgetResponseDto): void {
@@ -1362,11 +1385,11 @@ export class BudgetsPageComponent implements OnInit {
 
   categoryName(categoryId?: number | null): string {
     if (!categoryId) {
-      return 'Sin categoria';
+      return 'Sin categoría';
     }
 
     const category = this.expenseCategories().find((item) => item.id === categoryId);
-    return category?.path || category?.name || `Categoria ${categoryId}`;
+    return category?.path || category?.name || `Categoría ${categoryId}`;
   }
 
   participantLabel(member: AccountMemberResponseDto): string {
@@ -1430,21 +1453,21 @@ export class BudgetsPageComponent implements OnInit {
   friendlyError(code: string, fallback: string): string {
     const messages: Record<string, string> = {
       BUDGET_TARGET_ALREADY_EXISTS: 'Ya existe un presupuesto para el mes destino.',
-      BUDGET_NOT_FOUND: 'No se encontro el presupuesto origen.',
+      BUDGET_NOT_FOUND: 'No se encontró el presupuesto origen.',
       ACCOUNT_NOT_ACTIVE: 'La cuenta no permite modificar presupuestos.',
-      BUDGET_ALREADY_ARCHIVED: 'El presupuesto esta archivado.',
-      ANNUAL_BUDGET_MONTH_ALREADY_EXISTS: 'Ya existe al menos un presupuesto para este año.',
+      BUDGET_ALREADY_ARCHIVED: 'El presupuesto está archivado.',
+      ANNUAL_BUDGET_MONTH_ALREADY_EXISTS: COMMON_ERROR_TEXT.ANNUAL_BUDGET_MONTH_ALREADY_EXISTS,
       SUB_BUDGET_NOT_FOUND: 'El subpresupuesto no existe.',
       SUB_BUDGET_DERIVED_NOT_EDITABLE: 'Los subpresupuestos derivados no se editan manualmente.',
       SUB_BUDGET_SOURCE_NOT_EDITABLE: 'Los subpresupuestos derivados no se editan manualmente.',
-      BUDGET_NOT_ACTIVE: 'El presupuesto de ese mes no esta activo.',
-      ACCOUNT_ADMIN_REQUIRED: 'Necesitas rol administrador para esta accion.',
+      BUDGET_NOT_ACTIVE: 'El presupuesto de ese mes no está activo.',
+      ACCOUNT_ADMIN_REQUIRED: 'Necesitas rol administrador para esta acción.',
       BUDGET_PERIOD_TYPE_CONFLICT: PERIOD_ERROR_MESSAGES['BUDGET_PERIOD_TYPE_CONFLICT'],
       BUDGET_PERIOD_OVERLAP: PERIOD_ERROR_MESSAGES['BUDGET_PERIOD_OVERLAP'],
-      VALIDATION_ERROR: 'Revisa los datos del formulario.'
+      VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM
     };
 
-    return messages[code] ?? fallback;
+    return messages[code] ?? serverMessageOrGeneric(code, fallback);
   }
 
   private loadCategories(): void {

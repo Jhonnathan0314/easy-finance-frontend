@@ -9,28 +9,11 @@ import {
   FundTarget,
   FundView
 } from './funds.models';
+import { formatDate, formatMonthYear } from '../../shared/format/format';
+import { KIND_LABELS, MOVEMENT_TYPE_LABELS, SCOPE_LABELS, STATE_LABELS } from '../../shared/labels/domains/funds.labels';
 
 export { IdempotencyKeyHolder, copText, newIdempotencyKey, todayBogota };
 
-export const KIND_LABELS: Readonly<Record<string, string>> = {
-  FUTURE_EXPENSE: 'Gasto futuro',
-  RECURRING: 'Periódico',
-  CONTINGENCY: 'Imprevistos'
-};
-export const SCOPE_LABELS: Readonly<Record<string, string>> = { FAMILY: 'Familiar', INDIVIDUAL: 'Individual' };
-export const STATE_LABELS: Readonly<Record<string, string>> = { ACTIVE: 'Activo', CLOSED: 'Cerrado', ARCHIVED: 'Archivado' };
-export const MOVEMENT_TYPE_LABELS: Readonly<Record<string, string>> = {
-  OPENING_BALANCE: 'Saldo inicial declarado',
-  CONTRIBUTION: 'Aporte',
-  WITHDRAWAL: 'Retiro',
-  UTILIZATION: 'Utilización'
-};
-export const FUNDING_MODE_LABELS: Readonly<Record<string, string>> = {
-  VIRTUAL: 'Reserva virtual (no mueve dinero)',
-  TRANSFERRED: 'Transferido (referencia una transferencia)'
-};
-export const PRECISION_LABELS: Readonly<Record<string, string>> = { EXACT: 'Fecha exacta', MONTH: 'Solo mes', NONE: 'Sin fecha' };
-export const HISTORY_CHANGE_LABELS: Readonly<Record<string, string>> = { RENEWAL: 'Renovación', ADJUSTMENT: 'Ajuste de objetivo', CREATION: 'Creación' };
 
 export const VIRTUAL_NOTICE = 'Reserva virtual: no es una transferencia de dinero. Solo aparta saldo de tu liquidez para este fondo.';
 export const RESERVED_NOTICE = 'Reserva: no es dinero disponible.';
@@ -62,7 +45,7 @@ export function targetDateText(target: FundTarget | null | undefined): string {
     return 'Sin fecha';
   }
 
-  return target.datePrecision === 'MONTH' ? `${target.date.slice(0, 7)} (mes aproximado)` : target.date;
+  return target.datePrecision === 'MONTH' ? `${formatMonthYear(target.date)} (mes aproximado)` : formatDate(target.date);
 }
 
 /** Nota del ciclo operativo (EF-07) usado en la sugerencia: etiqueta, fechas, origen (cuenta u override) y ciclo corto de transición. */

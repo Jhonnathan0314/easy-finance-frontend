@@ -8,10 +8,12 @@ import { LiquidityApiService } from '../../core/liquidity/liquidity-api.service'
 import { liquidityErrorMessage, liquidityMessage } from '../../core/liquidity/liquidity-errors';
 import { FinancialAccountView, PagedView, TransferKind, TransferView } from '../../core/liquidity/liquidity.models';
 import { LiquidityStore } from '../../core/liquidity/liquidity.store';
-import { TRANSFER_KIND_LABELS, IdempotencyKeyHolder, copText, deriveTransferKind, isLiquidKind, kindLabel, todayBogota } from '../../core/liquidity/liquidity.utils';
+import { IdempotencyKeyHolder, copText, deriveTransferKind, isLiquidKind, kindLabel, todayBogota } from '../../core/liquidity/liquidity.utils';
+import { TRANSFER_KIND_LABELS } from '../../shared/labels/domains/liquidity.labels';
 import { AccountStore } from '../../core/state/account.store';
 import { ReasonBoxComponent } from '../receivables/reason-box.component';
 import { LIQUIDITY_STYLES } from './liquidity-styles';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 export type TransferMode = 'GENERIC' | 'CASH_WITHDRAWAL' | 'CARD_PAYMENT';
 
@@ -19,7 +21,7 @@ export type TransferMode = 'GENERIC' | 'CASH_WITHDRAWAL' | 'CARD_PAYMENT';
 @Component({
   selector: 'ef-transfers',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, ReasonBoxComponent],
+  imports: [DateEsPipe, ReactiveFormsModule, RouterLink, ReasonBoxComponent],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="tr-title" data-testid="transfers-page">
@@ -27,8 +29,8 @@ export type TransferMode = 'GENERIC' | 'CASH_WITHDRAWAL' | 'CARD_PAYMENT';
         <h1 id="tr-title" class="page-title">Transferencias</h1>
         <p class="page-subtitle">Mueve dinero entre tus cuentas sin registrarlo como gasto ni ingreso.</p>
       </header>
-      <nav class="actions" aria-label="Secciones de liquidez">
-        <a class="button secondary" routerLink="..">Volver a Liquidez</a>
+      <nav class="actions" aria-label="Secciones de cuentas financieras">
+        <a class="button secondary" routerLink="..">Volver a Cuentas financieras</a>
         <a class="button secondary" routerLink="../accounts">Cuentas financieras</a>
       </nav>
 
@@ -73,7 +75,7 @@ export type TransferMode = 'GENERIC' | 'CASH_WITHDRAWAL' | 'CARD_PAYMENT';
             @if (ownOnlyWarning()) { <p class="notice wide" role="note" data-testid="own-only">Solo puedes transferir entre cuentas de las que eres titular.</p> }
             @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="transfer-error">{{ text }}</p> }
             @if (message(); as text) { <p class="success wide" role="status" data-testid="transfer-success">{{ text }}</p> }
-            <div class="form-actions"><button class="button btn-success" type="submit" data-testid="transfer-save" [disabled]="form.invalid || saving()">{{ saving() ? 'Guardando…' : 'Registrar transferencia' }}</button></div>
+            <div class="form-actions"><button class="button btn-success" type="submit" data-testid="transfer-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar transferencia' }}</button></div>
           </form>
         </section>
       }
@@ -119,7 +121,7 @@ export type TransferMode = 'GENERIC' | 'CASH_WITHDRAWAL' | 'CARD_PAYMENT';
                 <tbody>
                   @for (t of data.content; track t.id) {
                     <tr [attr.data-testid]="'transfer-row-' + t.id">
-                      <td>{{ t.transferDate }}</td>
+                      <td>{{ t.transferDate | dateEs }}</td>
                       <td>{{ kindText(t.transferKind) }}{{ t.transferSubtype === 'CASH_WITHDRAWAL' ? ' (retiro a efectivo)' : '' }}</td>
                       <td>{{ store.accountName(t.fromFinancialAccountId) }} → {{ store.accountName(t.toFinancialAccountId) }}@if (t.description) { <br><small class="hint">{{ t.description }}</small> }</td>
                       <td class="num">{{ money(t.amount) }}</td>

@@ -36,7 +36,7 @@ import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.comp
           <section class="panel stack" data-testid="cards-empty">
             <h2>Aún no hay tarjetas configuradas</h2>
             <p>
-              Para ver cupo, cortes y pagos primero necesitas una cuenta financiera de tipo <strong>Tarjeta de crédito</strong> con su saldo de apertura (en Liquidez) y,
+              Para ver cupo, cortes y pagos primero necesitas una cuenta financiera de tipo <strong>Tarjeta de crédito</strong> con su saldo de apertura (en Cuentas financieras) y,
               después, sus condiciones declaradas (cupo, día de corte y de pago). Sin esa configuración no se muestra ninguna cifra: no se inventan.
             </p>
             <a class="button btn-info" [routerLink]="['/app/accounts', accountId(), 'liquidity', 'accounts']" data-testid="cards-go-liquidity">Ir a cuentas financieras</a>

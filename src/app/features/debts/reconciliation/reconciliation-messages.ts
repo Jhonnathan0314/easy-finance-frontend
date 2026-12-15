@@ -3,7 +3,7 @@ import { ReconciliationAcknowledgement, ReconciliationDifferenceTreatment } from
 /** Spanish messages for every EF-03 error code (also used for the blocking reasons returned by the candidates/preview APIs). */
 const RECONCILIATION_MESSAGES: Record<string, string> = {
   RECONCILIATION_LINK_STALE: 'La conciliación cambió mientras la revisabas; vuelve a abrirla.',
-  RECONCILIATION_PREVIEW_STALE: 'Los datos cambiaron desde que se calculó la vista previa. Revise nuevamente la vista previa antes de confirmar.',
+  RECONCILIATION_PREVIEW_STALE: 'Los datos cambiaron desde que se calculó la vista previa. Revisa de nuevo la vista previa antes de confirmar.',
   DEBT_PAYMENT_ALREADY_RECONCILED: 'Este pago ya está conciliado con otro gasto. Desvincúlelo primero.',
   EXPENSE_ALREADY_RECONCILED: 'Este gasto ya está conciliado con un pago.',
   DEBT_PAYMENT_RECONCILIATION_TREATMENT_CONFLICT: 'El pago ya está conciliado con ese gasto usando otro tratamiento. Desvincule primero para cambiarlo.',

@@ -1,9 +1,8 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { catchError, debounceTime, merge, of, switchMap, take } from 'rxjs';
+import {  catchError, debounceTime, merge, of, switchMap, take, finalize } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -41,11 +40,15 @@ import { GENERAL_DEBT_MESSAGES, GENERIC_ERROR_MESSAGE, interestOnlyMessage } fro
 import { ReconcileExpenseDialogComponent } from './reconciliation/reconcile-expense-dialog.component';
 import { ReconciliationDetailDialogComponent } from './reconciliation/reconciliation-detail-dialog.component';
 import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconciliation/reconciliation-messages';
+import { DateEsPipe, MoneyPipe } from '../../shared/format/format.pipes';
+import { serverMessageOrGeneric } from '../../core/errors/error-text';
+import { DialogService } from '../../shared/dialog/dialog.service';
+import { confirmGuarded } from '../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-debts-page',
   standalone: true,
-  imports: [ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, ReconcileExpenseDialogComponent, ReconciliationDetailDialogComponent, CapitalMovementsComponent, InterestSimulatorComponent],
+  imports: [DateEsPipe, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, ReconcileExpenseDialogComponent, ReconciliationDetailDialogComponent, CapitalMovementsComponent, InterestSimulatorComponent],
   styleUrl: './debts-page.component.scss',
   template: `
     <section class="page-shell">
@@ -60,7 +63,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
       </div>
 
       @if (accountStore.selectedAccountArchived()) {
-        <div class="panel warning-panel">La cuenta esta archivada. Las acciones de escritura estan bloqueadas.</div>
+        <div class="panel warning-panel">La cuenta está archivada. Las acciones de escritura están bloqueadas.</div>
       }
 
       @if (successMessage(); as message) {
@@ -180,7 +183,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
             <p class="hint wide"><strong>Sin plazo fijo.</strong> Solo pagas intereses periódicos y abonas a capital cuando quieras. El interés mensual estimado es informativo: no genera gastos ni movimientos.</p>
           } @else {
             <label class="field">
-              <span>Numero de cuotas</span>
+              <span>Número de cuotas</span>
               <input type="number" min="1" step="1" formControlName="installmentCount">
             </label>
             <label class="field">
@@ -189,7 +192,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
             </label>
           }
           <label class="field wide">
-            <span>Descripcion</span>
+            <span>Descripción</span>
             <textarea rows="3" formControlName="description"></textarea>
           </label>
           <label class="field wide">
@@ -197,9 +200,9 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
             <textarea rows="3" formControlName="notes"></textarea>
           </label>
           @if (!interestOnlyMode()) {
-            <p class="hint wide">Si registras numero de cuotas, tambien debes indicar valor de cuota. El total programado puede incluir intereses o costos.</p>
+            <p class="hint wide">Si registras número de cuotas, también debes indicar valor de cuota. El total programado puede incluir intereses o costos.</p>
             @if (manualDebtForm.hasError('installmentsPairRequired')) {
-              <p class="form-error">Numero de cuotas y valor cuota deben completarse juntos.</p>
+              <p class="form-error">Número de cuotas y valor cuota deben completarse juntos.</p>
             }
           } @else if (manualDebtForm.touched) {
             @if (manualDebtForm.hasError('interestRateRequired')) {
@@ -213,7 +216,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
             }
           }
           <div class="form-actions">
-            <button class="button btn-success" type="submit" [disabled]="manualDebtForm.invalid || debtsStore.isSaving()">{{ debtsStore.isSaving() ? 'Guardando…' : 'Guardar' }}</button>
+            <button class="button btn-success" type="submit" [disabled]="manualDebtForm.invalid || debtsStore.isSaving()" [attr.aria-busy]="debtsStore.isSaving() ? 'true' : null">{{ debtsStore.isSaving() ? 'Guardando…' : 'Guardar' }}</button>
             <button class="btn-danger" type="button" [disabled]="debtsStore.isSaving()" (click)="cancelDebtForm()">Cancelar</button>
           </div>
         </form>
@@ -225,8 +228,8 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
             <div class="panel" role="status" aria-live="polite">Cargando deudas...</div>
           } @else if (!debtsStore.debts().length) {
             <div class="panel empty-state">
-              <h2>Aun no tienes deudas</h2>
-              <p>Tambien se crean deudas al registrar gastos en cuotas.</p>
+              <h2>Aún no tienes deudas</h2>
+              <p>También se crean deudas al registrar gastos en cuotas.</p>
               @if (canCreateDebt()) {
                 <button class="button btn-success" type="button" (click)="startCreateDebt()">Crear deuda manual</button>
               }
@@ -238,9 +241,9 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                   <div>
                     <h3>{{ debt.name }}</h3>
                     @if (isInterestOnly(debt)) {
-                      <p>Historial desde {{ debt.startDate }} · {{ debt.endDate ? 'Vence ' + debt.endDate : 'Sin plazo fijo' }}</p>
+                      <p>Historial desde {{ debt.startDate | dateEs }} · {{ debt.endDate ? 'Vence ' + (debt.endDate | dateEs) : 'Sin plazo fijo' }}</p>
                     } @else {
-                      <p>{{ debt.startDate }} @if (debt.endDate) { <span>hasta {{ debt.endDate }}</span> }</p>
+                      <p>{{ debt.startDate | dateEs }} @if (debt.endDate) { <span>hasta {{ debt.endDate | dateEs }}</span> }</p>
                     }
                     <p>
                       {{ debt.sourceType === 'INSTALLMENT_EXPENSE' ? 'Participante heredado' : 'Participante' }}
@@ -249,31 +252,31 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                   </div>
                   <div class="debt-card-amount">
                     <span>Capital pendiente</span>
-                    <strong>{{ debt.remainingAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                    <strong>{{ debt.remainingAmount | money }}</strong>
                   </div>
                   <div class="progress">
                     @if (isInterestOnly(debt)) {
                       <div class="progress-label">
-                        <span>Capital amortizado {{ capitalAmortized(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }} ({{ paidPercent(debt) }}%)</span>
-                        <span>Capital total desembolsado {{ totalDisbursed(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}</span>
+                        <span>Capital amortizado {{ capitalAmortized(debt) | money }} ({{ paidPercent(debt) }}%)</span>
+                        <span>Capital total desembolsado {{ totalDisbursed(debt) | money }}</span>
                       </div>
                       <div class="progress-track">
                         <span [style.width.%]="paidPercent(debt)"></span>
                       </div>
                       <div class="io-facts">
                         <span>Tasa mensual {{ ratePercentText(debt) }}</span>
-                        <span>Interés mensual estimado {{ expectedInterest(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }} <small>(informativo; no genera movimientos)</small></span>
-                        <span>Intereses pagados {{ interestPaid(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}</span>
+                        <span>Interés mensual estimado {{ expectedInterest(debt) | money }} <small>(informativo; no genera movimientos)</small></span>
+                        <span>Intereses pagados {{ interestPaid(debt) | money }}</span>
                       </div>
                     } @else {
                       <div class="progress-label">
                         <span>Capital pagado {{ paidPercent(debt) }}%</span>
-                        <span>Capital original {{ debt.totalAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</span>
+                        <span>Capital original {{ debt.totalAmount | money }}</span>
                       </div>
                       <div class="progress-label">
-                        <span>Total programado {{ scheduledTotal(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}</span>
+                        <span>Total programado {{ scheduledTotal(debt) | money }}</span>
                         @if (financingCost(debt) > 0) {
-                          <span>Intereses/costos estimados {{ financingCost(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}</span>
+                          <span>Intereses/costos estimados {{ financingCost(debt) | money }}</span>
                         }
                       </div>
                       <div class="progress-track">
@@ -314,7 +317,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
             <div class="detail-heading">
               <div>
                 <h2>{{ debt.name }}</h2>
-                <p>{{ debt.description || 'Sin descripcion' }}</p>
+                <p>{{ debt.description || 'Sin descripción' }}</p>
               </div>
               <button type="button" (click)="closeDetail()">Cerrar</button>
             </div>
@@ -341,16 +344,16 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                 </div>
                 <div>
                   <dt>Capital pendiente</dt>
-                  <dd>{{ debt.remainingAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd>
+                  <dd>{{ debt.remainingAmount | money }}</dd>
                 </div>
                 <div>
                   <dt>Capital total desembolsado</dt>
-                  <dd>{{ totalDisbursed(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd>
-                  <small class="sub">Inicial {{ initialPrincipal(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }} + ampliaciones {{ additionalDisbursements(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}</small>
+                  <dd>{{ totalDisbursed(debt) | money }}</dd>
+                  <small class="sub">Inicial {{ initialPrincipal(debt) | money }} + ampliaciones {{ additionalDisbursements(debt) | money }}</small>
                 </div>
                 <div>
                   <dt>Capital amortizado</dt>
-                  <dd>{{ capitalAmortized(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd>
+                  <dd>{{ capitalAmortized(debt) | money }}</dd>
                 </div>
                 <div>
                   <dt>Tasa mensual</dt>
@@ -358,7 +361,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                 </div>
                 <div>
                   <dt>Interés mensual estimado</dt>
-                  <dd>{{ expectedInterest(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd>
+                  <dd>{{ expectedInterest(debt) | money }}</dd>
                   <small class="sub">Informativo; no genera movimientos.</small>
                 </div>
                 @if (debt.interest) {
@@ -375,18 +378,18 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                 }
                 <div>
                   <dt>Intereses pagados</dt>
-                  <dd>{{ interestPaid(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd>
+                  <dd>{{ interestPaid(debt) | money }}</dd>
                   @if (debt.interest?.interestPaymentsCount) {
-                    <small class="sub">{{ debt.interest?.interestPaymentsCount }} pagos@if (debt.interest?.lastInterestPaymentDate) { · último {{ debt.interest?.lastInterestPaymentDate }} }</small>
+                    <small class="sub">{{ debt.interest?.interestPaymentsCount }} pagos@if (debt.interest?.lastInterestPaymentDate) { · último {{ debt.interest?.lastInterestPaymentDate | dateEs }} }</small>
                   }
                 </div>
                 <div>
                   <dt>Plazo</dt>
-                  <dd>{{ debt.endDate ? 'Vence ' + debt.endDate : 'Sin plazo fijo' }}</dd>
+                  <dd>{{ debt.endDate ? 'Vence ' + (debt.endDate | dateEs) : 'Sin plazo fijo' }}</dd>
                 </div>
                 <div>
                   <dt>Inicio del historial en el sistema</dt>
-                  <dd>{{ debt.startDate }}</dd>
+                  <dd>{{ debt.startDate | dateEs }}</dd>
                   <small class="sub">Fecha operativa; no es la fecha del desembolso.</small>
                 </div>
                 @if (debt.originatedOn) {
@@ -415,20 +418,20 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
               <dl class="summary-grid">
                 <div>
                   <dt>Capital original</dt>
-                  <dd>{{ debt.totalAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd>
+                  <dd>{{ debt.totalAmount | money }}</dd>
                 </div>
                 <div>
                   <dt>Capital pendiente</dt>
-                  <dd>{{ debt.remainingAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd>
+                  <dd>{{ debt.remainingAmount | money }}</dd>
                 </div>
                 <div>
                   <dt>Total programado</dt>
-                  <dd>{{ scheduledTotal(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd>
+                  <dd>{{ scheduledTotal(debt) | money }}</dd>
                 </div>
                 @if (financingCost(debt) > 0) {
                   <div>
                     <dt>Intereses/costos estimados</dt>
-                    <dd>{{ financingCost(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd>
+                    <dd>{{ financingCost(debt) | money }}</dd>
                   </div>
                 }
                 <div>
@@ -484,7 +487,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                 </label>
                 @if (isInterestOnly(debt) && !editingPayment()) {
                   <p class="hint wide">
-                    Sugerimos el interés mensual estimado ({{ expectedInterest(debt) | currency: 'COP':'symbol-narrow':'1.0-0' }}) como valor del interés; es solo una sugerencia
+                    Sugerimos el interés mensual estimado ({{ expectedInterest(debt) | money }}) como valor del interés; es solo una sugerencia
                     y puedes cambiarlo por lo que realmente pagaste. Para un abono a capital elige «Abono a capital».
                     El capital se valida contra el saldo pendiente; el interés no afecta el capital pendiente.
                   </p>
@@ -544,7 +547,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                     @if (hasForeignMethods(paymentForm.controls.paymentDate.value)) {
                       <small class="hint" role="note" data-testid="foreign-method-note">Solo puedes mover cuentas financieras de las que eres titular: los medios vinculados a cuentas ajenas o sin titular no están disponibles. Un medio sin cuenta vinculada sí se puede usar.</small>
                     }
-                    <small class="hint">Si lo indicas, la salida de dinero se descuenta de la cuenta financiera vinculada a ese medio en Liquidez y Flujos financieros. Sin medio, el pago no mueve ninguna cuenta.</small>
+                    <small class="hint">Si lo indicas, la salida de dinero se descuenta de la cuenta financiera vinculada a ese medio en Cuentas financieras y Flujos financieros. Sin medio, el pago no mueve ninguna cuenta.</small>
                   </label>
                 }
                 @if (selectionInvalidated()) {
@@ -556,7 +559,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                     <span>Hay gastos existentes con fecha e importe parecidos. No se consideran duplicados ni impiden registrar el pago; si corresponden a la misma operación elige «vincular un gasto que ya tengo».</span>
                     <ul>
                       @for (match of duplicateMatches(); track match.expense.id) {
-                        <li>#{{ match.expense.id }} · {{ match.expense.description }} · {{ match.expense.expenseDate }} · {{ match.expense.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</li>
+                        <li>#{{ match.expense.id }} · {{ match.expense.description }} · {{ match.expense.expenseDate | dateEs }} · {{ match.expense.amount | money }}</li>
                       }
                     </ul>
                   </div>
@@ -582,7 +585,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                   <div class="associated-expense-fields wide">
                     <p class="hint">El gasto asociado usara el monto total pagado (capital + interes) y la misma fecha del pago.</p>
                     <label class="field">
-                      <span>Categoria del gasto</span>
+                      <span>Categoría del gasto</span>
                       <select formControlName="categoryId">
                         <option [ngValue]="0">Selecciona</option>
                         @for (category of expenseCategories(); track category.id) {
@@ -600,11 +603,11 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                       </select>
                     </label>
                     <label class="field wide">
-                      <span>Descripcion del gasto</span>
+                      <span>Descripción del gasto</span>
                       <input type="text" formControlName="expenseDescription">
                     </label>
                     @if (paymentForm.hasError('associatedExpenseRequired') && paymentForm.touched) {
-                      <p class="form-error">Categoria, medio de pago y descripcion son requeridos para crear el gasto asociado.</p>
+                      <p class="form-error">Categoría, medio de pago y descripción son requeridos para crear el gasto asociado.</p>
                     }
                     @if (!expenseCategories().length || !paymentMethods().length) {
                       <p class="form-error">Necesitas categorías de gasto activas y medios de pago activos para crear el gasto asociado.</p>
@@ -612,7 +615,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                   </div>
                 }
                 <div class="form-actions">
-                  <button class="button btn-success" type="submit" [disabled]="paymentForm.invalid || debtsStore.isSaving()">
+                  <button class="button btn-success" type="submit" [disabled]="paymentForm.invalid || debtsStore.isSaving()" [attr.aria-busy]="debtsStore.isSaving() ? 'true' : null">
                     {{ debtsStore.isSaving() ? 'Guardando…' : editingPayment() ? 'Guardar cambios' : 'Guardar pago' }}
                   </button>
                   <button class="btn-danger" type="button" [disabled]="debtsStore.isSaving()" (click)="closePaymentForm()">Cancelar</button>
@@ -645,7 +648,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                 </select>
               </label>
               <label>
-                <span>Status</span>
+                <span>Estado</span>
                 <select formControlName="status">
                   @for (status of paymentStatuses; track status) {
                     <option [value]="status">{{ enumLabel(status) }}</option>
@@ -665,20 +668,20 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                 @for (payment of debtsStore.payments(); track payment.id) {
                   <article class="payment-row">
                     <div>
-                      <strong>{{ payment.paymentDate }}</strong>
+                      <strong>{{ payment.paymentDate | dateEs }}</strong>
                       <span>{{ enumLabel(payment.paymentType) }} - {{ enumLabel(payment.status) }}</span>
                       @if (isInterestOnly(debt) && payment.paymentKind) {
                         <span class="badge-kind">{{ paymentKindText(payment.paymentKind) }}</span>
                       }
                       @if (payment.interestAmount > 0) {
                         <span class="payment-breakdown">
-                          Capital: {{ payment.capitalAmount | currency: 'COP':'symbol-narrow':'1.0-0' }} ·
-                          Interes: {{ payment.interestAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                          Capital: {{ payment.capitalAmount | money }} ·
+                          Interes: {{ payment.interestAmount | money }}
                         </span>
                       }
                     </div>
                     <div class="payment-row-side">
-                      <strong>{{ payment.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                      <strong>{{ payment.amount | money }}</strong>
                       @if (payment.cashflowTreatment === 'ALREADY_WITHHELD') {
                         <span class="payment-breakdown">Ya descontado de ingresos</span>
                       }
@@ -719,8 +722,8 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
           <div #reclassifyPanel class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="reclassify-title" tabindex="-1" (click)="$event.stopPropagation()" (keydown)="trapTab($event, reclassifyPanel)">
             <h2 id="reclassify-title">Cambiar tratamiento de caja</h2>
             <dl class="reclassify-summary">
-              <div><dt>Fecha del pago</dt><dd>{{ payment.paymentDate }}</dd></div>
-              <div><dt>Importe total</dt><dd>{{ payment.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+              <div><dt>Fecha del pago</dt><dd>{{ payment.paymentDate | dateEs }}</dd></div>
+              <div><dt>Importe total</dt><dd>{{ payment.amount | money }}</dd></div>
               <div><dt>Tratamiento actual</dt><dd>{{ treatmentLabel(payment.cashflowTreatment) }}</dd></div>
             </dl>
             <form [formGroup]="reclassifyForm" (ngSubmit)="confirmReclassify()">
@@ -750,7 +753,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
                 <p class="form-error" role="alert">{{ message }}</p>
               }
               <div class="form-actions">
-                <button class="button btn-success" type="submit" [disabled]="reclassifyForm.invalid || debtsStore.isSaving()">{{ debtsStore.isSaving() ? 'Guardando…' : 'Confirmar cambio' }}</button>
+                <button class="button btn-success" type="submit" [disabled]="reclassifyForm.invalid || debtsStore.isSaving()" [attr.aria-busy]="debtsStore.isSaving() ? 'true' : null">{{ debtsStore.isSaving() ? 'Guardando…' : 'Confirmar cambio' }}</button>
                 <button type="button" [disabled]="debtsStore.isSaving()" (click)="closeReclassify()">Cancelar</button>
               </div>
             </form>
@@ -798,6 +801,8 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
   `
 })
 export class DebtsPageComponent implements OnInit {
+  private readonly inFlight = new Set<string>();
+  private readonly dialog = inject(DialogService);
   protected readonly debtsStore = inject(DebtsStore);
   protected readonly accountStore = inject(AccountStore);
   protected readonly enumLabel = enumLabel;
@@ -1417,20 +1422,29 @@ export class DebtsPageComponent implements OnInit {
   deletePayment(payment: DebtPaymentResponseDto): void {
     const debt = this.selectedDebt();
 
-    if (!debt || !this.canAdjustPayment(debt, payment) || !globalThis.confirm((payment.hasAssociatedExpense ? '¿Eliminar este pago? El saldo de la deuda se restaurará y su gasto asociado se cancelará.' : '¿Eliminar este pago? El saldo de la deuda se restaurará.'))) {
+    if (!debt || !this.canAdjustPayment(debt, payment)) {
       return;
     }
 
-    this.debtsStore
-      .cancelPayment(this.accountId(), debt.id, payment.id)
-      .pipe(take(1))
-      .subscribe({
-        next: () => {
-          this.successMessage.set('Pago eliminado.');
-          this.dismissPaymentForm();
-        },
-        error: () => undefined
-      });
+    const accountId = this.accountId();
+    const inFlightKey = `deletePayment:${payment.id}`;
+
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Eliminar este pago?', message: payment.hasAssociatedExpense ? 'El saldo de la deuda se restaurará y su gasto asociado se cancelará.' : 'El saldo de la deuda se restaurará.', confirmLabel: 'Eliminar pago', destructive: true }), () => this.accountId() === accountId && this.selectedDebt()?.id === debt.id && this.canAdjustPayment(debt, payment)).then((proceed) => {
+      if (!proceed) {
+        return;
+      }
+
+      this.debtsStore
+        .cancelPayment(accountId, debt.id, payment.id)
+        .pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey)))
+        .subscribe({
+          next: () => {
+            this.successMessage.set('Pago eliminado.');
+            this.dismissPaymentForm();
+          },
+          error: () => undefined
+        });
+    });
   }
 
   canAdjustPayment(debt: DebtResponseDto, payment: DebtPaymentResponseDto): boolean {
@@ -1579,25 +1593,34 @@ export class DebtsPageComponent implements OnInit {
   }
 
   cancelDebt(debt: DebtResponseDto): void {
-    if (!this.canCancelDebt(debt) || !globalThis.confirm(this.cancelDebtConfirmationMessage(debt))) {
+    if (!this.canCancelDebt(debt)) {
       return;
     }
 
-    const shouldRefreshSelectedDebt = this.selectedDebt()?.id === debt.id;
+    const accountId = this.accountId();
+    const inFlightKey = `cancelDebt:${debt.id}`;
 
-    this.debtsStore
-      .cancelDebt(this.accountId(), debt.id)
-      .pipe(take(1))
-      .subscribe({
-        next: () => {
-          if (shouldRefreshSelectedDebt) {
-            this.debtsStore.getDebt(this.accountId(), debt.id).pipe(take(1)).subscribe({ error: () => undefined });
-          }
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Cancelar esta deuda?', message: this.cancelDebtConfirmationMessage(debt), confirmLabel: 'Cancelar deuda', cancelLabel: 'Volver', destructive: true }), () => this.accountId() === accountId && this.canCancelDebt(debt)).then((proceed) => {
+      if (!proceed) {
+        return;
+      }
 
-          this.successMessage.set('Deuda cancelada.');
-        },
-        error: () => undefined
-      });
+      const shouldRefreshSelectedDebt = this.selectedDebt()?.id === debt.id;
+
+      this.debtsStore
+        .cancelDebt(accountId, debt.id)
+        .pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey)))
+        .subscribe({
+          next: () => {
+            if (shouldRefreshSelectedDebt) {
+              this.debtsStore.getDebt(accountId, debt.id).pipe(take(1)).subscribe({ error: () => undefined });
+            }
+
+            this.successMessage.set('Deuda cancelada.');
+          },
+          error: () => undefined
+        });
+    });
   }
 
   canRegisterPayment(debt: DebtResponseDto): boolean {
@@ -1712,12 +1735,12 @@ export class DebtsPageComponent implements OnInit {
     }
 
 
-    return GENERAL_DEBT_MESSAGES[code] ?? fallback;
+    return GENERAL_DEBT_MESSAGES[code] ?? serverMessageOrGeneric(code, fallback);
   }
 
   private cancelDebtConfirmationMessage(debt: DebtResponseDto): string {
     if (debt.sourceType === 'INSTALLMENT_EXPENSE') {
-      return 'Esta deuda viene de un gasto en cuotas. Al cancelarla tambien se cancelara el gasto origen y sus impactos de presupuesto. Deseas continuar?';
+      return 'Esta deuda viene de un gasto en cuotas. Al cancelarla también se cancelará el gasto origen y sus impactos de presupuesto. ¿Deseas continuar?';
     }
 
     return `Cancelar deuda "${debt.name}"?`;

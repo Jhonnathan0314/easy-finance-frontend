@@ -1,3 +1,4 @@
+import { DialogService } from '../../../shared/dialog/dialog.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -167,39 +168,42 @@ describe('CreditCardClosingPageComponent', () => {
     expect(findButton(fixture, 'Marcar como pagado')).toBeTruthy();
   });
 
-  it('confirms the closing after user confirmation', () => {
-    spyOn(globalThis, 'confirm').and.returnValue(true);
+  it('confirms the closing after user confirmation', async () => {
     const fixture = configure({ preview });
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
     const component = fixture.componentInstance;
     const store = TestBed.inject(CreditCardClosingStore);
 
     component.confirmClosing(preview.paymentMethodId, preview.from, preview.to);
 
+    await new Promise((resolve) => setTimeout(resolve));
     expect(store.confirm).toHaveBeenCalledWith(1, 5, '2026-05-01', '2026-05-31', [], 'PAID', [11, 12]);
   });
 
-  it('only confirms the selected expenses and recalculates the totals', () => {
-    spyOn(globalThis, 'confirm').and.returnValue(true);
+  it('only confirms the selected expenses and recalculates the totals', async () => {
     const fixture = configure({ preview });
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
     const component = fixture.componentInstance;
     const store = TestBed.inject(CreditCardClosingStore);
 
     component.toggleExpense(12);
     component.confirmClosing(preview.paymentMethodId, preview.from, preview.to);
 
+    await new Promise((resolve) => setTimeout(resolve));
     expect(component.selectedTotal()).toBe(20000);
     expect(component.selectedByCategory()).toEqual([{ categoryId: 2, categoryName: 'Groceries', amount: 20000, count: 1 }]);
     expect(store.confirm).toHaveBeenCalledWith(1, 5, '2026-05-01', '2026-05-31', [], 'PAID', [11]);
   });
 
-  it('does not confirm the closing when the user cancels the dialog', () => {
-    spyOn(globalThis, 'confirm').and.returnValue(false);
+  it('does not confirm the closing when the user cancels the dialog', async () => {
     const fixture = configure({ preview });
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(false);
     const component = fixture.componentInstance;
     const store = TestBed.inject(CreditCardClosingStore);
 
     component.confirmClosing(preview.paymentMethodId, preview.from, preview.to);
 
+    await new Promise((resolve) => setTimeout(resolve));
     expect(store.confirm).not.toHaveBeenCalled();
   });
 

@@ -6,7 +6,8 @@ import { take } from 'rxjs';
 import { CardsApiService } from '../../core/cards/cards-api.service';
 import { cardErrorMessage } from '../../core/cards/cards-errors';
 import { CutRule, DueRule, TermsListView, TermsView } from '../../core/cards/cards.models';
-import { CUT_RULE_LABELS, DUE_RULE_LABELS, IdempotencyKeyHolder, amountText, termsHints, termsRuleText, todayBogota } from '../../core/cards/cards.utils';
+import { IdempotencyKeyHolder, amountText, termsHints, termsRuleText, todayBogota } from '../../core/cards/cards.utils';
+import { CUT_RULE_LABELS, DUE_RULE_LABELS } from '../../shared/labels/domains/cards.labels';
 import { BasisBadgeComponent } from './card-shared.component';
 import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
 
@@ -78,7 +79,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
           <p class="hint wide">Una versión nueva cierra la anterior en su fecha de vigencia. Las tasas son solo informativas: no se calculan intereses ni mora.</p>
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="terms-form-error">{{ text }}</p> }
           @if (message(); as text) { <p class="success wide" role="status" data-testid="terms-success">{{ text }}</p> }
-          <div class="form-actions"><button class="button btn-success" type="submit" data-testid="terms-save" [disabled]="form.invalid || saving()">{{ saving() ? 'Guardando…' : 'Declarar condiciones' }}</button></div>
+          <div class="form-actions"><button class="button btn-success" type="submit" data-testid="terms-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Declarar condiciones' }}</button></div>
         </form>
       } @else {
         <p class="hint" data-testid="terms-readonly">Solo el administrador o el titular de la tarjeta pueden declarar condiciones.</p>

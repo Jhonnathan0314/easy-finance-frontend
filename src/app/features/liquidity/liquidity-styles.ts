@@ -33,7 +33,7 @@ export const LIQUIDITY_STYLES = `
   fieldset { border: 1px solid var(--color-border); border-radius: 8px; padding: 0.6rem 0.75rem; }
   legend { font-weight: 700; padding: 0 0.3rem; }
   .segmented { display: inline-flex; gap: 0.25rem; }
-  .segmented button[aria-pressed='true'] { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
+  .segmented button[aria-pressed='true'] { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
   .pager { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
   @media (max-width: 640px) { .summary { grid-template-columns: 1fr; } .figure dd { font-size: 1.2rem; } }
 `;

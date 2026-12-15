@@ -1,3 +1,4 @@
+import { DateEsPipe } from '../../shared/format/format.pipes';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { take } from 'rxjs';
@@ -17,7 +18,7 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
 @Component({
   selector: 'ef-data-quality',
   standalone: true,
-  imports: [RouterLink, LiquidityWarningsComponent],
+  imports: [RouterLink, LiquidityWarningsComponent, DateEsPipe],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="dq-title" data-testid="data-quality-page">
@@ -25,8 +26,8 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
         <h1 id="dq-title" class="page-title">Calidad de datos</h1>
         <p class="page-subtitle">Qué movimientos no están llegando a ninguna cuenta financiera y por qué.</p>
       </header>
-      <nav class="actions" aria-label="Secciones de liquidez">
-        <a class="button secondary" routerLink="..">Volver a Liquidez</a>
+      <nav class="actions" aria-label="Secciones de cuentas financieras">
+        <a class="button secondary" routerLink="..">Volver a Cuentas financieras</a>
         <a class="button secondary" routerLink="../accounts">Cuentas financieras</a>
       </nav>
       <p class="info" role="note" data-testid="dq-no-reinterpret">
@@ -44,7 +45,7 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
         <p class="meta" role="status">Cargando…</p>
       } @else if (store.dataQuality(); as dq) {
         <ef-liquidity-warnings [completeness]="dq.completeness" [structuralWarnings]="dq.structuralWarnings" [limitations]="dq.limitations" [unassigned]="dq.unassigned" [showLink]="false" />
-        <p class="meta" data-testid="dq-cutoff">{{ dq.cutoffDate ? 'Corte (primera apertura): cierre del ' + dq.cutoffDate + '.' : 'Aún no hay saldos de apertura registrados.' }}</p>
+        <p class="meta" data-testid="dq-cutoff">{{ dq.cutoffDate ? 'Corte (primera apertura): cierre del ' + (dq.cutoffDate | dateEs) + '.' : 'Aún no hay saldos de apertura registrados.' }}</p>
 
         <section class="panel stack" aria-labelledby="dq-unassigned-title" data-testid="dq-unassigned">
           <h2 id="dq-unassigned-title">Movimientos sin cuenta asignada</h2>
@@ -59,7 +60,7 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
                     <tr>
                       <td>{{ m.date }}</td>
                       <td>{{ source(m.sourceType) }}{{ m.domain === 'CARD' ? ' (tarjeta)' : '' }}</td>
-                      <td>{{ m.description || '—' }}</td>
+                      <td>{{ m.description || 'Sin información' }}</td>
                       <td>{{ methodName(m.paymentMethodId) }}</td>
                       <td class="num" [class.neg]="m.signedAmount < 0">{{ money(m.signedAmount) }}</td>
                     </tr>
@@ -104,7 +105,7 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
                 <thead><tr><th scope="col">Fecha</th><th scope="col">Descripción</th><th scope="col">Medio de pago</th><th scope="col" class="num">Importe</th></tr></thead>
                 <tbody>
                   @for (w of dq.possibleWithdrawalsRegisteredAsExpense; track w.expenseId) {
-                    <tr><td>{{ w.date }}</td><td>{{ w.description || '—' }}</td><td>{{ methodName(w.paymentMethodId) }}</td><td class="num">{{ money(w.amount) }}</td></tr>
+                    <tr><td>{{ w.date }}</td><td>{{ w.description || 'Sin información' }}</td><td>{{ methodName(w.paymentMethodId) }}</td><td class="num">{{ money(w.amount) }}</td></tr>
                   }
                 </tbody>
               </table>
@@ -144,7 +145,7 @@ export class DataQualityComponent {
   }
 
   methodName(id: number | null): string {
-    return id == null ? '—' : (this.store.paymentMethods().find((method) => method.id === id)?.name ?? `Medio #${id}`);
+    return id == null ? 'Sin información' : (this.store.paymentMethods().find((method) => method.id === id)?.name ?? `Medio #${id}`);
   }
 
   load(): void {

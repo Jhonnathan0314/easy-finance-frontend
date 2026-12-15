@@ -68,7 +68,7 @@ const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
             </div>
             @if (a.linkedDebt; as d) {
               <div class="figure liability" data-testid="linked-debt"><dt>Deuda vinculada</dt><dd>{{ money(d.remainingAmount) }}</dd><small>{{ d.name }}</small></div>
-              <div class="figure" data-testid="asset-equity"><dt>Patrimonio neto del activo</dt><dd>{{ a.equity != null ? money(a.equity) : '—' }}</dd><small>Valor atribuible menos la deuda vinculada.</small></div>
+              <div class="figure" data-testid="asset-equity"><dt>Patrimonio neto del activo</dt><dd>{{ a.equity != null ? money(a.equity) : 'Sin información' }}</dd><small>Valor atribuible menos la deuda vinculada.</small></div>
             }
           </dl>
           <p class="hint" data-testid="value-note">{{ valueNote }}</p>
@@ -87,7 +87,7 @@ const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
           <dl class="summary">
             <div class="figure cost"><dt>Costo de adquisición</dt><dd data-testid="cost-acquisition">{{ a.acquisitionCost?.amount != null ? money(a.acquisitionCost?.amount) : 'No declarado' }}</dd>@if (a.acquisitionCost?.basis === 'DECLARED') { <small>Declarado.</small> } @else if (a.acquisitionCost?.basis) { <small>Suma de adquisiciones capitalizadas.</small> }</div>
             <div class="figure cost"><dt>Mejoras capitalizadas</dt><dd data-testid="cost-improvements">{{ money(a.capitalizedImprovements ?? 0) }}</dd></div>
-            <div class="figure cost"><dt>Costo total (adquisición + mejoras)</dt><dd data-testid="cost-basis">{{ a.costBasis != null ? money(a.costBasis) : '—' }}</dd></div>
+            <div class="figure cost"><dt>Costo total (adquisición + mejoras)</dt><dd data-testid="cost-basis">{{ a.costBasis != null ? money(a.costBasis) : 'Sin información' }}</dd></div>
           </dl>
           <p class="hint" data-testid="cost-note">{{ costNote }}</p>
         </section>

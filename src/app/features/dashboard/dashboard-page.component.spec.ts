@@ -265,7 +265,7 @@ describe('DashboardPageComponent', () => {
     expect(text).toContain('Personalizado');
     expect(text).not.toContain('Refrescar');
     expect(text).not.toContain('Aplicar mes');
-    expect(text).toContain('Cashflow real');
+    expect(text).toContain('Flujo de caja real');
     expect(text).toContain('Ingresos reales');
     expect(text).toContain('Gastos reales pagados');
     expect(text).toContain('Pagos deuda');
@@ -452,7 +452,7 @@ describe('DashboardPageComponent', () => {
       accountId: 1, from: '2026-01-01', to: '2026-01-31', groupBy: 'MONTH', state: 'ALL',
       summary: { originalAmount: 5000000, remainingAmount: 3000000, capitalPaid: 1000000, interestPaid: 100000, totalPaid: 1100000, activeDebtsCount: 2, paidDebtsCount: 1, cancelledDebtsCount: 0, debtsCount: 3 },
       periods: [],
-      debts: [{ debtId: 1, name: 'Prestamo sintetico', state: 'ACTIVE', originalAmount: 5000000, capitalPaid: 1000000, interestPaid: 100000, totalPaid: 1100000, remainingAmount: 3000000, paidPercentage: 20, paymentsCount: 2 }],
+      debts: [{ debtId: 1, name: 'Préstamo sintetico', state: 'ACTIVE', originalAmount: 5000000, capitalPaid: 1000000, interestPaid: 100000, totalPaid: 1100000, remainingAmount: 3000000, paidPercentage: 20, paymentsCount: 2 }],
       generatedAt: '2026-05-15T12:00:00Z'
     };
     const fixture = configure({ debtAnalytics });
@@ -474,14 +474,14 @@ describe('DashboardPageComponent', () => {
 
     const text = fixture.nativeElement.textContent;
 
-    expect(text).toContain('Gastos por categoria');
+    expect(text).toContain('Gastos por categoría');
     expect(text).toContain('Food');
     expect(text).toContain('Gastos por medio de pago');
     expect(text).toContain('Cash');
     expect(text).toContain('Gastos por tipo de medio de pago');
-    expect(text).toContain('Tarjeta de credito');
+    expect(text).toContain('Tarjeta de crédito');
     expect(text).toContain('3 registros');
-    expect(text).toContain('Ingresos por categoria');
+    expect(text).toContain('Ingresos por categoría');
     expect(text).toContain('Salary');
   });
 
@@ -500,12 +500,12 @@ describe('DashboardPageComponent', () => {
 
     const text = fixture.nativeElement.textContent;
 
-    expect(text).toContain('Presupuesto vs gastos por categoria');
+    expect(text).toContain('Presupuesto vs gastos por categoría');
     expect(text).toContain('Food');
     expect(text).toContain('Presupuestado');
     expect(text).toContain('Gastado');
     expect(text).toContain('Restante');
-    expect(text).toContain('81.25%');
+    expect(text).toContain('81,25 %');
   });
 
   it('shows overrun and no-budget states in budget comparison', () => {
@@ -536,7 +536,7 @@ describe('DashboardPageComponent', () => {
 
     clickTab(fixture, 'Presupuesto');
 
-    expect(fixture.nativeElement.textContent).toContain('No hay presupuesto ni gastos por categoria para este mes');
+    expect(fixture.nativeElement.textContent).toContain('No hay presupuesto ni gastos por categoría para este mes');
   });
 
   it('shows empty state', () => {
@@ -569,7 +569,7 @@ describe('DashboardPageComponent', () => {
       }
     });
 
-    expect(fixture.nativeElement.textContent).toContain('El rango maximo permitido es de 24 meses');
+    expect(fixture.nativeElement.textContent).toContain('El rango máximo permitido es de 24 meses');
     expect(fixture.nativeElement.textContent).toContain('Reintentar');
   });
 

@@ -5,7 +5,8 @@ import { Observable, take } from 'rxjs';
 
 import { AssetsApiService } from '../../core/assets/assets-api.service';
 import { assetErrorMessage } from '../../core/assets/assets-errors';
-import { IdempotencyKeyHolder, TREATMENT_DEFINITIONS, TREATMENT_LABELS, TREATMENT_OPTIONS, asList, isValidAmount, money, statusLabel, treatmentLabel } from '../../core/assets/assets.utils';
+import { IdempotencyKeyHolder, TREATMENT_OPTIONS, asList, isValidAmount, money, statusLabel, treatmentLabel } from '../../core/assets/assets.utils';
+import { TREATMENT_DEFINITIONS, TREATMENT_LABELS } from '../../shared/labels/domains/assets.labels';
 import { AccountStore } from '../../core/state/account.store';
 import { AssetView, CapitalizationCandidate, CapitalizationResult, CapitalizationTreatment, CapitalizationView } from '../../shared/models';
 import { ReasonBoxComponent } from '../receivables/reason-box.component';
@@ -46,7 +47,7 @@ import { ASSETS_STYLES } from './assets-styles';
               <label class="field"><span>Desde</span><input type="date" formControlName="from" data-testid="cand-from"></label>
               <label class="field"><span>Hasta</span><input type="date" formControlName="to" data-testid="cand-to"></label>
               <label class="field"><span>Importe mínimo</span><input type="number" min="0" step="0.01" formControlName="minAmount" data-testid="cand-min"></label>
-              <button type="button" class="button btn-info" data-testid="cand-search" [disabled]="candLoading()" (click)="searchCandidates()">{{ candLoading() ? 'Buscando…' : 'Buscar gastos' }}</button>
+              <button type="button" class="button btn-info" data-testid="cand-search" [disabled]="candLoading()" (click)="searchCandidates()" [attr.aria-busy]="candLoading() ? 'true' : null">{{ candLoading() ? 'Buscando…' : 'Buscar gastos' }}</button>
             </div>
             @if (candError(); as text) { <p class="form-error" role="alert" data-testid="cand-error">{{ text }}</p> }
             @if (searched() && candidates().length === 0 && !candError()) { <p class="meta" data-testid="cand-empty">No hay gastos elegibles con esos filtros.</p> }
@@ -59,8 +60,8 @@ import { ASSETS_STYLES } from './assets-styles';
                     @for (c of candidates(); track c.expenseId) {
                       <tr [attr.data-testid]="'cand-row-' + c.expenseId">
                         <th scope="row">{{ c.description || 'Gasto #' + c.expenseId }}</th>
-                        <td>{{ c.expenseDate || '—' }}</td>
-                        <td class="num">{{ c.effectiveAmount != null ? money(c.effectiveAmount) : '—' }}</td>
+                        <td>{{ c.expenseDate || 'Sin información' }}</td>
+                        <td class="num">{{ c.effectiveAmount != null ? money(c.effectiveAmount) : 'Sin información' }}</td>
                         <td class="num" data-testid="cand-unclassified">{{ money(c.unclassifiedAmount) }}</td>
                         <td><button type="button" class="button secondary" [attr.data-testid]="'cand-pick-' + c.expenseId" (click)="pick(c)">Elegir</button></td>
                       </tr>
@@ -80,7 +81,7 @@ import { ASSETS_STYLES } from './assets-styles';
           <label class="field wide"><span>Motivo{{ replacing() ? ' (obligatorio, 5 a 500 caracteres)' : ' (opcional)' }}</span><input type="text" maxlength="500" formControlName="reason" data-testid="cap-reason"></label>
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="cap-error">{{ text }}</p> }
           <div class="actions wide">
-            <button class="button btn-success" type="submit" data-testid="cap-save" [disabled]="saving()">{{ saving() ? 'Guardando…' : replacing() ? 'Reemplazar' : 'Capitalizar' }}</button>
+            <button class="button btn-success" type="submit" data-testid="cap-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : replacing() ? 'Reemplazar' : 'Capitalizar' }}</button>
             <button class="button secondary" type="button" data-testid="cap-cancel-form" (click)="closeForm()">Cancelar</button>
           </div>
         </form>
@@ -97,7 +98,7 @@ import { ASSETS_STYLES } from './assets-styles';
                 <tr [attr.data-testid]="'cap-row-' + c.id" [class.cancelled]="c.status !== 'ACTIVE'">
                   <th scope="row">{{ c.expenseDescription || 'Gasto #' + c.expenseId }}</th>
                   <td>{{ treatment(c.treatment) }}</td>
-                  <td>{{ c.capitalizationDate || '—' }}</td>
+                  <td>{{ c.capitalizationDate || 'Sin información' }}</td>
                   <td class="num">{{ money(c.amount) }}</td>
                   <td>{{ status(c.status) }}@if (c.cancelReason) { <br><small class="hint">Motivo: {{ c.cancelReason }}</small> }</td>
                   <td>

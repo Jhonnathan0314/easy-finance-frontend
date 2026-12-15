@@ -1,8 +1,7 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { take } from 'rxjs';
+import {  take, finalize } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -22,11 +21,16 @@ const INCOME_DESTINATION_MESSAGES: Record<string, string> = Object.fromEntries(
 
 type IncomeDateSort = 'incomeDate,asc' | 'incomeDate,desc';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
+import { DateEsPipe, MoneyPipe } from '../../shared/format/format.pipes';
+import { serverMessageOrGeneric } from '../../core/errors/error-text';
+import { DialogService } from '../../shared/dialog/dialog.service';
+import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
+import { confirmGuarded } from '../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-income-page',
   standalone: true,
-  imports: [ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, RouterLink, MultiSelectDropdownComponent, PeriodSelectorComponent],
+  imports: [DateEsPipe, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MultiSelectDropdownComponent, PeriodSelectorComponent],
   styleUrl: './income-page.component.scss',
   template: `
     <section class="page-shell">
@@ -43,7 +47,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
       </div>
 
       @if (accountStore.selectedAccountArchived()) {
-        <div class="panel warning-panel">La cuenta esta archivada. Las acciones de escritura estan bloqueadas.</div>
+        <div class="panel warning-panel">La cuenta está archivada. Las acciones de escritura están bloqueadas.</div>
       }
 
       @if (!hasRequiredCatalogs()) {
@@ -68,8 +72,8 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
         <form class="filters income-filters-form" [formGroup]="filterForm" (ngSubmit)="applyFilters()">
           <div class="filter-fields">
             <label class="search-field">
-              <span>Buscar descripcion</span>
-              <input type="search" formControlName="search" placeholder="Buscar ingreso por descripcion">
+              <span>Buscar descripción</span>
+              <input type="search" formControlName="search" placeholder="Buscar ingreso por descripción">
             </label>
             <ef-period-selector
               class="period-filter"
@@ -88,7 +92,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
               <input type="date" formControlName="to">
             </label>
             <label>
-              <span>Categoria</span>
+              <span>Categoría</span>
               <ef-multi-select-dropdown
                 [options]="categoryFilterOptions()"
                 [selectedIds]="filterForm.controls.categoryIds.value"
@@ -129,7 +133,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
         <form class="panel form-grid income-form" [efScrollIntoView]="editingIncome()" [formGroup]="incomeForm" (ngSubmit)="saveIncome()">
           <h2>{{ editingIncome() ? 'Editar ingreso' : 'Crear ingreso' }}</h2>
           <label class="field">
-            <span>Categoria</span>
+            <span>Categoría</span>
             <select formControlName="categoryId">
               <option [ngValue]="0">Selecciona</option>
               @for (category of incomeCategories(); track category.id) {
@@ -173,7 +177,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             </label>
           }
           <label class="field wide">
-            <span>Descripcion</span>
+            <span>Descripción</span>
             <input type="text" formControlName="description">
           </label>
           <div class="form-actions">
@@ -187,7 +191,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
         <form class="panel form-grid duplicate-income-form" [efScrollIntoView]="duplicatingIncome()" [formGroup]="duplicateIncomeForm" (ngSubmit)="saveDuplicateIncome()">
           <h2>Duplicar ingreso</h2>
           @if (duplicatingIncome(); as income) {
-            <p class="form-note">Origen: {{ income.description }} - {{ income.incomeDate }}</p>
+            <p class="form-note">Origen: {{ income.description }} - {{ income.incomeDate | dateEs }}</p>
           }
           @if (duplicateIncomeError(); as error) {
             <p class="form-error">{{ error }}</p>
@@ -201,7 +205,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             <input type="number" min="0.01" step="0.01" formControlName="amount">
           </label>
           <label class="field wide">
-            <span>Descripcion</span>
+            <span>Descripción</span>
             <input type="text" formControlName="description">
           </label>
           <div class="form-actions">
@@ -217,9 +221,9 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
         <section class="panel detail-panel">
           <div>
             <h2>{{ income.description }}</h2>
-            <p>{{ income.incomeDate }} - {{ categoryName(income.categoryId) }} - Participante {{ income.participantId }}</p>
+            <p>{{ income.incomeDate | dateEs }} - {{ categoryName(income.categoryId) }} - Participante {{ income.participantId }}</p>
           </div>
-          <strong>{{ income.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+          <strong>{{ income.amount | money }}</strong>
           <button type="button" (click)="selectedDetail.set(null)">Cerrar detalle</button>
         </section>
       }
@@ -236,7 +240,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
       } @else {
         <nav class="pagination pagination-top" aria-label="Paginacion superior de ingresos">
           <label class="page-size-field">
-            <span>Tamano pagina</span>
+            <span>Tamaño página</span>
             <select [value]="incomeStore.pagination().size" [disabled]="incomeStore.isLoading()" (change)="changePageSize($any($event.target).value)">
               @for (size of pageSizeOptions; track size) {
                 <option [value]="size" [selected]="incomeStore.pagination().size === size">{{ size }}</option>
@@ -247,7 +251,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             <button type="button" [disabled]="!canGoPreviousPage() || incomeStore.isLoading()" (click)="goToPreviousPage()">
               Anterior
             </button>
-            <span>Pagina {{ currentPageNumber() }} de {{ totalPagesNumber() }}</span>
+            <span>Página {{ currentPageNumber() }} de {{ totalPagesNumber() }}</span>
             <span>{{ incomeStore.pagination().totalElements }} registros</span>
             <button type="button" [disabled]="!canGoNextPage() || incomeStore.isLoading()" (click)="goToNextPage()">
               Siguiente
@@ -259,9 +263,9 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             <article class="income-card">
               <div>
                 <h3>{{ income.description }}</h3>
-                <p>{{ income.incomeDate }} - {{ categoryName(income.categoryId) }} - Participante {{ income.participantId }}</p>
+                <p>{{ income.incomeDate | dateEs }} - {{ categoryName(income.categoryId) }} - Participante {{ income.participantId }}</p>
               </div>
-              <strong>{{ income.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+              <strong>{{ income.amount | money }}</strong>
               <div class="actions">
                 @if (canMutateIncome(income)) {
                   <button class="btn-info" type="button" (click)="startEditIncome(income)">Editar</button>
@@ -277,7 +281,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             <button type="button" [disabled]="!canGoPreviousPage() || incomeStore.isLoading()" (click)="goToPreviousPage()">
               Anterior
             </button>
-            <span>Pagina {{ currentPageNumber() }} de {{ totalPagesNumber() }}</span>
+            <span>Página {{ currentPageNumber() }} de {{ totalPagesNumber() }}</span>
             <span>{{ incomeStore.pagination().totalElements }} registros</span>
             <button type="button" [disabled]="!canGoNextPage() || incomeStore.isLoading()" (click)="goToNextPage()">
               Siguiente
@@ -289,6 +293,8 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
   `
 })
 export class IncomePageComponent implements OnInit {
+  private readonly inFlight = new Set<string>();
+  private readonly dialog = inject(DialogService);
   protected readonly incomeStore = inject(IncomeStore);
   protected readonly accountStore = inject(AccountStore);
   private readonly authStore = inject(AuthStore);
@@ -605,13 +611,22 @@ export class IncomePageComponent implements OnInit {
   }
 
   cancelIncome(income: IncomeResponseDto): void {
-    if (!this.canMutateIncome(income) || !globalThis.confirm(`Cancelar ingreso "${income.description}"?`)) {
+    if (!this.canMutateIncome(income)) {
       return;
     }
 
-    this.incomeStore.cancelIncome(this.accountId(), income.id).pipe(take(1)).subscribe({
-      next: () => this.successMessage.set('Ingreso cancelado.'),
-      error: () => undefined
+    const accountId = this.accountId();
+    const inFlightKey = `cancelIncome:${income.id}`;
+
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Cancelar este ingreso?', message: income.description, confirmLabel: 'Cancelar ingreso', cancelLabel: 'Volver', destructive: true }), () => this.accountId() === accountId && this.canMutateIncome(income)).then((proceed) => {
+      if (!proceed) {
+        return;
+      }
+
+      this.incomeStore.cancelIncome(accountId, income.id).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({
+        next: () => this.successMessage.set('Ingreso cancelado.'),
+        error: () => undefined
+      });
     });
   }
 
@@ -643,7 +658,7 @@ export class IncomePageComponent implements OnInit {
 
   categoryName(categoryId: number): string {
     const category = this.incomeCategories().find((item) => item.id === categoryId);
-    return category?.path || category?.name || `Categoria ${categoryId}`;
+    return category?.path || category?.name || `Categoría ${categoryId}`;
   }
 
   participantLabel(member: AccountMemberResponseDto): string {
@@ -652,21 +667,21 @@ export class IncomePageComponent implements OnInit {
 
   friendlyError(code: string, fallback: string): string {
     const messages: Record<string, string> = {
-      INCOME_CATEGORY_NOT_FOUND: 'La categoria no existe.',
-      INCOME_CATEGORY_INACTIVE: 'La categoria esta inactiva.',
-      INCOME_CATEGORY_INVALID_TYPE: 'La categoria debe ser de tipo INCOME.',
-      INCOME_AMOUNT_INVALID: 'El monto debe ser mayor que cero.',
-      INCOME_NOT_ACTIVE: 'El ingreso no esta activo.',
+      INCOME_CATEGORY_NOT_FOUND: 'La categoría no existe.',
+      INCOME_CATEGORY_INACTIVE: COMMON_ERROR_TEXT.INCOME_CATEGORY_INACTIVE,
+      INCOME_CATEGORY_INVALID_TYPE: COMMON_ERROR_TEXT.INCOME_CATEGORY_INVALID_TYPE,
+      INCOME_AMOUNT_INVALID: COMMON_ERROR_TEXT.INCOME_AMOUNT_INVALID,
+      INCOME_NOT_ACTIVE: 'El ingreso no está activo.',
       INCOME_DUPLICATE_NOT_ALLOWED: 'No se puede duplicar un ingreso cancelado.',
-      INCOME_NOT_FOUND: 'No se encontro el ingreso origen.',
+      INCOME_NOT_FOUND: 'No se encontró el ingreso origen.',
       ...INCOME_DESTINATION_MESSAGES,
       INCOME_UPDATE_NOT_ALLOWED: 'No se puede actualizar este ingreso.',
       INCOME_CANCEL_NOT_ALLOWED: 'No se puede cancelar este ingreso.',
-      ACCOUNT_NOT_ACTIVE: 'La cuenta no permite modificar ingresos.',
-      VALIDATION_ERROR: 'Revisa los datos del formulario.'
+      ACCOUNT_NOT_ACTIVE: COMMON_ERROR_TEXT.ACCOUNT_NOT_ACTIVE_INCOME,
+      VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM
     };
 
-    return messages[code] ?? fallback;
+    return messages[code] ?? serverMessageOrGeneric(code, fallback);
   }
 
   private loadCategories(): void {

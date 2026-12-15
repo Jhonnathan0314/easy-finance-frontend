@@ -1,5 +1,6 @@
 import { changes, netWorth } from '../../features/net-worth/net-worth.fixtures';
-import { CHANGE_FLOW_LABELS, CHANGE_VALUATION_LABELS, changeExplanationLabel, changeLines, hasTotal, money, netWorthWarningText } from './net-worth.utils';
+import { changeExplanationLabel, changeLines, hasTotal, money, netWorthWarningText } from './net-worth.utils';
+import { CHANGE_FLOW_LABELS, CHANGE_VALUATION_LABELS } from '../../shared/labels/domains/net-worth.labels';
 
 describe('net-worth.utils (EF-12)', () => {
   it('has a total only when the backend computes it', () => {

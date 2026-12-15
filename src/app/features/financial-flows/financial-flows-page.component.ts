@@ -24,6 +24,7 @@ import { FinancialEventsComponent } from './financial-events.component';
 import { FinancialPositionComponent } from './financial-position.component';
 import { FlowNoticesComponent } from './flow-notices.component';
 import { PeriodFlowsComponent } from './period-flows.component';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /**
  * EF-09: «Flujos financieros». Tres bloques rotulados (consumo económico, flujo de caja, variación patrimonial FINANCIERA), puente con el legado,
@@ -32,7 +33,7 @@ import { PeriodFlowsComponent } from './period-flows.component';
 @Component({
   selector: 'ef-financial-flows-page',
   standalone: true,
-  imports: [RouterLink, PeriodSelectorComponent, FlowNoticesComponent, PeriodFlowsComponent, FinancialPositionComponent, FinancialEventsComponent],
+  imports: [RouterLink, PeriodSelectorComponent, FlowNoticesComponent, PeriodFlowsComponent, FinancialPositionComponent, FinancialEventsComponent, DateEsPipe],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="ff-title" data-testid="financial-flows-page">
@@ -56,13 +57,13 @@ import { PeriodFlowsComponent } from './period-flows.component';
             }
           </select>
         </label>
-        <button class="button btn-info" type="submit" data-testid="load-flows" [disabled]="store.flowsLoading()">{{ store.flowsLoading() ? 'Consultando…' : 'Consultar' }}</button>
+        <button class="button btn-info" type="submit" data-testid="load-flows" [disabled]="store.flowsLoading()" [attr.aria-busy]="store.flowsLoading() ? 'true' : null">{{ store.flowsLoading() ? 'Consultando…' : 'Consultar' }}</button>
       </form>
 
       @if (rangeProblem(); as problem) {
         <p class="error" role="alert" data-testid="range-error">{{ problem }}</p>
       } @else if (range(); as r) {
-        <p class="meta" aria-live="polite" data-testid="flows-range">Rango consultado: <strong>{{ r.from }}</strong> a <strong>{{ r.to }}</strong>.</p>
+        <p class="meta" aria-live="polite" data-testid="flows-range">Rango consultado: <strong>{{ r.from | dateEs }}</strong> a <strong>{{ r.to | dateEs }}</strong>.</p>
         @if (r.clamped) {
           <p class="info" role="note" data-testid="range-clamped">El período termina en el futuro: se muestra hasta hoy.</p>
         }

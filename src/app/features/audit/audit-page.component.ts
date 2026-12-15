@@ -1,15 +1,16 @@
-import { DatePipe } from '@angular/common';
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { take } from 'rxjs';
 
 import { AuditApiService } from '../../core/audit/audit-api.service';
 import { AuditEventFilters, AuditEventPage, AuditEventView } from '../../core/audit/audit.models';
 import { AccountStore } from '../../core/state/account.store';
+import { DateTimeEsPipe } from '../../shared/format/format.pipes';
+import { auditEntityLabel, auditEventLabel } from '../../shared/labels/labels';
 
 @Component({
   selector: 'ef-audit-page',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DateTimeEsPipe],
   styles: [`
     .audit-filters { align-items: end; }
     .audit-filters .field small { color: var(--color-text-secondary); font-size: .78rem; }
@@ -60,11 +61,11 @@ import { AccountStore } from '../../core/state/account.store';
                 <tbody>
                   @for (event of result.content; track event.id) {
                     <tr>
-                      <td>{{ event.occurredAt | date:'dd/MM/yyyy HH:mm':'-0500' }}</td>
-                      <td>{{ event.eventType }}</td>
-                      <td>{{ event.aggregateType }} #{{ event.aggregateId ?? '—' }}</td>
-                      <td>{{ event.actorUserId ?? '—' }}</td>
-                      <td>{{ event.correlationId ?? '—' }}</td>
+                      <td>{{ event.occurredAt | dateTimeEs }}</td>
+                      <td>{{ eventLabel(event.eventType) }}</td>
+                      <td>{{ entityLabel(event.aggregateType) }} · N.º {{ event.aggregateId ?? 'Sin información' }}</td>
+                      <td>{{ event.actorUserId ?? 'Sin información' }}</td>
+                      <td>{{ event.correlationId ?? 'Sin información' }}</td>
                       <td><code>{{ snapshot(event) }}</code></td>
                     </tr>
                   }
@@ -83,6 +84,8 @@ import { AccountStore } from '../../core/state/account.store';
   `
 })
 export class AuditPageComponent {
+  protected readonly eventLabel = auditEventLabel;
+  protected readonly entityLabel = auditEntityLabel;
   private readonly accountStore = inject(AccountStore);
   private readonly api = inject(AuditApiService);
   private requestSequence = 0;

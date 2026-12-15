@@ -6,17 +6,8 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { LiquidityStore } from '../../core/liquidity/liquidity.store';
 import { AccountStore } from '../../core/state/account.store';
 import { MovementBody, RecCashEffect, RecDatePrecision, RecMovementType } from '../../shared/models';
-import {
-  CASH_EFFECT_LABELS,
-  CASH_GENERAL_FLOW_NOTICE,
-  CASH_NONE_REASON_LABELS,
-  CASH_REFERENCE_LABELS,
-  MovementFormValue,
-  dateForPrecision,
-  movementErrors,
-  todayBogota,
-  toAmount
-} from './receivable.utils';
+import { CASH_GENERAL_FLOW_NOTICE, MovementFormValue, dateForPrecision, movementErrors, todayBogota, toAmount } from './receivable.utils';
+import { CASH_EFFECT_LABELS, CASH_NONE_REASON_LABELS, CASH_REFERENCE_LABELS } from '../../shared/labels/domains/receivables.labels';
 
 export interface Option {
   id: number;

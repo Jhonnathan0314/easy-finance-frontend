@@ -143,7 +143,7 @@ describe('FundMovementFormComponent (EF-10)', () => {
     fixture.componentInstance.submit();
     fixture.detectChanges();
     const text = q('movement-error')!.textContent!;
-    expect(text).toContain('2026-12-05');
+    expect(text).toContain('05/12/2026');
     expect(text).toMatch(/600\.000/);
     expect(text).toContain('negativo');
     expect(fixture.componentInstance.idempotencyKey).toBe(key);
@@ -159,7 +159,7 @@ describe('FundMovementFormComponent (EF-10)', () => {
     fixture.componentInstance.form.patchValue({ reason: 'Corrección del importe' });
     api.replaceMovement.and.returnValue(throwError(() => httpError(422, 'FUND_BALANCE_INSUFFICIENT', [{ field: 'firstNegativeDate', message: '2026-12-08' }])));
     fixture.componentInstance.submit();
-    expect(fixture.componentInstance.error()).toContain('2026-12-08');
+    expect(fixture.componentInstance.error()).toContain('08/12/2026');
     api.replaceMovement.and.returnValue(of({ movement: movement({ id: 11 }), fund: fund(), replayed: false }));
     fixture.componentInstance.submit();
     expect(api.replaceMovement.calls.mostRecent().args.slice(1, 3)).toEqual([1, 10]);

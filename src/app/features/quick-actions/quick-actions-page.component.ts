@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -26,11 +25,14 @@ import { installmentTotalValidator } from '../expenses/expenses-page.component';
 
 type QuickAction = 'none' | 'simple-expense' | 'installment-expense' | 'income';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
+import { MoneyPipe } from '../../shared/format/format.pipes';
+import { serverMessageOrGeneric } from '../../core/errors/error-text';
+import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
 
 @Component({
   selector: 'ef-quick-actions-page',
   standalone: true,
-  imports: [PersonalNoteComponent, ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent],
+  imports: [PersonalNoteComponent, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent],
   styleUrl: './quick-actions-page.component.scss',
   template: `
     <section class="page-shell">
@@ -42,7 +44,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
       </div>
 
       @if (accountStore.selectedAccountArchived()) {
-        <div class="panel warning-panel">La cuenta esta archivada. Las acciones de escritura estan bloqueadas.</div>
+        <div class="panel warning-panel">La cuenta está archivada. Las acciones de escritura están bloqueadas.</div>
       }
 
       @if (!hasExpenseCatalogs()) {
@@ -111,7 +113,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
         <form class="panel form-grid quick-action-form" efScrollIntoView [formGroup]="simpleExpenseForm" (ngSubmit)="saveSimpleExpense()">
           <h2>Gasto simple</h2>
           <label class="field">
-            <span>Categoria</span>
+            <span>Categoría</span>
             <select formControlName="categoryId">
               <option [ngValue]="0">Selecciona</option>
               @for (category of expenseCategories(); track category.id) {
@@ -129,7 +131,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             </select>
           </label>
           <label class="field wide">
-            <span>Descripcion</span>
+            <span>Descripción</span>
             <input type="text" formControlName="description">
           </label>
           <label class="field">
@@ -170,7 +172,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
         <form class="panel form-grid quick-action-form" efScrollIntoView [formGroup]="installmentExpenseForm" (ngSubmit)="saveInstallmentExpense()">
           <h2>Gasto en cuotas</h2>
           <label class="field">
-            <span>Categoria</span>
+            <span>Categoría</span>
             <select formControlName="categoryId">
               <option [ngValue]="0">Selecciona</option>
               @for (category of expenseCategories(); track category.id) {
@@ -188,7 +190,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             </select>
           </label>
           <label class="field wide">
-            <span>Descripcion</span>
+            <span>Descripción</span>
             <input type="text" formControlName="description">
           </label>
           <label class="field">
@@ -209,7 +211,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             <input type="date" formControlName="expenseDate">
           </label>
           <label class="field">
-            <span>Numero de cuotas</span>
+            <span>Número de cuotas</span>
             <input type="number" min="1" step="1" formControlName="installmentCount">
           </label>
           <label class="field">
@@ -230,13 +232,13 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
           </label>
           <div class="installment-summary wide">
             <span>Total financiado/programado</span>
-            <strong>{{ installmentFinancedTotal() | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+            <strong>{{ installmentFinancedTotal() | money }}</strong>
             <p class="hint">El valor original queda en el gasto; el total financiado/programado queda en la deuda.</p>
-            <p class="hint">La deuda asociada quedara asignada a {{ selectedInstallmentParticipantLabel() }}.</p>
+            <p class="hint">La deuda asociada quedará asignada a {{ selectedInstallmentParticipantLabel() }}.</p>
             @if (installmentFinancingDifference() > 0) {
               <p class="hint">
                 La diferencia corresponde a intereses o costos financieros:
-                {{ installmentFinancingDifference() | currency: 'COP':'symbol-narrow':'1.0-0' }}.
+                {{ installmentFinancingDifference() | money }}.
               </p>
             }
           </div>
@@ -256,7 +258,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
         <form class="panel form-grid quick-action-form" efScrollIntoView [formGroup]="incomeForm" (ngSubmit)="saveIncome()">
           <h2>Crear ingreso</h2>
           <label class="field">
-            <span>Categoria</span>
+            <span>Categoría</span>
             <select formControlName="categoryId">
               <option [ngValue]="0">Selecciona</option>
               @for (category of incomeCategories(); track category.id) {
@@ -282,7 +284,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
             </select>
           </label>
           <label class="field wide">
-            <span>Descripcion</span>
+            <span>Descripción</span>
             <input type="text" formControlName="description">
           </label>
           <div class="form-actions">
@@ -578,31 +580,31 @@ export class QuickActionsPageComponent implements OnInit {
 
   expenseFriendlyError(code: string, fallback: string): string {
     const messages: Record<string, string> = {
-      EXPENSE_CATEGORY_NOT_FOUND: 'La categoria no existe.',
-      EXPENSE_CATEGORY_INACTIVE: 'La categoria esta inactiva.',
-      EXPENSE_CATEGORY_INVALID_TYPE: 'La categoria debe ser de tipo EXPENSE.',
-      EXPENSE_PAYMENT_METHOD_NOT_FOUND: 'El medio de pago no existe.',
-      EXPENSE_PAYMENT_METHOD_INACTIVE: 'El medio de pago esta inactivo.',
-      EXPENSE_AMOUNT_INVALID: 'El monto debe ser mayor que cero.',
-      ACCOUNT_NOT_ACTIVE: 'La cuenta no permite modificar gastos.',
-      INSTALLMENT_FINANCED_TOTAL_INVALID: 'El total financiado no puede ser menor al valor original del gasto.',
-      VALIDATION_ERROR: 'Revisa los datos del formulario.'
+      EXPENSE_CATEGORY_NOT_FOUND: 'La categoría no existe.',
+      EXPENSE_CATEGORY_INACTIVE: COMMON_ERROR_TEXT.EXPENSE_CATEGORY_INACTIVE,
+      EXPENSE_CATEGORY_INVALID_TYPE: COMMON_ERROR_TEXT.EXPENSE_CATEGORY_INVALID_TYPE,
+      EXPENSE_PAYMENT_METHOD_NOT_FOUND: COMMON_ERROR_TEXT.EXPENSE_PAYMENT_METHOD_NOT_FOUND,
+      EXPENSE_PAYMENT_METHOD_INACTIVE: COMMON_ERROR_TEXT.EXPENSE_PAYMENT_METHOD_INACTIVE,
+      EXPENSE_AMOUNT_INVALID: COMMON_ERROR_TEXT.EXPENSE_AMOUNT_INVALID,
+      ACCOUNT_NOT_ACTIVE: COMMON_ERROR_TEXT.ACCOUNT_NOT_ACTIVE_EXPENSES,
+      INSTALLMENT_FINANCED_TOTAL_INVALID: COMMON_ERROR_TEXT.INSTALLMENT_FINANCED_TOTAL_INVALID,
+      VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM
     };
 
-    return messages[code] ?? fallback;
+    return messages[code] ?? serverMessageOrGeneric(code, fallback);
   }
 
   incomeFriendlyError(code: string, fallback: string): string {
     const messages: Record<string, string> = {
-      INCOME_CATEGORY_NOT_FOUND: 'La categoria no existe.',
-      INCOME_CATEGORY_INACTIVE: 'La categoria esta inactiva.',
-      INCOME_CATEGORY_INVALID_TYPE: 'La categoria debe ser de tipo INCOME.',
-      INCOME_AMOUNT_INVALID: 'El monto debe ser mayor que cero.',
-      ACCOUNT_NOT_ACTIVE: 'La cuenta no permite modificar ingresos.',
-      VALIDATION_ERROR: 'Revisa los datos del formulario.'
+      INCOME_CATEGORY_NOT_FOUND: 'La categoría no existe.',
+      INCOME_CATEGORY_INACTIVE: COMMON_ERROR_TEXT.INCOME_CATEGORY_INACTIVE,
+      INCOME_CATEGORY_INVALID_TYPE: COMMON_ERROR_TEXT.INCOME_CATEGORY_INVALID_TYPE,
+      INCOME_AMOUNT_INVALID: COMMON_ERROR_TEXT.INCOME_AMOUNT_INVALID,
+      ACCOUNT_NOT_ACTIVE: COMMON_ERROR_TEXT.ACCOUNT_NOT_ACTIVE_INCOME,
+      VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM
     };
 
-    return messages[code] ?? fallback;
+    return messages[code] ?? serverMessageOrGeneric(code, fallback);
   }
 
   private loadExpenseCatalogs(): void {

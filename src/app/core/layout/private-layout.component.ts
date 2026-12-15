@@ -1,27 +1,24 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, take } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
 import { AuthStore } from '../auth/auth.store';
-import { GENERAL_DEBT_MESSAGES, GENERIC_ERROR_MESSAGE, interestOnlyMessage } from '../../features/debts/interest-only/interest-only-errors';
-import { flowsMessage, isFlowsPath } from '../financial-flows/financial-flows.utils';
-import { RECORD_REFERENCED_BY_CARD_MESSAGE, cardMessage, isCardsPath } from '../cards/cards-errors';
-import { assetMessage, assetReferenceMessage, isAssetsPath } from '../assets/assets-errors';
-import { isFundsPath, fundMessage, fundReferenceMessage } from '../funds/funds-errors';
-import { isLiquidityPath, liquidityMessage } from '../liquidity/liquidity-errors';
-import { receivableMessage } from '../../features/receivables/receivable-errors';
-import { reconciliationMessage } from '../../features/debts/reconciliation/reconciliation-messages';
+import { isFlowsPath } from '../financial-flows/financial-flows.utils';
+import { isCardsPath } from '../cards/cards-errors';
+import { isAssetsPath } from '../assets/assets-errors';
+import { isFundsPath } from '../funds/funds-errors';
+import { isLiquidityPath } from '../liquidity/liquidity-errors';
 import { enumLabel } from '../../shared/ui/enum-labels';
+import { IconComponent } from '../../shared/ui/icon.component';
+import { NAVIGATION_GROUPS, NavigationGroup, NavigationItem, activeGroupId, isItemActive, itemSegments } from './navigation';
+import { resolveErrorMessage } from '../errors/error-messages';
 import { AccountStore } from '../state/account.store';
 import { GlobalErrorStore } from '../state/global-error.store';
 import { ThemeService } from '../theme/theme.service';
 
-interface NavigationItem {
-  label: string;
-  segment: string | string[] | null;
-}
+const NAV_GROUPS_STORAGE_KEY = 'easyFinance.nav.openGroups';
 
 function isDebtsRoute(url: string): boolean {
   return /\/debts(\/|\?|#|$)/.test(url);
@@ -71,32 +68,67 @@ export function isHandledByFlowsPage(errorPath: string | undefined, url: string)
 @Component({
   selector: 'ef-private-layout',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterOutlet, IconComponent],
   styleUrl: './private-layout.component.scss',
   template: `
     <div class="layout">
-      <aside class="sidebar" aria-label="Navegacion principal">
+      @if (menuOpen()) {
+        <div class="sidebar-backdrop" (click)="closeMenu()" aria-hidden="true"></div>
+      }
+      <aside id="main-sidebar" class="sidebar" [class.open]="menuOpen()" aria-label="Navegación principal">
         <a class="brand" routerLink="/app/accounts">
           <span class="brand-mark">EF</span>
           <span>Easy Finance</span>
         </a>
 
-        <nav class="nav">
-          @for (item of navigation; track item.label) {
-            <a
-              [routerLink]="accountLink(item)"
-              routerLinkActive="active"
-              [class.disabled]="item.segment && !accountStore.hasSelectedAccount()"
-              [routerLinkActiveOptions]="{ exact: item.segment === null }"
-            >
-              {{ item.label }}
-            </a>
+        <nav class="nav" aria-label="Secciones de Easy Finance">
+          @for (group of navigationGroups; track group.id) {
+            <section class="nav-group" [class.open]="isGroupOpen(group)">
+              <button
+                type="button"
+                class="nav-group-toggle"
+                [attr.aria-expanded]="isGroupOpen(group)"
+                [attr.aria-controls]="'nav-group-' + group.id"
+                [attr.aria-disabled]="isActiveGroup(group) ? 'true' : null"
+                (click)="toggleGroup(group)"
+              >
+                <span>{{ group.label }}</span>
+                <ef-icon name="chevron" class="nav-chevron" />
+              </button>
+              <div class="nav-group-items" [id]="'nav-group-' + group.id" [hidden]="!isGroupOpen(group)">
+                  @for (item of group.items; track item.label) {
+                    <a
+                      [routerLink]="accountLink(item)"
+                      [class.active]="isActive(item)"
+                      [attr.aria-current]="isActive(item) ? 'page' : null"
+                      [class.disabled]="item.segment && !accountStore.hasSelectedAccount()"
+                      [attr.aria-disabled]="item.segment && !accountStore.hasSelectedAccount() ? 'true' : null"
+                      [attr.title]="item.segment && !accountStore.hasSelectedAccount() ? 'Selecciona una cuenta primero' : null"
+                      (click)="closeMenu()"
+                    >
+                      <ef-icon [name]="item.icon" />
+                      <span>{{ item.label }}</span>
+                    </a>
+                  }
+              </div>
+            </section>
           }
         </nav>
       </aside>
 
       <div class="content">
         <header class="topbar">
+          <button
+            type="button"
+            class="menu-toggle"
+            aria-controls="main-sidebar"
+            [attr.aria-expanded]="menuOpen()"
+            aria-label="Abrir menú de navegación"
+            (click)="toggleMenu()"
+          >
+            <ef-icon [name]="menuOpen() ? 'close' : 'menu'" />
+            <span>Menú</span>
+          </button>
           <div class="account-context">
             @if (accountStore.selectedAccount(); as account) {
               <span>Cuenta</span>
@@ -111,7 +143,7 @@ export function isHandledByFlowsPage(errorPath: string | undefined, url: string)
 
           <div class="user-context">
             <span>{{ authStore.user()?.fullName ?? authStore.user()?.email }}</span>
-            <a routerLink="/app/profile">Mi perfil</a>
+            <a class="profile-link" routerLink="/app/profile">Mi perfil</a>
             <button type="button" (click)="themeService.toggle()">
               {{ themeService.theme() === 'dark' ? 'Modo claro' : 'Modo oscuro' }}
             </button>
@@ -154,23 +186,9 @@ export class PrivateLayoutComponent implements OnInit {
   protected readonly accountStore = inject(AccountStore);
   protected readonly errorStore = inject(GlobalErrorStore);
 
-  /** Texto en español por código estable (EF-03 / EF-05); en Deudas un código desconocido muestra un texto genérico, no el inglés del servidor. */
+  /** Texto en español por código estable: la resolución vive en `core/errors/error-messages.ts` y la comparten todas las pantallas. */
   protected bannerMessage(error: { code: string; message: string; path?: string }): string {
-    return (
-      (isCardsPath(error.path) ? cardMessage(error.code) : null) ??
-      (isAssetsPath(error.path) ? assetMessage(error.code) : null) ??
-      assetReferenceMessage(error.code) ??
-      (isFundsPath(error.path) ? fundMessage(error.code) : null) ??
-      fundReferenceMessage(error.code) ??
-      (error.code === 'RECORD_REFERENCED_BY_CARD' ? RECORD_REFERENCED_BY_CARD_MESSAGE : null) ??
-      (isFlowsPath(error.path) ? flowsMessage(error.code) : null) ??
-      (isLiquidityPath(error.path) ? liquidityMessage(error.code) : null) ??
-      (/\/(receivables|counterparties)(\/|\?|$)/.test(error.path ?? '') ? receivableMessage(error.code) : null) ??
-      interestOnlyMessage(error.code) ??
-      reconciliationMessage(error.code) ??
-      (error.path?.includes('/debts') ? GENERAL_DEBT_MESSAGES[error.code] : undefined) ??
-      (error.path?.includes('/debts') ? GENERIC_ERROR_MESSAGE : error.message)
-    );
+    return resolveErrorMessage(error);
   }
   protected readonly themeService = inject(ThemeService);
 
@@ -187,33 +205,17 @@ export class PrivateLayoutComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly navigation: NavigationItem[] = [
-    { label: 'Cuentas', segment: null },
-    { label: 'Acciones rápidas', segment: 'quick-actions' },
-    { label: 'Dashboard', segment: 'dashboard' },
-    { label: 'Consulta financiera', segment: 'analytics' },
-    { label: 'Gastos', segment: 'expenses' },
-    { label: 'Deudas', segment: 'debts' },
-    { label: 'Por cobrar', segment: 'receivables' },
-    { label: 'Liquidez', segment: 'liquidity' },
-    { label: 'Tarjetas', segment: 'cards' },
-    { label: 'Fondos', segment: 'funds' },
-    { label: 'Metas de ahorro', segment: ['funds', 'goals'] },
-    { label: 'Proyectos', segment: 'projects' },
-    { label: 'Alertas', segment: 'alerts' },
-    { label: 'Activos', segment: 'assets' },
-    { label: 'Patrimonio', segment: 'net-worth' },
-    { label: 'Flujos financieros', segment: 'financial-flows' },
-    { label: 'Presupuestos', segment: 'budgets' },
-    { label: 'Ingresos', segment: 'income' },
-    { label: 'Catalogos', segment: 'catalogs' },
-    { label: 'Importaciones', segment: 'imports' },
-    { label: 'Exportaciones', segment: 'exports' }
-    ,{ label: 'Auditoría', segment: 'audit' }
-  ];
+  protected readonly navigationGroups: readonly NavigationGroup[] = NAVIGATION_GROUPS;
+  /** Aplanado de los grupos: se conserva para consumidores que solo necesitan la lista de entradas. */
+  protected readonly navigation: NavigationItem[] = NAVIGATION_GROUPS.flatMap((group) => group.items);
+
+  protected readonly menuOpen = signal(false);
+  private readonly openGroups = signal<ReadonlySet<string>>(this.loadOpenGroups());
+  private readonly activeGroup = computed(() => activeGroupId(this.currentUrl()));
 
   ngOnInit(): void {
     this.currentUrl.set(this.router.url);
+    this.revealActiveGroup();
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -221,6 +223,8 @@ export class PrivateLayoutComponent implements OnInit {
       )
       .subscribe((event) => {
         this.currentUrl.set(event.urlAfterRedirects);
+        this.revealActiveGroup();
+        this.menuOpen.set(false);
         // Un error de Deudas ya mostrado (o descartado) en su página no debe reaparecer como aviso global en otra pantalla.
         const error = this.errorStore.error();
         if (error && isHandledByDebtsPage(error.path, '/debts') && !isDebtsRoute(event.urlAfterRedirects)) {
@@ -236,8 +240,71 @@ export class PrivateLayoutComponent implements OnInit {
     }
 
     const accountId = this.accountStore.selectedAccountId();
-    const segments = Array.isArray(item.segment) ? item.segment : [item.segment];
+    const segments = itemSegments(item);
     return accountId ? ['/app/accounts', String(accountId), ...segments] : ['/app/accounts'];
+  }
+
+  protected isActive(item: NavigationItem): boolean {
+    return isItemActive(item, this.currentUrl());
+  }
+
+  protected isActiveGroup(group: NavigationGroup): boolean {
+    return this.activeGroup() === group.id;
+  }
+
+  /** El grupo de la ruta activa permanece abierto; el resto lo decide la persona usuaria y se recuerda. */
+  protected isGroupOpen(group: NavigationGroup): boolean {
+    return this.isActiveGroup(group) || this.openGroups().has(group.id);
+  }
+
+  protected toggleGroup(group: NavigationGroup): void {
+    if (this.isActiveGroup(group)) {
+      return;
+    }
+
+    const next = new Set(this.openGroups());
+    if (!next.delete(group.id)) {
+      next.add(group.id);
+    }
+    this.persistOpenGroups(next);
+  }
+
+  protected toggleMenu(): void {
+    this.menuOpen.update((open) => !open);
+  }
+
+  /** Escape cierra el menú móvil esté donde esté el foco (botón del menú o enlaces del panel). */
+  @HostListener('document:keydown.escape')
+  protected closeMenu(): void {
+    this.menuOpen.set(false);
+  }
+
+  private revealActiveGroup(): void {
+    const id = this.activeGroup();
+    if (id && !this.openGroups().has(id)) {
+      this.persistOpenGroups(new Set(this.openGroups()).add(id));
+    }
+  }
+
+  private persistOpenGroups(groups: Set<string>): void {
+    this.openGroups.set(groups);
+    try {
+      globalThis.localStorage?.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify([...groups]));
+    } catch {
+      // Sin almacenamiento disponible: el estado solo vive en memoria.
+    }
+  }
+
+  private loadOpenGroups(): Set<string> {
+    try {
+      const stored = JSON.parse(globalThis.localStorage?.getItem(NAV_GROUPS_STORAGE_KEY) ?? 'null');
+      if (Array.isArray(stored)) {
+        return new Set(stored.filter((id): id is string => typeof id === 'string'));
+      }
+    } catch {
+      // Valor corrupto: se usa el valor por defecto.
+    }
+    return new Set([NAVIGATION_GROUPS[0].id]);
   }
 
   goToAccounts(): void {

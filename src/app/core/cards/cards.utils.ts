@@ -1,5 +1,6 @@
 import { copText, newIdempotencyKey, IdempotencyKeyHolder, todayBogota } from '../liquidity/liquidity.utils';
 import { Basis, CardMovementKind, CardReconciliationCause, DateBasis, DateValue, OverdueKind, PeriodStatus, StatementComponent } from './cards.models';
+import { BASIS_LABELS, CARD_CAUSE_LABELS, COMPONENT_LABELS, ECONOMIC_CLASS_CARD_LABELS, MOVEMENT_KIND_LABELS, OPENING_STATUS_LABELS, OVERDUE_KIND_LABELS, OVERDUE_KIND_TEXTS, PERIOD_STATUS_LABELS } from '../../shared/labels/domains/cards.labels';
 
 export { IdempotencyKeyHolder, copText, newIdempotencyKey, todayBogota };
 
@@ -7,12 +8,6 @@ export { IdempotencyKeyHolder, copText, newIdempotencyKey, todayBogota };
 export const BASIS_LEGEND =
   'Calculado: derivado de los movimientos registrados. Declarado: lo que tú o el banco declararon (condiciones, extractos). Estimado: calculado con un supuesto (aplicación FIFO de pagos o fechas por regla).';
 
-export const BASIS_LABELS: Readonly<Record<string, string>> = {
-  CALCULATED: 'Calculado',
-  DECLARED: 'Declarado',
-  ESTIMATED: 'Estimado',
-  NOT_ESTIMABLE: 'No estimable'
-};
 
 export const PAYMENT_APPLICATION_LABEL = 'Aplicación estimada, no confirmada por el banco';
 export const PAYMENT_APPLICATION_NOTE =
@@ -31,35 +26,16 @@ export function cardLiabilityBasisLabel(value: string | null | undefined): strin
   return value === 'ALL_CARD_CHARGES' ? CARD_LIABILITY_BASIS_LABEL : null;
 }
 
-export const PERIOD_STATUS_LABELS: Readonly<Record<string, string>> = {
-  OPEN: 'Abierto (por facturar)',
-  BILLED: 'Facturado',
-  PARTIALLY_PAID: 'Pagado parcialmente',
-  PAID: 'Pagado',
-  OVERDUE: 'Con fecha límite vencida'
-};
 
 export function periodStatusLabel(status: PeriodStatus | string | null | undefined): string {
   return (status && PERIOD_STATUS_LABELS[status]) || 'Sin estado';
 }
 
-/** Textos de `overdueKind`: informan un saldo facturado sin pagar tras la fecha límite; NO afirman mora bancaria ni calculan interés. */
-export const OVERDUE_KIND_TEXTS: Readonly<Record<string, string>> = {
-  BELOW_MINIMUM: 'Los pagos aplicados no cubren el pago mínimo declarado y la fecha límite ya pasó (según la aplicación estimada de pagos).',
-  ABOVE_MINIMUM_BELOW_TOTAL:
-    'El pago mínimo declarado está cubierto pero no el pago total facturado. No es mora; el banco podría cobrar intereses (esta aplicación no los calcula).',
-  MINIMUM_UNKNOWN: 'Hay saldo facturado sin pagar tras la fecha límite. No hay pago mínimo declarado, por eso no se puede decir si el mínimo está cubierto (estimado).'
-};
 
 export function overdueKindText(kind: OverdueKind | string | null | undefined): string | null {
   return kind ? OVERDUE_KIND_TEXTS[kind] ?? null : null;
 }
 
-export const OVERDUE_KIND_LABELS: Readonly<Record<string, string>> = {
-  BELOW_MINIMUM: 'Por debajo del mínimo declarado',
-  ABOVE_MINIMUM_BELOW_TOTAL: 'Mínimo cubierto, total sin cubrir',
-  MINIMUM_UNKNOWN: 'Mínimo no declarado'
-};
 
 export function overdueKindLabel(kind: string | null | undefined): string | null {
   return kind ? OVERDUE_KIND_LABELS[kind] ?? null : null;
@@ -84,17 +60,6 @@ export function amountText(value: number | null | undefined): string {
   return value == null ? 'No calculable' : copText(value);
 }
 
-export const MOVEMENT_KIND_LABELS: Readonly<Record<string, string>> = {
-  INTEREST: 'Intereses',
-  LATE_INTEREST: 'Intereses de mora',
-  FEE: 'Cuota de manejo o comisión',
-  INSURANCE: 'Seguro',
-  TAX: 'Impuesto',
-  OTHER_CHARGE: 'Otro cargo',
-  REFUND: 'Devolución',
-  CHARGE_REVERSAL: 'Reversión de cargo',
-  OTHER_CREDIT: 'Otro crédito'
-};
 
 export const CHARGE_KINDS: readonly CardMovementKind[] = ['INTEREST', 'LATE_INTEREST', 'FEE', 'INSURANCE', 'TAX', 'OTHER_CHARGE'];
 export const CREDIT_KINDS: readonly CardMovementKind[] = ['REFUND', 'CHARGE_REVERSAL', 'OTHER_CREDIT'];
@@ -112,20 +77,8 @@ export function directionOf(kind: CardMovementKind | string | null | undefined):
   return (CHARGE_KINDS as readonly string[]).includes(kind) ? 'CHARGE' : (CREDIT_KINDS as readonly string[]).includes(kind) ? 'CREDIT' : null;
 }
 
-export const DIRECTION_LABELS: Readonly<Record<string, string>> = { CHARGE: 'Cargo', CREDIT: 'Crédito' };
 
-export const RECORDING_MODE_LABELS: Readonly<Record<string, string>> = {
-  NEW_CHARGE: 'Cargo nuevo (suma a la deuda)',
-  CLASSIFY_EXISTING_EXPENSE: 'Clasifica un gasto ya registrado (no suma deuda)'
-};
 
-export const ECONOMIC_CLASS_CARD_LABELS: Readonly<Record<string, string>> = {
-  FINANCIAL_COST: 'Costo financiero',
-  CONSUMPTION: 'Consumo (no financiero)',
-  NEGATIVE_CONSUMPTION: 'Consumo negativo (devolución)',
-  NEGATIVE_FINANCIAL_COST: 'Costo financiero revertido',
-  LIABILITY_ONLY: 'Solo baja la deuda (sin clasificar)'
-};
 
 export function economicClassCardLabel(value: string | null | undefined): string {
   return (value && ECONOMIC_CLASS_CARD_LABELS[value]) || 'Sin clasificación';
@@ -169,17 +122,6 @@ export function movementErrors(value: MovementFormValue, today: string = todayBo
   return errors;
 }
 
-export const COMPONENT_LABELS: Readonly<Record<string, string>> = {
-  PREVIOUS_BALANCE: 'Saldo anterior',
-  PURCHASES: 'Compras',
-  INSTALLMENTS: 'Cuotas',
-  INTEREST: 'Intereses',
-  FEES: 'Comisiones y seguros',
-  OTHER_CHARGES: 'Otros cargos e impuestos',
-  CREDITS: 'Créditos y devoluciones',
-  PAYMENTS: 'Pagos',
-  STATEMENT_TOTAL: 'Total del extracto'
-};
 
 export const COMPONENT_ORDER: readonly StatementComponent[] = [
   'PREVIOUS_BALANCE',
@@ -197,16 +139,6 @@ export function componentLabel(component: string | null | undefined): string {
   return (component && COMPONENT_LABELS[component]) || 'Componente';
 }
 
-/** Lista cerrada de causas de conciliación: nunca hay una causa que «ajuste» o «cree» datos. */
-export const CARD_CAUSE_LABELS: Readonly<Record<CardReconciliationCause, string>> = {
-  UNRECORDED_PURCHASE: 'Compra no registrada',
-  PAYMENT_NOT_REGISTERED: 'Pago no registrado',
-  INTEREST_FEE_NOT_REGISTERED: 'Interés o comisión no registrados',
-  INSTALLMENT_TIMING: 'Diferencia de fechas de cuotas',
-  BANK_ERROR: 'Error del banco',
-  ROUNDING: 'Redondeo',
-  OTHER: 'Otra causa'
-};
 
 export const CARD_CAUSE_OPTIONS = Object.keys(CARD_CAUSE_LABELS) as CardReconciliationCause[];
 
@@ -214,23 +146,11 @@ export function cardCauseLabel(cause: string | null | undefined): string {
   return (cause && (CARD_CAUSE_LABELS as Record<string, string>)[cause]) || 'Sin causa indicada';
 }
 
-export const OPENING_STATUS_LABELS: Readonly<Record<string, string>> = {
-  OK: 'La apertura de Liquidez coincide con el saldo revolvente',
-  CARD_OPENING_MISMATCH: 'La apertura de Liquidez difiere del saldo revolvente',
-  NOT_INITIALIZED: 'La tarjeta no tiene apertura en Liquidez',
-  CARD_OPENING_COMPOSITION_MISSING: 'Falta la composición de apertura'
-};
 
 export function openingStatusLabel(status: string | null | undefined): string {
   return (status && OPENING_STATUS_LABELS[status]) || 'Sin composición de apertura';
 }
 
-export const CUT_RULE_LABELS: Readonly<Record<string, string>> = { FIXED_DAY: 'Día fijo del mes', PER_STATEMENT: 'Según cada extracto' };
-export const DUE_RULE_LABELS: Readonly<Record<string, string>> = {
-  DAYS_AFTER_CUT: 'Días después del corte',
-  FIXED_DAY: 'Día fijo del mes',
-  PER_STATEMENT: 'Según cada extracto'
-};
 
 /** Resumen en español de la regla de corte y pago de unas condiciones. */
 export function termsRuleText(terms: {

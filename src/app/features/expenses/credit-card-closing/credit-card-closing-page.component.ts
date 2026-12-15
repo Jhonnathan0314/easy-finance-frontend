@@ -1,8 +1,7 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { take } from 'rxjs';
+import {  take, finalize } from 'rxjs';
 
 import { cardWarningText } from '../../../core/cards/cards-errors';
 import { CatalogsApiService } from '../../../core/catalogs/catalogs-api.service';
@@ -10,11 +9,16 @@ import { CreditCardClosingStore } from '../../../core/expenses/credit-card-closi
 import { AccountStore } from '../../../core/state/account.store';
 import { CategoryResponseDto, ClosingTargetState, PaymentMethodResponseDto } from '../../../shared/models';
 import { MultiSelectDropdownComponent, MultiSelectOption } from '../../../shared/ui/multi-select-dropdown.component';
+import { DateEsPipe, MoneyPipe } from '../../../shared/format/format.pipes';
+import { serverMessageOrGeneric } from '../../../core/errors/error-text';
+import { DialogService } from '../../../shared/dialog/dialog.service';
+import { COMMON_ERROR_TEXT } from '../../../core/errors/common-messages';
+import { confirmGuarded } from '../../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-credit-card-closing-page',
   standalone: true,
-  imports: [CurrencyPipe, MultiSelectDropdownComponent, ReactiveFormsModule, RouterLink],
+  imports: [DateEsPipe, MoneyPipe, MultiSelectDropdownComponent, ReactiveFormsModule, RouterLink],
   styleUrl: './credit-card-closing-page.component.scss',
   template: `
     <section class="page-shell">
@@ -48,7 +52,7 @@ import { MultiSelectDropdownComponent, MultiSelectOption } from '../../../shared
             <p>
               Se {{ result.targetState === 'IN_POCKET' ? 'pasaron a en bolsillo' : 'marcaron como pagados' }}
               <strong>{{ result.updatedCount }}</strong> gastos por un total de
-              <strong>{{ result.totalAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>.
+              <strong>{{ result.totalAmount | money }}</strong>.
             </p>
             <div class="form-actions">
               <a class="button" [routerLink]="['/app/accounts', accountId(), 'expenses']">Ir al listado de gastos</a>
@@ -107,7 +111,7 @@ import { MultiSelectDropdownComponent, MultiSelectOption } from '../../../shared
               <p class="hint">
                 {{ selectedExpenses().length }} de {{ preview.totalCount }} gastos seleccionados entre {{ preview.from }} y {{ preview.to }}.
               </p>
-              <strong class="closing-total">{{ selectedTotal() | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+              <strong class="closing-total">{{ selectedTotal() | money }}</strong>
               @if (preview.warnings?.length) {
                 <div class="panel warning-panel" role="note" data-testid="closing-preview-warnings">
                   @for (code of preview.warnings ?? []; track code) { <p [attr.data-testid]="'closing-warning-' + code">{{ warningText(code) }}</p> }
@@ -129,7 +133,7 @@ import { MultiSelectDropdownComponent, MultiSelectOption } from '../../../shared
                         <tr>
                           <td>{{ item.categoryName }}</td>
                           <td>{{ item.count }}</td>
-                          <td>{{ item.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                          <td>{{ item.amount | money }}</td>
                         </tr>
                       }
                     </tbody>
@@ -165,10 +169,10 @@ import { MultiSelectDropdownComponent, MultiSelectOption } from '../../../shared
                               (change)="toggleExpense(expense.id)"
                             >
                           </td>
-                          <td>{{ expense.expenseDate }}</td>
+                          <td>{{ expense.expenseDate | dateEs }}</td>
                           <td>{{ expense.description }}</td>
                           <td>{{ categoryName(expense.categoryId) }}</td>
-                          <td class="amount-col">{{ expense.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                          <td class="amount-col">{{ expense.amount | money }}</td>
                         </tr>
                       }
                     </tbody>
@@ -191,6 +195,8 @@ import { MultiSelectDropdownComponent, MultiSelectOption } from '../../../shared
   `
 })
 export class CreditCardClosingPageComponent implements OnInit {
+  private readonly inFlight = new Set<string>();
+  private readonly dialog = inject(DialogService);
   protected readonly store = inject(CreditCardClosingStore);
   protected readonly warningText = cardWarningText;
   protected readonly accountStore = inject(AccountStore);
@@ -267,11 +273,20 @@ export class CreditCardClosingPageComponent implements OnInit {
   confirmClosing(paymentMethodId: number, from: string, to: string): void {
     const preview = this.store.preview();
 
-    if (!preview || !this.selectedExpenses().length || !globalThis.confirm(`¿${this.appliedTargetState() === 'IN_POCKET' ? 'Pasar a en bolsillo' : 'Marcar como pagados'} ${this.selectedExpenses().length} gastos por ${this.selectedTotal()}?`)) {
+    if (!preview || !this.selectedExpenses().length) {
       return;
     }
 
-    this.store.confirm(this.accountId(), paymentMethodId, from, to, this.appliedCategoryIds, this.appliedTargetState(), this.selectedExpenses().map((expense) => expense.id)).pipe(take(1)).subscribe({ error: () => undefined });
+    const accountId = this.accountId();
+    const inFlightKey = 'confirmClosing';
+
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: this.appliedTargetState() === 'IN_POCKET' ? '¿Pasar los gastos a en bolsillo?' : '¿Marcar los gastos como pagados?', message: `Se actualizarán ${this.selectedExpenses().length} gastos por ${this.selectedTotal()}.`, confirmLabel: 'Confirmar cierre' }), () => this.accountId() === accountId && this.store.preview() === preview).then((proceed) => {
+      if (!proceed) {
+        return;
+      }
+
+      this.store.confirm(accountId, paymentMethodId, from, to, this.appliedCategoryIds, this.appliedTargetState(), this.selectedExpenses().map((expense) => expense.id)).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
+    });
   }
 
   startNewClosing(): void {
@@ -306,15 +321,15 @@ export class CreditCardClosingPageComponent implements OnInit {
   friendlyError(code: string, fallback: string): string {
     const messages: Record<string, string> = {
       ACCOUNT_ADMIN_REQUIRED: 'Solo un administrador de la cuenta puede hacer el cierre de tarjeta.',
-      EXPENSE_PAYMENT_METHOD_NOT_FOUND: 'El medio de pago no existe.',
-      EXPENSE_PAYMENT_METHOD_INACTIVE: 'El medio de pago está inactivo.',
+      EXPENSE_PAYMENT_METHOD_NOT_FOUND: COMMON_ERROR_TEXT.EXPENSE_PAYMENT_METHOD_NOT_FOUND,
+      EXPENSE_PAYMENT_METHOD_INACTIVE: COMMON_ERROR_TEXT.EXPENSE_PAYMENT_METHOD_INACTIVE,
       CREDIT_CARD_CLOSING_INVALID_PAYMENT_METHOD: 'El medio de pago seleccionado no es una tarjeta de crédito.',
       CREDIT_CARD_CLOSING_EMPTY: 'No hay gastos pendientes para cerrar en el rango seleccionado.',
       EXPENSE_DATE_INVALID: 'El rango de fechas no es válido.',
-      VALIDATION_ERROR: 'Revisa los datos del formulario.'
+      VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM
     };
 
-    return messages[code] ?? fallback;
+    return messages[code] ?? serverMessageOrGeneric(code, fallback);
   }
 
   private loadCategories(): void {

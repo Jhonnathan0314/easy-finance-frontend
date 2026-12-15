@@ -6,7 +6,8 @@ import { forkJoin, of, catchError, take } from 'rxjs';
 import { CardsApiService } from '../../core/cards/cards-api.service';
 import { cardErrorMessage } from '../../core/cards/cards-errors';
 import { CardReconciliationView, ComponentComparison, StatementComparisonView } from '../../core/cards/cards.models';
-import { CARD_CAUSE_LABELS, CARD_CAUSE_OPTIONS, IdempotencyKeyHolder, amountText, cardCauseLabel, componentLabel, isCopAmountText } from '../../core/cards/cards.utils';
+import { CARD_CAUSE_OPTIONS, IdempotencyKeyHolder, amountText, cardCauseLabel, componentLabel, isCopAmountText } from '../../core/cards/cards.utils';
+import { CARD_CAUSE_LABELS } from '../../shared/labels/domains/cards.labels';
 import { BasisBadgeComponent } from './card-shared.component';
 import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
 import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.component';
@@ -72,7 +73,7 @@ import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.comp
             <label class="field"><span>Nota general (opcional)</span><input type="text" maxlength="500" formControlName="note" data-testid="cmp-note"></label>
             @if (error(); as text) { <p class="form-error" role="alert" data-testid="cmp-form-error">{{ text }}</p> }
             @if (message(); as text) { <p class="success" role="status" data-testid="cmp-success">{{ text }}</p> }
-            <div class="form-actions"><button class="button btn-success" type="submit" data-testid="cmp-save" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Registrar conciliación' }}</button></div>
+            <div class="form-actions"><button class="button btn-success" type="submit" data-testid="cmp-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar conciliación' }}</button></div>
           </form>
         } @else {
           <p class="hint" data-testid="cmp-readonly">Solo el administrador o el titular de la tarjeta pueden registrar conciliaciones.</p>

@@ -7,12 +7,13 @@ import { liquidityErrorMessage } from '../../core/liquidity/liquidity-errors';
 import { LedgerPage, UnassignedView } from '../../core/liquidity/liquidity.models';
 import { copText, sourceTypeLabel, unassignedText } from '../../core/liquidity/liquidity.utils';
 import { LIQUIDITY_STYLES } from './liquidity-styles';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /** EF-08: libro de movimientos de una cuenta financiera con saldo corrido. Solo lectura: no ofrece reinterpretar histórico. */
 @Component({
   selector: 'ef-account-ledger',
   standalone: true,
-  imports: [RouterLink],
+  imports: [DateEsPipe, RouterLink],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="panel stack" aria-labelledby="ledger-title" data-testid="ledger">
@@ -38,7 +39,7 @@ import { LIQUIDITY_STYLES } from './liquidity-styles';
         <p class="meta" role="status" aria-live="polite">Cargando movimientos…</p>
       } @else if (page(); as data) {
         @if (data.balanceDate) {
-          <p class="meta" data-testid="ledger-opening">Apertura al cierre del {{ data.balanceDate }}: {{ money(data.openingAmount) }}. Solo se listan movimientos posteriores.</p>
+          <p class="meta" data-testid="ledger-opening">Apertura al cierre del {{ data.balanceDate | dateEs }}: {{ money(data.openingAmount) }}. Solo se listan movimientos posteriores.</p>
         }
         @if (data.content.length === 0) {
           <p class="meta" data-testid="ledger-empty">No hay movimientos en este rango.</p>
@@ -51,9 +52,9 @@ import { LIQUIDITY_STYLES } from './liquidity-styles';
                   <tr>
                     <td>{{ entry.date }}</td>
                     <td>{{ source(entry.sourceType) }}</td>
-                    <td>{{ entry.description || '—' }}</td>
+                    <td>{{ entry.description || 'Sin información' }}</td>
                     <td class="num" [class.neg]="entry.signedAmount < 0">{{ money(entry.signedAmount) }}</td>
-                    <td class="num">{{ entry.runningBalance == null ? '—' : money(entry.runningBalance) }}</td>
+                    <td class="num">{{ entry.runningBalance == null ? 'Sin información' : money(entry.runningBalance) }}</td>
                   </tr>
                 }
               </tbody>

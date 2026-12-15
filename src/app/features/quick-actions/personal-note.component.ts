@@ -1,16 +1,16 @@
-import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
 import { take } from 'rxjs';
 
 import { PersonalNoteApiService } from '../../core/notes/personal-note-api.service';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
+import { DateTimeEsPipe } from '../../shared/format/format.pipes';
 
 const MAX_LENGTH = 10000;
 
 @Component({
   selector: 'ef-personal-note',
   standalone: true,
-  imports: [DatePipe, ScrollIntoViewDirective],
+  imports: [DateTimeEsPipe, ScrollIntoViewDirective],
   styleUrl: './personal-note.component.scss',
   template: `
     <section class="panel personal-note-panel" efScrollIntoView aria-label="Notas personales">
@@ -39,7 +39,7 @@ const MAX_LENGTH = 10000;
             @if (dirty()) {
               · Cambios sin guardar
             } @else if (savedAt(); as at) {
-              · Guardado {{ at | date: 'medium' }}
+              · Guardado {{ at | dateTimeEs }}
             }
           </span>
           <button class="button btn-success" type="button" [disabled]="!dirty() || isSaving()" (click)="save()">

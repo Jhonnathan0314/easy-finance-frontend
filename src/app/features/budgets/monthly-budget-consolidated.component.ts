@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, inject, signal } from '@angular/core';
 import { take } from 'rxjs';
 
@@ -10,6 +9,7 @@ import { PeriodStore } from '../../core/periods/period.store';
 import { formatPeriodLabel } from '../../core/periods/period-resolver';
 import { AccountStore } from '../../core/state/account.store';
 import { AccountMemberResponseDto, BudgetResponseDto, CategoryResponseDto, ResolvedPeriod, SubBudgetResponseDto } from '../../shared/models';
+import { MoneyPipe } from '../../shared/format/format.pipes';
 
 interface BudgetCategorySummary {
   categoryId: number | null;
@@ -27,7 +27,7 @@ interface BudgetParticipantConsolidated {
 @Component({
   selector: 'ef-monthly-budget-consolidated',
   standalone: true,
-  imports: [CurrencyPipe],
+  imports: [MoneyPipe],
   styleUrl: './monthly-budget-consolidated.component.scss',
   template: `
     <section class="panel monthly-consolidated-panel" aria-label="Consolidado mensual">
@@ -53,7 +53,7 @@ interface BudgetParticipantConsolidated {
             <table class="consolidated-table">
               <thead>
                 <tr>
-                  <th>Categoria</th>
+                  <th>Categoría</th>
                   <th>Subpresupuestos</th>
                   <th>Presupuestado</th>
                 </tr>
@@ -63,27 +63,27 @@ interface BudgetParticipantConsolidated {
                   <tr>
                     <td>{{ categoryName(row.categoryId) }}</td>
                     <td>{{ row.subBudgetCount }}</td>
-                    <td>{{ row.totalPlannedAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                    <td>{{ row.totalPlannedAmount | money }}</td>
                   </tr>
                 }
                 <tr class="consolidated-total-row">
                   <td>Total {{ participantGroup.participantLabel }}</td>
                   <td></td>
-                  <td>{{ participantGroup.totalPlannedAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                  <td>{{ participantGroup.totalPlannedAmount | money }}</td>
                 </tr>
               </tbody>
             </table>
           }
         }
 
-        <h3>Total por categoria</h3>
+        <h3>Total por categoría</h3>
         @if (!monthlyConsolidatedByCategory().length) {
           <p class="muted">No hay subpresupuestos activos para este mes.</p>
         } @else {
           <table class="consolidated-table">
             <thead>
               <tr>
-                <th>Categoria</th>
+                <th>Categoría</th>
                 <th>Subpresupuestos</th>
                 <th>Presupuestado</th>
               </tr>
@@ -93,13 +93,13 @@ interface BudgetParticipantConsolidated {
                 <tr>
                   <td>{{ categoryName(row.categoryId) }}</td>
                   <td>{{ row.subBudgetCount }}</td>
-                  <td>{{ row.totalPlannedAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                  <td>{{ row.totalPlannedAmount | money }}</td>
                 </tr>
               }
               <tr class="consolidated-total-row">
                 <td>Total general</td>
                 <td></td>
-                <td>{{ monthlyConsolidatedGrandTotal() | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                <td>{{ monthlyConsolidatedGrandTotal() | money }}</td>
               </tr>
             </tbody>
           </table>
@@ -212,11 +212,11 @@ export class MonthlyBudgetConsolidatedComponent implements OnChanges {
 
   categoryName(categoryId: number | null): string {
     if (!categoryId) {
-      return 'Sin categoria';
+      return 'Sin categoría';
     }
 
     const category = this.categories().find((item) => item.id === categoryId);
-    return category?.path || category?.name || `Categoria ${categoryId}`;
+    return category?.path || category?.name || `Categoría ${categoryId}`;
   }
 
   private rangeOf(budget: BudgetResponseDto): ResolvedPeriod | null {

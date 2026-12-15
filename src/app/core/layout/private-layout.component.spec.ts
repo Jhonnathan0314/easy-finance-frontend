@@ -122,10 +122,10 @@ describe('PrivateLayoutComponent', () => {
     expect(link.getAttribute('href')).toBe('/app/profile');
   });
 
-  it('keeps Dashboard in navigation and hides Analytics placeholder link', () => {
+  it('keeps the summary in navigation and hides Analytics placeholder link', () => {
     const text = fixture.nativeElement.textContent;
 
-    expect(text).toContain('Dashboard');
+    expect(text).toContain('Resumen general');
     expect(text).toContain('Consulta financiera');
   });
 
@@ -136,15 +136,15 @@ describe('PrivateLayoutComponent', () => {
     expect(link?.getAttribute('href')).toBe('/app/accounts/1/analytics');
   });
 
-  it('shows the Liquidez menu entry pointing at the selected account liquidity page', () => {
-    const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Liquidez');
+  it('shows the Cuentas financieras menu entry pointing at the selected account liquidity page', () => {
+    const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Cuentas financieras');
 
     expect(link).toBeDefined();
     expect(link?.getAttribute('href')).toBe('/app/accounts/1/liquidity');
   });
 
   it('EF-11: shows the Tarjetas menu entry pointing at the selected account cards page', () => {
-    const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Tarjetas');
+    const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Tarjetas de crédito');
 
     expect(link).toBeDefined();
     expect(link?.getAttribute('href')).toBe('/app/accounts/1/cards');
@@ -176,7 +176,7 @@ describe('PrivateLayoutComponent', () => {
     const links = Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[];
 
     expect(links.find((item) => item.textContent?.trim() === 'Activos')?.getAttribute('href')).toBe('/app/accounts/1/assets');
-    expect(links.find((item) => item.textContent?.trim() === 'Patrimonio')?.getAttribute('href')).toBe('/app/accounts/1/net-worth');
+    expect(links.find((item) => item.textContent?.trim() === 'Patrimonio neto')?.getAttribute('href')).toBe('/app/accounts/1/net-worth');
   });
 
   it('translates EF-12 errors in the global banner (record referenced by an asset)', () => {
@@ -226,5 +226,36 @@ describe('PrivateLayoutComponent', () => {
 
     expect(document.documentElement.getAttribute('data-theme')).toBe(initialLabel === 'Modo oscuro' ? 'dark' : 'light');
     expect(findThemeButton()?.textContent?.trim()).not.toBe(initialLabel);
+  });
+
+  it('groups the menu, keeps the active group open and lets other groups collapse', () => {
+    (fixture.componentInstance as unknown as { currentUrl: { set(url: string): void } }).currentUrl.set('/app/accounts/1/forecasts');
+    fixture.detectChanges();
+    const toggles = Array.from(fixture.nativeElement.querySelectorAll('.nav-group-toggle')) as HTMLButtonElement[];
+    const analysis = toggles.find((item) => item.textContent?.includes('Análisis y avisos'))!;
+    const daily = toggles.find((item) => item.textContent?.includes('Día a día'))!;
+
+    expect(analysis.getAttribute('aria-expanded')).toBe('true');
+    expect(daily.getAttribute('aria-expanded')).toBe('false');
+    expect((fixture.nativeElement.querySelector('#nav-group-dia-a-dia') as HTMLElement).hidden).toBeTrue();
+    analysis.click();
+    fixture.detectChanges();
+    expect(analysis.getAttribute('aria-expanded')).toBe('true');
+    daily.click();
+    fixture.detectChanges();
+    expect(daily.getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.nativeElement.querySelector('a[aria-current="page"]')?.textContent?.trim()).toBe('Proyecciones financieras');
+  });
+
+  it('toggles the mobile menu and closes it with Escape', () => {
+    const toggle = fixture.nativeElement.querySelector('.menu-toggle') as HTMLButtonElement;
+    toggle.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#main-sidebar').classList.contains('open')).toBeTrue();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#main-sidebar').classList.contains('open')).toBeFalse();
   });
 });

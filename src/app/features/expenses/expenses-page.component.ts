@@ -1,8 +1,7 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { take } from 'rxjs';
+import {  take, finalize } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -33,11 +32,16 @@ type ExpenseOriginFilter = '' | 'DEBT_PAYMENT' | 'NOT_DEBT_PAYMENT';
 import { reconciliationMessage } from '../debts/reconciliation/reconciliation-messages';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
 import { FundCoverageComponent } from '../funds/fund-coverage.component';
+import { DateEsPipe, MoneyPipe } from '../../shared/format/format.pipes';
+import { serverMessageOrGeneric } from '../../core/errors/error-text';
+import { DialogService } from '../../shared/dialog/dialog.service';
+import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
+import { confirmGuarded } from '../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-expenses-page',
   standalone: true,
-  imports: [ScrollIntoViewDirective, CurrencyPipe, ReactiveFormsModule, RouterLink, MultiSelectDropdownComponent, FundCoverageComponent],
+  imports: [DateEsPipe, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MultiSelectDropdownComponent, FundCoverageComponent],
   styleUrl: './expenses-page.component.scss',
   template: `
     <section class="page-shell">
@@ -62,7 +66,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
       </div>
 
       @if (accountStore.selectedAccountArchived()) {
-        <div class="panel warning-panel">La cuenta esta archivada. Las acciones de escritura estan bloqueadas.</div>
+        <div class="panel warning-panel">La cuenta está archivada. Las acciones de escritura están bloqueadas.</div>
       }
 
       @if (!hasRequiredCatalogs()) {
@@ -89,8 +93,8 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
 
       <form class="filters" [formGroup]="filterForm" (ngSubmit)="applyFilters()">
         <label class="search-field">
-          <span>Buscar descripcion</span>
-          <input type="search" formControlName="search" placeholder="Buscar gasto por descripcion">
+          <span>Buscar descripción</span>
+          <input type="search" formControlName="search" placeholder="Buscar gasto por descripción">
         </label>
         <label>
           <span>Desde</span>
@@ -101,7 +105,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
           <input type="date" formControlName="to">
         </label>
         <label>
-          <span>Categoria</span>
+          <span>Categoría</span>
           <ef-multi-select-dropdown
             [options]="categoryFilterOptions()"
             [selectedIds]="filterForm.controls.categoryIds.value"
@@ -191,7 +195,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
         <form class="panel form-grid expense-form" [efScrollIntoView]="editingExpense()" [formGroup]="activeForm()" (ngSubmit)="saveExpense()">
           <h2>{{ formTitle() }}</h2>
           <label class="field">
-            <span>Categoria</span>
+            <span>Categoría</span>
             <select formControlName="categoryId">
               <option [ngValue]="0">Selecciona</option>
               @for (category of expenseCategories(); track category.id) {
@@ -209,7 +213,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
             </select>
           </label>
           <label class="field wide">
-            <span>Descripcion</span>
+            <span>Descripción</span>
             <input type="text" formControlName="description">
           </label>
           <label class="field">
@@ -249,7 +253,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
               <input type="date" formControlName="expenseDate">
             </label>
             <label class="field">
-              <span>Numero de cuotas</span>
+              <span>Número de cuotas</span>
               <input type="number" min="1" step="1" formControlName="installmentCount">
             </label>
             <label class="field">
@@ -270,13 +274,13 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
             </label>
             <div class="installment-summary wide">
               <span>Total financiado/programado</span>
-              <strong>{{ installmentFinancedTotal() | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+              <strong>{{ installmentFinancedTotal() | money }}</strong>
               <p class="hint">El valor original queda en el gasto; el total financiado/programado queda en la deuda.</p>
-              <p class="hint">La deuda asociada quedara asignada a {{ selectedInstallmentParticipantLabel() }}.</p>
+              <p class="hint">La deuda asociada quedará asignada a {{ selectedInstallmentParticipantLabel() }}.</p>
               @if (installmentFinancingDifference() > 0) {
                 <p class="hint">
                   La diferencia corresponde a intereses o costos financieros:
-                  {{ installmentFinancingDifference() | currency: 'COP':'symbol-narrow':'1.0-0' }}.
+                  {{ installmentFinancingDifference() | money }}.
                 </p>
               }
             </div>
@@ -298,7 +302,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
         <form class="panel form-grid duplicate-expense-form" [efScrollIntoView]="duplicatingExpense()" [formGroup]="duplicateExpenseForm" (ngSubmit)="saveDuplicateExpense()">
           <h2>Duplicar gasto</h2>
           @if (duplicatingExpense(); as expense) {
-            <p class="form-note">Origen: {{ expense.description }} - {{ expense.expenseDate }}</p>
+            <p class="form-note">Origen: {{ expense.description }} - {{ expense.expenseDate | dateEs }}</p>
           }
           @if (duplicateExpenseError(); as error) {
             <p class="form-error">{{ error }}</p>
@@ -321,7 +325,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
             </select>
           </label>
           <label class="field wide">
-            <span>Descripcion</span>
+            <span>Descripción</span>
             <input type="text" formControlName="description">
           </label>
           <div class="form-actions">
@@ -340,7 +344,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
       } @else {
         <nav class="pagination pagination-top" aria-label="Paginacion superior de gastos">
           <label class="page-size-field">
-            <span>Tamano pagina</span>
+            <span>Tamaño página</span>
             <select [value]="expensesStore.pagination().size" [disabled]="expensesStore.isLoading()" (change)="changePageSize($any($event.target).value)">
               @for (size of pageSizeOptions; track size) {
                 <option [value]="size" [selected]="expensesStore.pagination().size === size">{{ size }}</option>
@@ -351,7 +355,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
             <button type="button" [disabled]="!canGoPreviousPage() || expensesStore.isLoading()" (click)="goToPreviousPage()">
               Anterior
             </button>
-            <span>Pagina {{ currentPageNumber() }} de {{ totalPagesNumber() }}</span>
+            <span>Página {{ currentPageNumber() }} de {{ totalPagesNumber() }}</span>
             <span>{{ expensesStore.pagination().totalElements }} registros</span>
             <button type="button" [disabled]="!canGoNextPage() || expensesStore.isLoading()" (click)="goToNextPage()">
               Siguiente
@@ -364,9 +368,9 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
             <article class="expense-card" [class.cancelled]="expense.status === 'CANCELLED'">
               <div>
                 <h3>{{ expense.description }}</h3>
-                <p>{{ expense.expenseDate }} · {{ categoryName(expense.categoryId) }} · {{ paymentMethodName(expense.paymentMethodId) }}</p>
+                <p>{{ expense.expenseDate | dateEs }} · {{ categoryName(expense.categoryId) }} · {{ paymentMethodName(expense.paymentMethodId) }}</p>
               </div>
-              <strong>{{ expense.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+              <strong>{{ expense.amount | money }}</strong>
               @if (expense.status === 'ACTIVE') { <ef-fund-coverage [expenseId]="expense.id" /> }
               <div class="badges">
                 @if (showsFinancialState(expense)) {
@@ -389,7 +393,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
                 <div class="installment-state">
                   @if (expense.financialState !== 'NO_ACTIVE_OBLIGATION' && capitalProgress(expense); as progress) {
                     <p>
-                      Capital pendiente {{ progress.pending | currency: 'COP':'symbol-narrow':'1.0-0' }} de {{ progress.original | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                      Capital pendiente {{ progress.pending | money }} de {{ progress.original | money }}
                       · {{ progress.percent }}% amortizado
                     </p>
                   }
@@ -399,9 +403,9 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
                     <p>
                       Deuda cancelada: no hay obligación vigente.
                       @if (expense.installmentDebt; as debt) {
-                        Saldo histórico registrado: {{ debt.pendingCapital | currency: 'COP':'symbol-narrow':'1.0-0' }} (no es un monto por pagar).
+                        Saldo histórico registrado: {{ debt.pendingCapital | money }} (no es un monto por pagar).
                         @if (debt.amortizedCapital > 0) {
-                          Capital amortizado antes de cancelar: {{ debt.amortizedCapital | currency: 'COP':'symbol-narrow':'1.0-0' }}.
+                          Capital amortizado antes de cancelar: {{ debt.amortizedCapital | money }}.
                         }
                       }
                     </p>
@@ -433,7 +437,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
             <button type="button" [disabled]="!canGoPreviousPage() || expensesStore.isLoading()" (click)="goToPreviousPage()">
               Anterior
             </button>
-            <span>Pagina {{ currentPageNumber() }} de {{ totalPagesNumber() }}</span>
+            <span>Página {{ currentPageNumber() }} de {{ totalPagesNumber() }}</span>
             <span>{{ expensesStore.pagination().totalElements }} registros</span>
             <button type="button" [disabled]="!canGoNextPage() || expensesStore.isLoading()" (click)="goToNextPage()">
               Siguiente
@@ -450,7 +454,7 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
             @if (visibleCancelledCount() > 0) {
               <p class="hint">Incluye {{ visibleCancelledCount() }} gasto(s) cancelado(s) de esta página.</p>
             }
-            <strong class="modal-total">{{ visiblePageTotal() | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+            <strong class="modal-total">{{ visiblePageTotal() | money }}</strong>
             <div class="form-actions">
               <button type="button" (click)="closeTotalModal()">Cerrar</button>
             </div>
@@ -461,6 +465,8 @@ import { FundCoverageComponent } from '../funds/fund-coverage.component';
   `
 })
 export class ExpensesPageComponent implements OnInit {
+  private readonly inFlight = new Set<string>();
+  private readonly dialog = inject(DialogService);
   protected readonly expensesStore = inject(ExpensesStore);
   protected readonly accountStore = inject(AccountStore);
   protected readonly enumLabel = enumLabel;
@@ -922,12 +928,21 @@ export class ExpensesPageComponent implements OnInit {
       return;
     }
 
-    if (!this.canMutateExpense(expense) || !globalThis.confirm(`Cancelar gasto "${expense.description}"?`)) {
+    if (!this.canMutateExpense(expense)) {
       return;
     }
 
-    this.blockedActionMessage.set(null);
-    this.expensesStore.cancelExpense(this.accountId(), expense.id).pipe(take(1)).subscribe({ error: () => undefined });
+    const accountId = this.accountId();
+    const inFlightKey = `cancelExpense:${expense.id}`;
+
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Cancelar este gasto?', message: expense.description, confirmLabel: 'Cancelar gasto', cancelLabel: 'Volver', destructive: true }), () => this.accountId() === accountId && this.canMutateExpense(expense)).then((proceed) => {
+      if (!proceed) {
+        return;
+      }
+
+      this.blockedActionMessage.set(null);
+      this.expensesStore.cancelExpense(accountId, expense.id).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
+    });
   }
 
   goToCreditCardClosing(): void {
@@ -995,7 +1010,7 @@ export class ExpensesPageComponent implements OnInit {
 
   categoryName(categoryId: number): string {
     const category = this.expenseCategories().find((item) => item.id === categoryId);
-    return category?.path || category?.name || `Categoria ${categoryId}`;
+    return category?.path || category?.name || `Categoría ${categoryId}`;
   }
 
   paymentMethodName(paymentMethodId: number): string {
@@ -1021,27 +1036,27 @@ export class ExpensesPageComponent implements OnInit {
     }
 
     const messages: Record<string, string> = {
-      EXPENSE_CATEGORY_NOT_FOUND: 'La categoria no existe.',
-      EXPENSE_CATEGORY_INACTIVE: 'La categoria esta inactiva.',
-      EXPENSE_CATEGORY_INVALID_TYPE: 'La categoria debe ser de tipo EXPENSE.',
-      EXPENSE_PAYMENT_METHOD_NOT_FOUND: 'El medio de pago no existe.',
-      EXPENSE_PAYMENT_METHOD_INACTIVE: 'El medio de pago esta inactivo.',
-      EXPENSE_AMOUNT_INVALID: 'El monto debe ser mayor que cero.',
+      EXPENSE_CATEGORY_NOT_FOUND: 'La categoría no existe.',
+      EXPENSE_CATEGORY_INACTIVE: COMMON_ERROR_TEXT.EXPENSE_CATEGORY_INACTIVE,
+      EXPENSE_CATEGORY_INVALID_TYPE: COMMON_ERROR_TEXT.EXPENSE_CATEGORY_INVALID_TYPE,
+      EXPENSE_PAYMENT_METHOD_NOT_FOUND: COMMON_ERROR_TEXT.EXPENSE_PAYMENT_METHOD_NOT_FOUND,
+      EXPENSE_PAYMENT_METHOD_INACTIVE: COMMON_ERROR_TEXT.EXPENSE_PAYMENT_METHOD_INACTIVE,
+      EXPENSE_AMOUNT_INVALID: COMMON_ERROR_TEXT.EXPENSE_AMOUNT_INVALID,
       EXPENSE_DUPLICATE_NOT_ALLOWED: 'Solo se pueden duplicar gastos simples activos.',
-      EXPENSE_NOT_FOUND: 'No se encontro el gasto origen.',
+      EXPENSE_NOT_FOUND: 'No se encontró el gasto origen.',
       EXPENSE_UPDATE_NOT_ALLOWED: 'No se puede actualizar este gasto.',
-      ACCOUNT_NOT_ACTIVE: 'La cuenta no permite modificar gastos.',
-      INSTALLMENT_FINANCED_TOTAL_INVALID: 'El total financiado no puede ser menor al valor original del gasto.',
+      ACCOUNT_NOT_ACTIVE: COMMON_ERROR_TEXT.ACCOUNT_NOT_ACTIVE_EXPENSES,
+      INSTALLMENT_FINANCED_TOTAL_INVALID: COMMON_ERROR_TEXT.INSTALLMENT_FINANCED_TOTAL_INVALID,
       INSTALLMENT_EXPENSE_UPDATE_NOT_ALLOWED: 'Los gastos en cuotas no se actualizan desde esta pantalla.',
       INSTALLMENT_EXPENSE_CANCEL_NOT_ALLOWED: 'Los gastos en cuotas no se cancelan desde esta pantalla.',
       EXPENSE_DEBT_PAYMENT_UPDATE_NOT_ALLOWED: 'Este gasto fue generado por un pago de deuda y debe gestionarse desde la deuda asociada.',
       EXPENSE_DEBT_PAYMENT_CANCEL_NOT_ALLOWED: 'Este gasto fue generado por un pago de deuda y debe gestionarse desde la deuda asociada.',
       RECORD_REFERENCED_BY_FUND: RECORD_REFERENCED_BY_FUND_MESSAGE,
       RECORD_REFERENCED_BY_CARD: RECORD_REFERENCED_BY_CARD_MESSAGE,
-      VALIDATION_ERROR: 'Revisa los datos del formulario.'
+      VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM
     };
 
-    return messages[code] ?? fallback;
+    return messages[code] ?? serverMessageOrGeneric(code, fallback);
   }
 
   private loadCatalogs(): void {

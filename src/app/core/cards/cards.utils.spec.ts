@@ -1,19 +1,5 @@
-import {
-  BASIS_LEGEND,
-  OVERDUE_KIND_TEXTS,
-  amountText,
-  basisLabel,
-  canWriteCard,
-  cardLiabilityBasisLabel,
-  dateValueText,
-  directionOf,
-  minimumText,
-  movementErrors,
-  overdueKindText,
-  paymentApplicationLabel,
-  termsHints,
-  termsRuleText
-} from './cards.utils';
+import { BASIS_LEGEND, amountText, basisLabel, canWriteCard, cardLiabilityBasisLabel, dateValueText, directionOf, minimumText, movementErrors, overdueKindText, paymentApplicationLabel, termsHints, termsRuleText } from './cards.utils';
+import { OVERDUE_KIND_TEXTS } from '../../shared/labels/domains/cards.labels';
 
 describe('cards.utils (EF-11)', () => {
   it('labels every basis and keeps the legend', () => {

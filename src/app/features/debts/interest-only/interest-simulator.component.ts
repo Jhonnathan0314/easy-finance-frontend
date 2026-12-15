@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { take } from 'rxjs';
@@ -6,13 +5,14 @@ import { take } from 'rxjs';
 import { DebtsStore } from '../../../core/debts/debts.store';
 import { DebtResponseDto, InterestProjectionResponse } from '../../../shared/models';
 import { formatPercent, interestOnlyErrorMessage } from './interest-only.utils';
+import { MoneyPipe } from '../../../shared/format/format.pipes';
 
 
 /** EF-05: simulador «¿Y si abono…?». Solo lectura: nunca registra pagos ni cambia el saldo. */
 @Component({
   selector: 'ef-interest-simulator',
   standalone: true,
-  imports: [CurrencyPipe, ReactiveFormsModule],
+  imports: [MoneyPipe, ReactiveFormsModule],
   styles: `
     :host { display: block; }
     .sim { display: grid; gap: 0.75rem; border: 1px solid var(--color-border); border-radius: 8px; padding: 0.85rem; background: var(--color-bg); }
@@ -36,19 +36,19 @@ import { formatPercent, interestOnlyErrorMessage } from './interest-only.utils';
           <span>Abono extra a capital</span>
           <input type="number" min="0.01" step="0.01" [formControl]="extra" inputmode="decimal" aria-describedby="sim-hint">
         </label>
-        <button class="button btn-info" type="submit" [disabled]="loading()">{{ loading() ? 'Simulando…' : 'Simular' }}</button>
+        <button class="button btn-info" type="submit" [disabled]="loading()" [attr.aria-busy]="loading() ? 'true' : null">{{ loading() ? 'Simulando…' : 'Simular' }}</button>
       </form>
       @if (error(); as message) {
         <p class="form-error" role="alert">{{ message }}</p>
       }
       @if (result(); as r) {
         <dl class="sim-result" aria-label="Resultado de la simulación" aria-live="polite">
-          <div><dt>Saldo actual</dt><dd>{{ r.currentBalance | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
-          <div><dt>Interés mensual actual</dt><dd>{{ r.expectedInterest | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+          <div><dt>Saldo actual</dt><dd>{{ r.currentBalance | money }}</dd></div>
+          <div><dt>Interés mensual actual</dt><dd>{{ r.expectedInterest | money }}</dd></div>
           @if (r.balanceAfter !== null && r.balanceAfter !== undefined) {
-            <div><dt>Saldo resultante</dt><dd>{{ r.balanceAfter | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
-            <div><dt>Interés mensual resultante</dt><dd>{{ r.expectedInterestAfter | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
-            <div class="saving"><dt>Ahorro mensual</dt><dd>{{ r.monthlySaving | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+            <div><dt>Saldo resultante</dt><dd>{{ r.balanceAfter | money }}</dd></div>
+            <div><dt>Interés mensual resultante</dt><dd>{{ r.expectedInterestAfter | money }}</dd></div>
+            <div class="saving"><dt>Ahorro mensual</dt><dd>{{ r.monthlySaving | money }}</dd></div>
           }
         </dl>
         <p class="sim-note">Tasa mensual {{ rateText(r) }}. Estimación informativa; no se registró ningún movimiento.</p>

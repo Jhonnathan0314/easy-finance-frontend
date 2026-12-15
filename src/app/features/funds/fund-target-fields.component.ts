@@ -2,7 +2,8 @@ import { Component, DestroyRef, OnInit, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
-import { PRECISION_LABELS, todayBogota } from '../../core/funds/funds.utils';
+import { todayBogota } from '../../core/funds/funds.utils';
+import { PRECISION_LABELS } from '../../shared/labels/domains/funds.labels';
 
 export type TargetGroup = FormGroup<{
   targetAmount: FormControl<number | null>;

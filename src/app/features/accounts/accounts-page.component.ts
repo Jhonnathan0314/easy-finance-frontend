@@ -16,7 +16,7 @@ import { enumLabel } from '../../shared/ui/enum-labels';
     <section class="page-shell">
       <div class="page-header">
         <div>
-          <h1 class="page-title">Cuentas</h1>
+          <h1 class="page-title">Mis cuentas</h1>
           <p class="page-subtitle">Selecciona o crea la cuenta de trabajo.</p>
         </div>
         <button class="button" type="button" (click)="toggleCreateForm()">
@@ -40,15 +40,15 @@ import { enumLabel } from '../../shared/ui/enum-labels';
               <small>El nombre es requerido.</small>
             }
             @if (form.controls.name.touched && form.controls.name.hasError('maxlength')) {
-              <small>Maximo 120 caracteres.</small>
+              <small>Máximo 120 caracteres.</small>
             }
           </label>
 
           <label class="field">
-            <span>Descripcion</span>
+            <span>Descripción</span>
             <textarea rows="3" formControlName="description"></textarea>
             @if (form.controls.description.touched && form.controls.description.hasError('maxlength')) {
-              <small>Maximo 500 caracteres.</small>
+              <small>Máximo 500 caracteres.</small>
             }
           </label>
 
@@ -62,7 +62,7 @@ import { enumLabel } from '../../shared/ui/enum-labels';
         <div class="panel">Cargando cuentas...</div>
       } @else if (!accountStore.accounts().length) {
         <div class="panel empty-state">
-          <h2>Aun no tienes cuentas</h2>
+          <h2>Aún no tienes cuentas</h2>
           <p>Crea tu primera cuenta para comenzar a organizar tus finanzas.</p>
           <button class="button btn-success" type="button" (click)="openCreateForm()">Crear cuenta</button>
         </div>
@@ -74,7 +74,7 @@ import { enumLabel } from '../../shared/ui/enum-labels';
                 <h2>{{ account.name }}</h2>
                 <span class="status" [class.archived]="account.status === 'ARCHIVED'">{{ enumLabel(account.status) }}</span>
               </div>
-              <p>{{ account.description || 'Sin descripcion.' }}</p>
+              <p>{{ account.description || 'Sin descripción.' }}</p>
               <div class="meta">
                 <span>{{ enumLabel(account.currentUserRole) }}</span>
                 <span>ID {{ account.id }}</span>

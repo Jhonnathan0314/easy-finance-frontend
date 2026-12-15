@@ -14,12 +14,13 @@ import { LIQUIDITY_STYLES } from './liquidity-styles';
 import { LiquidityWarningsComponent } from './liquidity-warnings.component';
 import { OpeningBalanceFormComponent } from './opening-balance-form.component';
 import { ReconciliationComponent } from './reconciliation.component';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /** EF-08: vista de una cuenta financiera: saldo calculado, apertura, libro de movimientos y conciliación. */
 @Component({
   selector: 'ef-financial-account-detail',
   standalone: true,
-  imports: [RouterLink, LiquidityWarningsComponent, OpeningBalanceFormComponent, AccountLedgerComponent, ReconciliationComponent],
+  imports: [DateEsPipe, RouterLink, LiquidityWarningsComponent, OpeningBalanceFormComponent, AccountLedgerComponent, ReconciliationComponent],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="fad-title" data-testid="account-detail">
@@ -46,7 +47,7 @@ import { ReconciliationComponent } from './reconciliation.component';
             } @else {
               <dl class="summary">
                 <div class="figure"><dt>{{ fa.accountClass === 'LIABILITY' ? 'Deuda' : 'Saldo' }} al {{ b.asOf }}</dt><dd data-testid="balance-computed" [class.neg]="(b.computedBalance ?? 0) < 0">{{ money(b.computedBalance) }}</dd></div>
-                <div class="figure"><dt>Apertura (cierre del {{ b.balanceDate }})</dt><dd>{{ money(b.openingAmount) }}</dd></div>
+                <div class="figure"><dt>Apertura (cierre del {{ b.balanceDate | dateEs }})</dt><dd>{{ money(b.openingAmount) }}</dd></div>
                 @if (fa.accountClass === 'LIABILITY') {
                   <div class="figure"><dt>Compras con la tarjeta</dt><dd>{{ money(b.charges) }}</dd></div>
                   <div class="figure"><dt>Pagos de tarjeta</dt><dd>{{ money(b.payments) }}</dd></div>

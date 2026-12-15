@@ -6,25 +6,13 @@ import { catchError, of, switchMap, take } from 'rxjs';
 import { CardsApiService } from '../../core/cards/cards-api.service';
 import { cardErrorMessage, cardWarningText } from '../../core/cards/cards-errors';
 import { CardMovementKind, MovementView, RecordingMode } from '../../core/cards/cards.models';
-import {
-  ALL_KINDS,
-  CHARGE_KINDS,
-  DIRECTION_LABELS,
-  IdempotencyKeyHolder,
-  RECORDING_MODE_LABELS,
-  amountText,
-  directionOf,
-  economicClassCardLabel,
-  movementErrors,
-  movementKindLabel,
-  newStatementReasonValid,
-  remainingForExpense,
-  todayBogota
-} from '../../core/cards/cards.utils';
+import { ALL_KINDS, CHARGE_KINDS, IdempotencyKeyHolder, amountText, directionOf, economicClassCardLabel, movementErrors, movementKindLabel, newStatementReasonValid, remainingForExpense, todayBogota } from '../../core/cards/cards.utils';
+import { DIRECTION_LABELS, RECORDING_MODE_LABELS } from '../../shared/labels/domains/cards.labels';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
 import { ExpensesApiService } from '../../core/expenses/expenses-api.service';
 import { ExpenseResponseDto } from '../../shared/models';
 import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /**
  * EF-11: cargos y créditos de la tarjeta que NO están registrados como gasto (intereses, comisiones, seguros, impuestos, devoluciones, reversiones).
@@ -33,7 +21,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
 @Component({
   selector: 'ef-card-movements',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule],
+  imports: [DateEsPipe, ReactiveFormsModule, FormsModule],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="panel stack" aria-labelledby="movs-title" data-testid="card-movements">
@@ -53,7 +41,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
             <tbody>
               @for (m of movements(); track m.id) {
                 <tr [attr.data-testid]="'movement-' + m.id">
-                  <td>{{ m.movementDate }}</td>
+                  <td>{{ m.movementDate | dateEs }}</td>
                   <td>{{ kindLabel(m.kind) }} <span class="badge muted">{{ directionLabels[m.direction] }}</span>@if (m.reversedKind) { <small class="hint"> (revierte: {{ kindLabel(m.reversedKind) }})</small> }@if (m.expenseId) { <small class="hint"> gasto #{{ m.expenseId }}</small> }</td>
                   <td>{{ modeLabels[m.recordingMode] }}</td>
                   <td class="num" [class.neg]="m.direction === 'CREDIT'">{{ m.direction === 'CREDIT' ? '−' : '' }}{{ money(m.amount) }}</td>
@@ -114,7 +102,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
             <label class="field wide"><span>{{ kind() === 'REFUND' ? 'Gasto de origen de la devolución' : 'Gasto que se clasifica' }}</span>
               <select formControlName="expense" data-testid="movement-expense">
                 <option value="">Elige un gasto…</option>
-                @for (e of expenses(); track e.id) { <option [value]="e.id">{{ e.expenseDate }} · {{ e.description }} · {{ money(e.amount) }}</option> }
+                @for (e of expenses(); track e.id) { <option [value]="e.id">{{ e.expenseDate | dateEs }} · {{ e.description }} · {{ money(e.amount) }}</option> }
               </select>
             </label>
             @if (remaining(); as r) {
@@ -128,7 +116,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
           @for (e of formErrors(); track e) { <p class="hint wide" data-testid="movement-hint">{{ e }}</p> }
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="movement-error">{{ text }}</p> }
           @if (message(); as text) { <p class="success wide" role="status" data-testid="movement-success">{{ text }}</p> }
-          <div class="form-actions"><button class="button btn-success" type="submit" data-testid="movement-save" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Registrar movimiento' }}</button></div>
+          <div class="form-actions"><button class="button btn-success" type="submit" data-testid="movement-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar movimiento' }}</button></div>
         </form>
       } @else {
         <p class="hint" data-testid="movements-readonly">Solo el administrador o el titular de la tarjeta pueden registrar o anular movimientos.</p>

@@ -39,10 +39,10 @@ describe('InterestSimulatorComponent', () => {
 
     expect(api.getInterestProjection).toHaveBeenCalledWith(1, 5, 10000000);
     const content = text();
-    expect(content).toContain('$40,000,000');
-    expect(content).toContain('$400,000');
+    expect(content).toContain('$\u00a040.000.000');
+    expect(content).toContain('$\u00a0400.000');
     expect(content).toContain('Ahorro mensual');
-    expect(content).toContain('$100,000');
+    expect(content).toContain('$\u00a0100.000');
     expect(content).toContain('no se registró ningún movimiento');
     expect(content).not.toContain('liquidación');
     expect(content).not.toContain('cuotas');

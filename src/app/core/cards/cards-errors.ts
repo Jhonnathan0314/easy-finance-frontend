@@ -1,5 +1,7 @@
 import { GENERIC_ERROR_MESSAGE } from '../../features/debts/interest-only/interest-only-errors';
 import { apiErrorCode } from '../../features/debts/reconciliation/reconciliation-messages';
+import { CARD_WARNING_TEXTS, LINK_COUNT_LABELS } from '../../shared/labels/domains/cards.labels';
+import { COMMON_ERROR_TEXT } from '../errors/common-messages';
 
 /** 409 que Gastos y Liquidez deben traducir: un gasto referenciado por un movimiento de tarjeta no se edita ni se anula. */
 export const RECORD_REFERENCED_BY_CARD_MESSAGE =
@@ -9,13 +11,6 @@ export const TRANSFER_REFERENCED_BY_CARD_MESSAGE = 'No se puede anular esta tran
 export const LINK_REFERENCED_BY_CARD_MESSAGE =
   'No se puede cambiar el vínculo: hay cuotas, extractos o movimientos de tarjeta históricos asociados; anula o ajusta antes.';
 
-const LINK_COUNT_LABELS: ReadonlyArray<readonly [string, string]> = [
-  ['expenses', 'gastos'],
-  ['installmentDebts', 'deudas a cuotas'],
-  ['cardMovements', 'movimientos de tarjeta'],
-  ['statements', 'extractos'],
-  ['openingCompositions', 'composiciones de apertura']
-];
 
 /** Mensaje del 409 del vínculo medio de pago → cuenta financiera, con los conteos no nulos de `details[{field,message}]`. */
 export function linkReferencedMessage(error: unknown): string {
@@ -39,14 +34,14 @@ export function linkReferencedMessage(error: unknown): string {
 
 /** EF-11: textos en español por código estable (`{code,message}`). Nunca se muestra el texto en inglés del servidor. Cubre todos los 403/409/422 de docs/api/cards-ef11.md. */
 export const CARD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  VALIDATION_ERROR: 'Revisa los datos del formulario: hay campos vacíos o con un formato no válido.',
-  MALFORMED_JSON: 'La solicitud no se pudo interpretar. Recarga la pantalla e inténtalo de nuevo.',
-  UNAUTHORIZED: 'Tu sesión expiró. Inicia sesión de nuevo.',
-  FORBIDDEN: 'No tienes permiso para realizar esta acción.',
+  VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM_FIELDS,
+  MALFORMED_JSON: COMMON_ERROR_TEXT.MALFORMED_JSON,
+  UNAUTHORIZED: COMMON_ERROR_TEXT.UNAUTHORIZED,
+  FORBIDDEN: COMMON_ERROR_TEXT.FORBIDDEN,
   ACCOUNT_NOT_ACTIVE: 'La cuenta no está activa (archivada), por eso no admite cambios. Solo puedes consultar la información.',
-  ACCOUNT_NOT_FOUND: 'La cuenta no existe o no tienes acceso a ella.',
+  ACCOUNT_NOT_FOUND: COMMON_ERROR_TEXT.ACCOUNT_NOT_FOUND,
   FINANCIAL_ACCOUNT_NOT_FOUND: 'La tarjeta no existe o no pertenece a esta cuenta.',
-  ASOF_IN_FUTURE: 'La fecha de consulta no puede ser futura.',
+  ASOF_IN_FUTURE: COMMON_ERROR_TEXT.ASOF_IN_FUTURE,
   ASOF_BEFORE_OPENING: 'La fecha de consulta es anterior a la apertura de la tarjeta: no hay cifras calculables.',
   DATE_RANGE_INVALID: 'El rango de fechas no es válido: la fecha inicial no puede ser posterior a la final.',
   PAGINATION_INVALID: 'La paginación no es válida. Actualiza la pantalla.',
@@ -69,7 +64,7 @@ export const CARD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   CARD_REVERSAL_KIND_REQUIRED: 'Una reversión de cargo exige indicar qué tipo de cargo revierte.',
   CARD_EXPENSE_INVALID: 'El gasto elegido no es válido: debe existir, ser un gasto activo de esta tarjeta.',
   CARD_REFUND_BEFORE_EXPENSE: 'La fecha de la devolución no puede ser anterior a la fecha del gasto de origen.',
-  ACCOUNT_NOT_INITIALIZED: 'La tarjeta aún no tiene saldo de apertura. Regístralo en Liquidez primero.',
+  ACCOUNT_NOT_INITIALIZED: 'La tarjeta aún no tiene saldo de apertura. Regístralo en Cuentas financieras primero.',
   // 409
   CARD_REFUND_EXCEEDS_EXPENSE: 'La devolución supera lo que queda del gasto de origen (importe efectivo menos devoluciones ya registradas).',
   CARD_CLASSIFICATION_EXCEEDS_EXPENSE: 'La reclasificación supera el importe que queda del gasto (sumando lo que ya clasifican otros movimientos).',
@@ -79,9 +74,9 @@ export const CARD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'No se puede anular este pago porque uno o más retiros de un fondo lo referencian como pago de la tarjeta. Anula primero esos retiros en el fondo y vuelve a intentarlo.',
   TRANSFER_REFERENCED_BY_CARD: TRANSFER_REFERENCED_BY_CARD_MESSAGE,
   PAYMENT_METHOD_LINK_REFERENCED_BY_CARD: LINK_REFERENCED_BY_CARD_MESSAGE,
-  IDEMPOTENCY_KEY_REUSED: 'Esta solicitud ya se había enviado con datos distintos. Cierra el formulario, vuelve a abrirlo y repite la operación.',
-  IDEMPOTENCY_KEY_INVALID: 'No se pudo identificar la solicitud. Cierra el formulario y vuelve a intentarlo.',
-  IDEMPOTENCY_KEY_REQUIRED: 'No se pudo identificar la solicitud. Cierra el formulario y vuelve a intentarlo.',
+  IDEMPOTENCY_KEY_REUSED: COMMON_ERROR_TEXT.IDEMPOTENCY_KEY_REUSED,
+  IDEMPOTENCY_KEY_INVALID: COMMON_ERROR_TEXT.IDEMPOTENCY_KEY_INVALID,
+  IDEMPOTENCY_KEY_REQUIRED: COMMON_ERROR_TEXT.IDEMPOTENCY_KEY_REQUIRED,
   // 404
   STATEMENT_NOT_FOUND: 'El extracto no existe. Actualiza la pantalla.',
   CARD_MOVEMENT_NOT_FOUND: 'El movimiento de tarjeta no existe. Actualiza la pantalla.',
@@ -89,11 +84,11 @@ export const CARD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   RECONCILIATION_INVALID: 'La conciliación no es válida: revisa los importes explicados y las causas.',
   STATEMENT_STATUS_INVALID: 'El estado del filtro no es válido.',
   // aditivos de fondos (se muestran también desde Tarjetas)
-  FUND_CARD_ACCOUNT_INVALID: 'La tarjeta elegida para el fondo no es válida: debe ser una tarjeta de crédito activa de la cuenta.',
-  FUND_CARD_ACCOUNT_REQUIRED: 'El fondo no está vinculado a una tarjeta de crédito: vincúlalo primero para registrar un retiro que financia el pago de la tarjeta.',
+  FUND_CARD_ACCOUNT_INVALID: COMMON_ERROR_TEXT.FUND_CARD_ACCOUNT_INVALID,
+  FUND_CARD_ACCOUNT_REQUIRED: COMMON_ERROR_TEXT.FUND_CARD_ACCOUNT_REQUIRED,
   FUND_TRANSFER_DESTINATION_MISMATCH: 'El destino del pago no es la tarjeta de crédito a la que está vinculado el fondo.',
   FUND_REFERENCE_EXCEEDS_RECORD: 'El retiro supera lo que queda del pago de la tarjeta referenciado, sumando lo que ya cubren otros retiros de fondos.',
-  FUND_CARD_ACCOUNT_REFERENCED: 'No puedes cambiar ni quitar la tarjeta del fondo mientras existan retiros activos que referencian un pago de esa tarjeta. Anula primero esos retiros.',
+  FUND_CARD_ACCOUNT_REFERENCED: COMMON_ERROR_TEXT.FUND_CARD_ACCOUNT_REFERENCED,
   // cierre de tarjeta legado
   CLOSING_OVERLAPS_STATEMENT: 'El rango del cierre se cruza con un extracto declarado de la tarjeta.'
 };
@@ -174,27 +169,6 @@ export function isCardsPath(path: string | undefined | null): boolean {
   return /\/(card-accounts|cards)(\/|\?|$)/.test(path ?? '');
 }
 
-/** Textos de las advertencias (avisos de datos y limitaciones) de tarjetas. Ninguno afirma mora bancaria ni calcula intereses. */
-export const CARD_WARNING_TEXTS: Readonly<Record<string, string>> = {
-  CARD_TERMS_MISSING: 'No hay condiciones declaradas: no se pueden estimar fechas de corte y pago ni el cupo. Solo se muestran extractos declarados y cifras calculadas.',
-  CARD_OPENING_COMPOSITION_MISSING: 'Falta la composición de apertura: el capital de las compras a cuotas podría contarse dos veces. Decláralo para separar capital de cuotas y saldo revolvente.',
-  CARD_OPENING_MISMATCH: 'La apertura de la tarjeta en Liquidez debería ser el saldo revolvente de la composición y difiere. No se ajusta nada automáticamente.',
-  INSTALLMENT_CAPITAL_EXCEEDS_DECLARED_TOTAL: 'El capital de cuotas supera el total declarado de la apertura: revisa las deudas ligadas a la tarjeta o su medio de pago.',
-  INACTIVE_CARD_WITH_BALANCE: 'Tarjeta inactiva con deuda residual: sigue contando en el pasivo, la posición y las obligaciones.',
-  STATEMENT_COMPONENTS_INCONSISTENT: 'Los componentes declarados no suman el total del extracto. No se rechaza (manda el banco): revisa si digitaste bien algún componente.',
-  STATEMENT_BEFORE_OPENING: 'El extracto empieza antes de la apertura de la tarjeta: es un extracto declarado de solo lectura y no se puede conciliar.',
-  STATEMENT_CANCELLED: 'El extracto está anulado.',
-  OVER_LIMIT: 'El utilizado estimado supera el cupo declarado.',
-  TRANSITION_BILLING_PERIOD: 'Período de transición: cambió el día de corte, por eso este período no dura un mes completo.',
-  SHORT_BILLING_PERIOD: 'Período de facturación corto (menos de 20 días).',
-  LONG_BILLING_PERIOD: 'Período de facturación largo (más de 35 días).',
-  CUT_DATE_DIFFERS_FROM_RULE: 'El corte declarado difiere del que da la regla de condiciones (informativo; prevalece la fecha declarada).',
-  UNCLASSIFIED_CARD_CREDIT: 'Crédito de tarjeta sin clasificar: baja la deuda sin ser ingreso ni consumo.',
-  CARD_CHARGE_CLASSIFICATION_PENDING: 'Cargo sin clasificar con precisión: se trata como consumo no financiero hasta que lo reclasifiques.',
-  ACCOUNT_NOT_INITIALIZED: 'La tarjeta no tiene saldo de apertura: no se puede calcular nada.',
-  CLOSING_OVERLAPS_STATEMENT: 'El rango de este cierre se cruza con un extracto declarado. El cierre solo cambia el estado de pago de los gastos: no crea pagos ni modifica la deuda de la tarjeta.',
-  UNASSIGNED_MOVEMENTS: 'Hay movimientos sin cuenta financiera asignada.'
-};
 
 /** Nunca devuelve el texto en inglés del servidor: solo el mapeo por código. */
 export function cardWarningText(warning: { code: string; message?: string | null } | string): string {

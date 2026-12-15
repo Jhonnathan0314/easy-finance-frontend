@@ -32,7 +32,7 @@ describe('OpeningBalanceFormComponent (EF-08)', () => {
   it('shows the current opening and warns that a new one replaces it', () => {
     setup({}, { balanceDate: '2026-12-14', amount: 1_000_000 });
     expect(q('opening-current')?.textContent).toContain('1.000.000');
-    expect(q('opening-current')?.textContent).toContain('2026-12-14');
+    expect(q('opening-current')?.textContent).toContain('14/12/2026');
     expect(fixture.nativeElement.textContent).toContain('obsoletas');
   });
 

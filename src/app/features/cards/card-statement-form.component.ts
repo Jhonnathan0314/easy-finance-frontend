@@ -62,7 +62,7 @@ const COMPONENT_FIELDS = [
       @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="st-error">{{ text }}</p> }
       @for (w of warnings(); track w) { <p class="notice wide" [attr.data-testid]="'st-warning-' + w">{{ warningText(w) }}</p> }
       <div class="form-actions">
-        <button class="button btn-success" type="submit" data-testid="st-save" [disabled]="form.invalid || saving()">{{ saving() ? 'Guardando…' : replacing() ? 'Reemplazar extracto' : 'Declarar extracto' }}</button>
+        <button class="button btn-success" type="submit" data-testid="st-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : replacing() ? 'Reemplazar extracto' : 'Declarar extracto' }}</button>
         <button class="button" type="button" data-testid="st-cancel" (click)="closed.emit()">Cerrar</button>
       </div>
     </form>

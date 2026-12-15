@@ -7,6 +7,7 @@ import { fundErrorMessage } from '../../core/funds/funds-errors';
 import { FundExpenseCoverageView } from '../../core/funds/funds.models';
 import { copText } from '../../core/funds/funds.utils';
 import { AccountStore } from '../../core/state/account.store';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /**
  * EF-10: indicador «cubierto por fondo» de un gasto, solo lectura y bajo demanda (no consulta nada hasta que se pide). El gasto no cambia:
@@ -15,7 +16,7 @@ import { AccountStore } from '../../core/state/account.store';
 @Component({
   selector: 'ef-fund-coverage',
   standalone: true,
-  imports: [RouterLink],
+  imports: [DateEsPipe, RouterLink],
   styles: `
     :host { display: block; grid-column: 1 / -1; font-size: 0.85rem; }
     p, ul { margin: 0.25rem 0 0; }
@@ -25,7 +26,7 @@ import { AccountStore } from '../../core/state/account.store';
   `,
   template: `
     @if (!data() && !error()) {
-      <button type="button" class="button secondary" data-testid="coverage-load" [disabled]="loading()" (click)="load()">{{ loading() ? 'Consultando…' : 'Ver cobertura por fondos' }}</button>
+      <button type="button" class="button secondary" data-testid="coverage-load" [disabled]="loading()" (click)="load()" [attr.aria-busy]="loading() ? 'true' : null">{{ loading() ? 'Consultando…' : 'Ver cobertura por fondos' }}</button>
     }
     @if (error(); as text) { <p class="error" role="alert" data-testid="coverage-error">{{ text }}</p> }
     @if (data(); as c) {
@@ -35,7 +36,7 @@ import { AccountStore } from '../../core/state/account.store';
           @if (c.funds.length) {
             <ul>
               @for (l of c.funds; track l.movementId) {
-                <li><a [routerLink]="['/app/accounts', accountId(), 'funds', l.fundId]">{{ l.fundName }}</a>: {{ money(l.amount) }} ({{ l.movementDate }})</li>
+                <li><a [routerLink]="['/app/accounts', accountId(), 'funds', l.fundId]">{{ l.fundName }}</a>: {{ money(l.amount) }} ({{ l.movementDate | dateEs }})</li>
               }
             </ul>
           }

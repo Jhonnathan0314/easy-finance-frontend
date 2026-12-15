@@ -1,21 +1,6 @@
 import { PeriodSelection } from '../../shared/models';
-import {
-  ECONOMIC_CLASS_OPTIONS,
-  FLOWS_ERROR_MESSAGES,
-  LIMITATION_TEXTS,
-  STRUCTURAL_WARNING_TEXTS,
-  bridgeLabel,
-  completenessLabel,
-  dataWarningText,
-  economicClassLabel,
-  flowsErrorMessage,
-  flowsRange,
-  isComplete,
-  isFlowsPath,
-  limitationDetail,
-  limitationText,
-  structuralWarningText
-} from './financial-flows.utils';
+import { ECONOMIC_CLASS_OPTIONS, FLOWS_ERROR_MESSAGES, bridgeLabel, completenessLabel, dataWarningText, economicClassLabel, flowsErrorMessage, flowsRange, isComplete, isFlowsPath, limitationDetail, limitationText, structuralWarningText } from './financial-flows.utils';
+import { LIMITATION_TEXTS, STRUCTURAL_WARNING_TEXTS } from '../../shared/labels/domains/financial-flows.labels';
 
 describe('financial-flows.utils (EF-09)', () => {
   it('has Spanish text for every documented limitation and structural code', () => {

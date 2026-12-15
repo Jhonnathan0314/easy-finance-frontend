@@ -151,14 +151,14 @@ describe('ReconcileExpenseDialogComponent (EF-03)', () => {
     fixture.detectChanges();
     let text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Impacto provisional');
-    expect(text).not.toContain('Impacto por periodo');
+    expect(text).not.toContain('Impacto por período');
     expect(text).not.toContain('Salida de caja conciliada');
 
     component.chooseTreatment('PAYMENT_ONLY');
     fixture.detectChanges();
     text = fixture.nativeElement.textContent as string;
     expect(text).not.toContain('Impacto provisional');
-    expect(text).toContain('Impacto por periodo');
+    expect(text).toContain('Impacto por período');
     expect(text).toContain('Salida de caja conciliada');
   }));
 
@@ -221,11 +221,11 @@ describe('ReconcileExpenseDialogComponent (EF-03)', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('2026-06 (periodo del pago)');
-    expect(text).toContain('2026-07 (periodo del gasto)');
+    expect(text).toContain('2026-06 (período del pago)');
+    expect(text).toContain('2026-07 (período del gasto)');
     expect(text).toContain('Rango completo');
-    expect(text).toContain('el 2026-06-28');
-    expect(text).toContain('el 2026-07-02');
+    expect(text).toContain('el 28/06/2026');
+    expect(text).toContain('el 02/07/2026');
   }));
 
   it('re-requests the preview and discards confirmations when the treatment changes', fakeAsync(() => {
@@ -524,7 +524,7 @@ describe('ReconcileExpenseDialogComponent (EF-03)', () => {
       expect(text).toContain('Registraste este gasto por');
       expect(text).toContain('Registraste este pago de deuda por');
       expect(text).toContain('La diferencia es');
-      expect(text).toContain('$191');
+      expect(text).toContain('$\u00a0191');
       expect(text).toContain('Qué representa esa diferencia');
     }));
 
@@ -540,7 +540,7 @@ describe('ReconcileExpenseDialogComponent (EF-03)', () => {
       expect(text).toContain('Dinero contabilizado');
       expect(text).toContain('Antes');
       expect(text).toContain('Después');
-      expect(text).toContain('Mejora de tu flujo neto: $1,699,633');
+      expect(text).toContain('Mejora de tu flujo neto: $\u00a01.699.633');
       expect(text).toContain('El saldo y los intereses de la deuda no cambian.');
       expect(text).toContain('Tu presupuesto no cambia.');
     }));

@@ -1,6 +1,9 @@
 import { GENERIC_ERROR_MESSAGE } from '../../features/debts/interest-only/interest-only-errors';
 import { apiErrorCode } from '../../features/debts/reconciliation/reconciliation-messages';
 import { copText } from '../liquidity/liquidity.utils';
+import { formatDate } from '../../shared/format/format';
+import { FUND_WARNING_TEXTS } from '../../shared/labels/domains/funds.labels';
+import { COMMON_ERROR_TEXT } from '../errors/common-messages';
 
 /** Mensajes de los bloqueos 409 que otras pantallas (gastos, transferencias) deben traducir. */
 export const RECORD_REFERENCED_BY_FUND_MESSAGE =
@@ -10,12 +13,12 @@ export const TRANSFER_REFERENCED_BY_FUND_MESSAGE =
 
 /** EF-10: textos en español por código estable (`{code,message,details}`). Nunca se muestra el texto en inglés del servidor. */
 export const FUND_ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  VALIDATION_ERROR: 'Revisa los datos del formulario: hay campos vacíos o con un formato no válido.',
-  MALFORMED_JSON: 'La solicitud no se pudo interpretar. Recarga la pantalla e inténtalo de nuevo.',
-  UNAUTHORIZED: 'Tu sesión expiró. Inicia sesión de nuevo.',
-  ACCOUNT_NOT_ACTIVE: 'La cuenta no está activa, por eso no admite cambios. Solo puedes consultar la información.',
-  ACCOUNT_NOT_FOUND: 'La cuenta no existe o no tienes acceso a ella.',
-  FORBIDDEN: 'No tienes permiso para realizar esta acción.',
+  VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM_FIELDS,
+  MALFORMED_JSON: COMMON_ERROR_TEXT.MALFORMED_JSON,
+  UNAUTHORIZED: COMMON_ERROR_TEXT.UNAUTHORIZED,
+  ACCOUNT_NOT_ACTIVE: COMMON_ERROR_TEXT.ACCOUNT_NOT_ACTIVE_READ_ONLY,
+  ACCOUNT_NOT_FOUND: COMMON_ERROR_TEXT.ACCOUNT_NOT_FOUND,
+  FORBIDDEN: COMMON_ERROR_TEXT.FORBIDDEN,
   // 422
   FUND_BALANCE_INSUFFICIENT: 'El saldo del fondo quedaría negativo y un fondo nunca puede tener saldo negativo.',
   FUND_MOVEMENT_DATE_INVALID: 'La fecha del movimiento debe ser una fecha exacta que no sea futura.',
@@ -28,8 +31,8 @@ export const FUND_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   FUND_TRANSFER_DESTINATION_MISMATCH: 'El destino de la transferencia no es la cuenta financiera donde el fondo guarda el dinero.',
   FUND_REFERENCE_EXCEEDS_RECORD: 'El importe supera lo que queda disponible del gasto o de la transferencia referenciada, sumando lo que ya cubren otros movimientos de fondos.',
   FUND_REFERENCE_RECORD_UNAVAILABLE: 'El gasto o la transferencia referenciada no existe en esta cuenta o ya no está activa.',
-  FUND_CARD_ACCOUNT_INVALID: 'La tarjeta elegida para el fondo no es válida: debe ser una tarjeta de crédito activa de la cuenta.',
-  FUND_CARD_ACCOUNT_REQUIRED: 'El fondo no está vinculado a una tarjeta de crédito: vincúlalo primero para registrar un retiro que financia el pago de la tarjeta.',
+  FUND_CARD_ACCOUNT_INVALID: COMMON_ERROR_TEXT.FUND_CARD_ACCOUNT_INVALID,
+  FUND_CARD_ACCOUNT_REQUIRED: COMMON_ERROR_TEXT.FUND_CARD_ACCOUNT_REQUIRED,
   FUND_OPENING_EXISTS: 'El fondo ya tiene un saldo inicial declarado. Solo se admite uno por fondo; anúlalo o reemplázalo.',
   FUND_TARGET_INVALID: 'El objetivo no es válido: revisa el monto, la fecha (RECURRING exige monto esperado, meses y fecha) y la precisión.',
   FUND_OWNER_INVALID: 'El titular debe ser un participante activo de la cuenta (obligatorio en fondos individuales, ausente en familiares).',
@@ -40,24 +43,24 @@ export const FUND_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   FUND_NAME_INVALID: 'El nombre del fondo es obligatorio (hasta 120 caracteres).',
   FUND_CANCEL_REASON_REQUIRED: 'Escribe el motivo de la anulación (5 a 500 caracteres).',
   FUND_VERSION_REQUIRED: 'No se pudo identificar la versión del fondo. Actualiza la pantalla.',
-  IDEMPOTENCY_KEY_INVALID: 'No se pudo identificar la solicitud. Cierra el formulario y vuelve a intentarlo.',
-  ASOF_IN_FUTURE: 'La fecha de consulta no puede ser futura.',
-  PERIOD_TYPE_INVALID: 'El tipo de período no es válido.',
+  IDEMPOTENCY_KEY_INVALID: COMMON_ERROR_TEXT.IDEMPOTENCY_KEY_INVALID,
+  ASOF_IN_FUTURE: COMMON_ERROR_TEXT.ASOF_IN_FUTURE,
+  PERIOD_TYPE_INVALID: COMMON_ERROR_TEXT.PERIOD_TYPE_INVALID,
   // 403
   FUND_OPERATION_NOT_ALLOWED: 'No tienes permiso para esta operación en este fondo. Como miembro operas tus fondos individuales y, en los familiares, solo puedes aportar y anular o reemplazar tus propios aportes.',
   FUND_FINANCIAL_ACCOUNT_NOT_ALLOWED: 'La cuenta financiera del fondo (o de la transferencia) no es tuya: solo su titular o el administrador pueden operarla.',
   // 404
   FUND_NOT_FOUND: 'El fondo no existe o no tienes acceso a él.',
   FUND_MOVEMENT_NOT_FOUND: 'El movimiento no existe. Actualiza la pantalla.',
-  EXPENSE_NOT_FOUND: 'El gasto no existe en esta cuenta.',
+  EXPENSE_NOT_FOUND: COMMON_ERROR_TEXT.EXPENSE_NOT_FOUND,
   // 409
-  IDEMPOTENCY_KEY_REUSED: 'Esta solicitud ya se había enviado con datos distintos. Cierra el formulario, vuelve a abrirlo y repite la operación.',
+  IDEMPOTENCY_KEY_REUSED: COMMON_ERROR_TEXT.IDEMPOTENCY_KEY_REUSED,
   FUND_NAME_EXISTS: 'Ya existe un fondo con ese nombre. Elige otro.',
   FUND_VERSION_CONFLICT: 'Otra persona modificó este fondo mientras lo editabas. Recargamos los datos más recientes: revisa y vuelve a aplicar tu cambio.',
   FUND_MOVEMENT_NOT_ACTIVE: 'El movimiento ya está anulado o fue reemplazado. Actualiza la pantalla.',
   RECORD_REFERENCED_BY_FUND: RECORD_REFERENCED_BY_FUND_MESSAGE,
   TRANSFER_REFERENCED_BY_FUND: TRANSFER_REFERENCED_BY_FUND_MESSAGE,
-  FUND_CARD_ACCOUNT_REFERENCED: 'No puedes cambiar ni quitar la tarjeta del fondo mientras existan retiros activos que referencian un pago de esa tarjeta. Anula primero esos retiros.',
+  FUND_CARD_ACCOUNT_REFERENCED: COMMON_ERROR_TEXT.FUND_CARD_ACCOUNT_REFERENCED,
   RECORD_REFERENCED_BY_CARD:
     'No se puede editar ni anular este gasto porque un movimiento de tarjeta lo referencia. Anula primero ese movimiento en Tarjetas.'
 };
@@ -121,7 +124,7 @@ export function negativeBalanceMessage(error: unknown): string {
   const parts = [FUND_ERROR_MESSAGES['FUND_BALANCE_INSUFFICIENT']];
 
   if (date) {
-    parts.push(`Desde el ${date} el fondo no alcanzaría${resulting ? ` (ese día quedaría en ${resulting})` : ''}.`);
+    parts.push(`Desde el ${formatDate(date)} el fondo no alcanzaría${resulting ? ` (ese día quedaría en ${resulting})` : ''}.`);
   }
   if (final) {
     parts.push(`El saldo final del fondo quedaría en ${final}.`);
@@ -159,15 +162,6 @@ export function isFundsPath(path: string | undefined | null): boolean {
   return /\/(funds|fund-coverage)(\/|\?|$)/.test(path ?? '');
 }
 
-/** Textos de las advertencias de datos de fondos. */
-export const FUND_WARNING_TEXTS: Readonly<Record<string, string>> = {
-  RESERVE_RELEASED_BY_CLOSE:
-    'Fondo cerrado con saldo: su dinero dejó de estar reservado y cuenta como libre. El saldo y los movimientos se conservan; si reabres el fondo, la reserva se restaura.',
-  OVER_RESERVED:
-    'Sobre-reserva: lo reservado en fondos supera el dinero líquido. No se bloquea ni se ajusta nada; puede que parte del dinero se haya gastado sin pasar por el fondo.',
-  FUND_REFERENCE_EXCEEDS_RECORD: 'Las utilizaciones o aportes que referencian un gasto o una transferencia suman más que el importe del registro. Los datos no se modificaron; revísalos.',
-  FUND_REFERENCE_RECORD_UNAVAILABLE: 'Un movimiento del fondo referencia un gasto o una transferencia que ya no está activa. Los datos no se modificaron; revísalos.'
-};
 
 export function fundWarningText(warning: { code: string; message?: string | null; details?: Record<string, unknown> | null }): string {
   const base = FUND_WARNING_TEXTS[warning.code] ?? 'Aviso de datos del fondo.';

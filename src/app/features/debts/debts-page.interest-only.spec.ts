@@ -116,7 +116,7 @@ describe('DebtsPageComponent EF-05 (interest only)', () => {
 
       component.startCreateDebt();
       fixture.detectChanges();
-      expect(text(fixture)).toContain('Numero de cuotas');
+      expect(text(fixture)).toContain('Número de cuotas');
       expect(text(fixture)).toContain('Capital original');
       expect(text(fixture)).not.toContain('Tasa mensual (%)');
 
@@ -148,7 +148,7 @@ describe('DebtsPageComponent EF-05 (interest only)', () => {
       expect(content).toContain('Fecha original del préstamo (opcional)');
       expect(content).toContain('Fecha del desembolso inicial');
       expect(content).toContain('Sin plazo fijo');
-      expect(content).not.toContain('Numero de cuotas');
+      expect(content).not.toContain('Número de cuotas');
       expect(content).not.toContain('Valor cuota');
       expect(content).not.toContain('Total programado');
     });
@@ -242,10 +242,10 @@ describe('DebtsPageComponent EF-05 (interest only)', () => {
       expect(content).toContain('Capital pendiente');
       expect(content).toContain('Tasa mensual 1,00 %');
       expect(content).toContain('Interés mensual estimado');
-      expect(content).toContain('$500,000');
+      expect(content).toContain('$\u00a0500.000');
       expect(content).toContain('(informativo; no genera movimientos)');
       expect(content).toContain('Intereses pagados');
-      expect(content).toContain('$6,100,000');
+      expect(content).toContain('$\u00a06.100.000');
       expect(content).toContain('Capital amortizado');
       expect(content).toContain('Capital total desembolsado');
       expect(content).toContain('Sin plazo fijo');
@@ -258,7 +258,7 @@ describe('DebtsPageComponent EF-05 (interest only)', () => {
     it('shows the due date instead of "Sin plazo fijo" when it exists', () => {
       const fixture = configure([{ ...interestOnlyDebt, endDate: '2027-12-31' }]);
 
-      expect(text(fixture)).toContain('Vence 2027-12-31');
+      expect(text(fixture)).toContain('Vence 31/12/2027');
       expect(text(fixture)).not.toContain('Sin plazo fijo');
     });
 
@@ -271,7 +271,7 @@ describe('DebtsPageComponent EF-05 (interest only)', () => {
       expect(content).toContain('12,00 %');
       expect(content).toContain('Tasa efectiva anual');
       expect(content).toContain('12,6825 %');
-      expect(content).toContain('Inicial $30,000,000 + ampliaciones $20,000,000');
+      expect(content).toContain('Inicial $\u00a030.000.000 + ampliaciones $\u00a020.000.000');
       expect(content).toContain('15 pagos');
       expect(content).toContain('Inicio del historial en el sistema');
       expect(content).toContain('Fecha operativa; no es la fecha del desembolso.');
@@ -295,8 +295,8 @@ describe('DebtsPageComponent EF-05 (interest only)', () => {
       const fixture = configure([{ ...interestOnlyDebt, interest: null, capital: null }]);
       openDetail(fixture);
 
-      expect(text(fixture)).toContain('Inicial $50,000,000 + ampliaciones $0');
-      expect(text(fixture)).toContain('$500,000');
+      expect(text(fixture)).toContain('Inicial $\u00a050.000.000 + ampliaciones $\u00a00');
+      expect(text(fixture)).toContain('$\u00a0500.000');
       expect(text(fixture)).not.toContain('Tasa nominal anual');
     });
 

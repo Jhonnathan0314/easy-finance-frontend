@@ -9,12 +9,13 @@ import { FinancialAccountView } from '../../core/liquidity/liquidity.models';
 import { LiquidityStore } from '../../core/liquidity/liquidity.store';
 import { IdempotencyKeyHolder, copText, todayBogota } from '../../core/liquidity/liquidity.utils';
 import { LIQUIDITY_STYLES } from './liquidity-styles';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /** EF-08: saldo de apertura de una cuenta financiera (ADMIN). El saldo se declara al CIERRE del día elegido. */
 @Component({
   selector: 'ef-opening-balance-form',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [DateEsPipe, ReactiveFormsModule],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="panel stack" aria-labelledby="ob-title" data-testid="opening-balance">
@@ -24,7 +25,7 @@ import { LIQUIDITY_STYLES } from './liquidity-styles';
         <strong>posteriores</strong> a esa fecha; los anteriores (o de ese mismo día) no cuentan y no se modifican.
       </p>
       @if (current(); as opening) {
-        <p data-testid="opening-current">Apertura vigente: <strong>{{ money(opening.amount) }}</strong> al cierre del <strong>{{ opening.balanceDate }}</strong>.</p>
+        <p data-testid="opening-current">Apertura vigente: <strong>{{ money(opening.amount) }}</strong> al cierre del <strong>{{ opening.balanceDate | dateEs }}</strong>.</p>
       } @else {
         <p class="notice" data-testid="opening-missing">Esta cuenta aún no tiene saldo de apertura (no inicializada): no se calcula su saldo hasta registrarlo.</p>
       }
@@ -49,7 +50,7 @@ import { LIQUIDITY_STYLES } from './liquidity-styles';
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="opening-error">{{ text }}</p> }
           @if (message(); as text) { <p class="success wide" role="status" data-testid="opening-success">{{ text }}</p> }
           <div class="form-actions">
-            <button class="button btn-success" type="submit" data-testid="opening-save" [disabled]="form.invalid || saving()">{{ saving() ? 'Guardando…' : 'Registrar apertura' }}</button>
+            <button class="button btn-success" type="submit" data-testid="opening-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar apertura' }}</button>
           </div>
         </form>
       } @else {

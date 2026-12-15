@@ -6,7 +6,8 @@ import { take } from 'rxjs';
 import { fundErrorMessage, isFundVersionConflict } from '../../core/funds/funds-errors';
 import { FundKind, FundScope, FundView } from '../../core/funds/funds.models';
 import { FundsStore } from '../../core/funds/funds.store';
-import { IdempotencyKeyHolder, KIND_LABELS, SCOPE_LABELS, buildTargetPayload, VIRTUAL_NOTICE } from '../../core/funds/funds.utils';
+import { IdempotencyKeyHolder, buildTargetPayload, VIRTUAL_NOTICE } from '../../core/funds/funds.utils';
+import { KIND_LABELS, SCOPE_LABELS } from '../../shared/labels/domains/funds.labels';
 import { AccountStore } from '../../core/state/account.store';
 import { TargetPayload } from '../../core/funds/funds.utils';
 import { FUNDS_STYLES } from './funds-styles';
@@ -62,7 +63,7 @@ import { FundTargetFieldsComponent, newTargetGroup } from './fund-target-fields.
             @for (a of store.cardAccounts(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
           </select>
         </label>
-        <p class="hint wide" data-testid="fund-card-note">Es informativo: el fondo sugiere cuánto reservar para el pago de la tarjeta. Pagar la tarjeta se registra en Liquidez y se descarga con un retiro del fondo; no se usa «Utilizar» con gastos de crédito.</p>
+        <p class="hint wide" data-testid="fund-card-note">Es informativo: el fondo sugiere cuánto reservar para el pago de la tarjeta. Pagar la tarjeta se registra en Cuentas financieras y se descarga con un retiro del fondo; no se usa «Utilizar» con gastos de crédito.</p>
       }
       <label class="field wide"><span>Notas (opcional)</span><input type="text" maxlength="1000" formControlName="notes" data-testid="fund-notes"></label>
       @if (fund() && hasTarget()) {
@@ -70,7 +71,7 @@ import { FundTargetFieldsComponent, newTargetGroup } from './fund-target-fields.
       }
       @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="fund-form-error">{{ text }}</p> }
       <div class="actions wide">
-        <button class="button btn-success" type="submit" data-testid="fund-save" [disabled]="saving()">{{ saving() ? 'Guardando…' : fund() ? 'Guardar cambios' : 'Crear fondo' }}</button>
+        <button class="button btn-success" type="submit" data-testid="fund-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : fund() ? 'Guardar cambios' : 'Crear fondo' }}</button>
         <button class="button secondary" type="button" data-testid="fund-cancel" (click)="cancelled.emit()">Cancelar</button>
       </div>
     </form>

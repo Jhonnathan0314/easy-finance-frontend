@@ -30,11 +30,11 @@ export function currentLink(history: LinkView[] | undefined): LinkView | null {
   template: `
     <section class="page-shell" aria-labelledby="fa-title" data-testid="financial-accounts-page">
       <header>
-        <h1 id="fa-title" class="page-title">Cuentas financieras</h1>
+        <h1 id="fa-title" class="page-title">Listado de cuentas financieras</h1>
         <p class="page-subtitle">Contenedores de dinero (efectivo, bancos, billeteras) y tarjetas de crédito como deuda. Cada una tiene un titular o es del hogar.</p>
       </header>
-      <nav class="actions" aria-label="Secciones de liquidez">
-        <a class="button secondary" routerLink="..">Volver a Liquidez</a>
+      <nav class="actions" aria-label="Secciones de cuentas financieras">
+        <a class="button secondary" routerLink="..">Volver a Cuentas financieras</a>
         <a class="button secondary" routerLink="../transfers">Transferencias</a>
       </nav>
 

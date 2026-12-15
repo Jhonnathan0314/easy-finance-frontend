@@ -1,5 +1,6 @@
 import { GENERIC_ERROR_MESSAGE } from '../../features/debts/interest-only/interest-only-errors';
 import { apiErrorCode } from '../../features/debts/reconciliation/reconciliation-messages';
+import { COMMON_ERROR_TEXT } from '../errors/common-messages';
 
 /** Mensajes de los bloqueos 409 que Gastos e Ingresos deben traducir. */
 export const RECORD_REFERENCED_BY_ASSET_MESSAGE =
@@ -7,12 +8,12 @@ export const RECORD_REFERENCED_BY_ASSET_MESSAGE =
 
 /** EF-12: textos en español por código estable (`{code,message}`). Nunca se muestra el texto en inglés del servidor. */
 export const ASSET_ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  VALIDATION_ERROR: 'Revisa los datos del formulario: hay campos vacíos o con un formato no válido.',
-  MALFORMED_JSON: 'La solicitud no se pudo interpretar. Recarga la pantalla e inténtalo de nuevo.',
-  UNAUTHORIZED: 'Tu sesión expiró. Inicia sesión de nuevo.',
-  ACCOUNT_NOT_ACTIVE: 'La cuenta no está activa, por eso no admite cambios. Solo puedes consultar la información.',
-  ACCOUNT_NOT_FOUND: 'La cuenta no existe o no tienes acceso a ella.',
-  FORBIDDEN: 'No tienes permiso para realizar esta acción.',
+  VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM_FIELDS,
+  MALFORMED_JSON: COMMON_ERROR_TEXT.MALFORMED_JSON,
+  UNAUTHORIZED: COMMON_ERROR_TEXT.UNAUTHORIZED,
+  ACCOUNT_NOT_ACTIVE: COMMON_ERROR_TEXT.ACCOUNT_NOT_ACTIVE_READ_ONLY,
+  ACCOUNT_NOT_FOUND: COMMON_ERROR_TEXT.ACCOUNT_NOT_FOUND,
+  FORBIDDEN: COMMON_ERROR_TEXT.FORBIDDEN,
   ASSET_OPERATION_NOT_ALLOWED: 'No tienes permiso para esta operación en este activo. Como miembro solo gestionas tus activos individuales.',
   // 404
   ASSET_NOT_FOUND: 'El activo no existe o no tienes acceso a él.',
@@ -21,7 +22,7 @@ export const ASSET_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ASSET_DEBT_LINK_NOT_FOUND: 'El vínculo con la deuda no existe. Actualiza la pantalla.',
   CAPITALIZATION_NOT_FOUND: 'La capitalización no existe. Actualiza la pantalla.',
   DISPOSAL_NOT_FOUND: 'La venta no existe. Actualiza la pantalla.',
-  EXPENSE_NOT_FOUND: 'El gasto no existe en esta cuenta.',
+  EXPENSE_NOT_FOUND: COMMON_ERROR_TEXT.EXPENSE_NOT_FOUND,
   INCOME_NOT_FOUND: 'El ingreso no existe en esta cuenta.',
   DEBT_NOT_FOUND: 'La deuda no existe en esta cuenta.',
   // 422
@@ -39,11 +40,11 @@ export const ASSET_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ASSET_NAME_INVALID: 'El nombre del activo es obligatorio (hasta 120 caracteres).',
   ASSET_DATE_INVALID: 'La fecha debe ser exacta y no futura.',
   ASSET_VERSION_REQUIRED: 'No se pudo identificar la versión del activo. Actualiza la pantalla.',
-  IDEMPOTENCY_KEY_INVALID: 'No se pudo identificar la solicitud. Cierra el formulario y vuelve a intentarlo.',
-  ASOF_IN_FUTURE: 'La fecha de consulta no puede ser futura.',
-  TO_IN_FUTURE: 'La fecha «hasta» no puede ser futura.',
+  IDEMPOTENCY_KEY_INVALID: COMMON_ERROR_TEXT.IDEMPOTENCY_KEY_INVALID,
+  ASOF_IN_FUTURE: COMMON_ERROR_TEXT.ASOF_IN_FUTURE,
+  TO_IN_FUTURE: COMMON_ERROR_TEXT.TO_IN_FUTURE,
   // 409
-  IDEMPOTENCY_KEY_REUSED: 'Esta solicitud ya se había enviado con datos distintos. Cierra el formulario, vuelve a abrirlo y repite la operación.',
+  IDEMPOTENCY_KEY_REUSED: COMMON_ERROR_TEXT.IDEMPOTENCY_KEY_REUSED,
   ASSET_VERSION_CONFLICT: 'Otra persona modificó este activo mientras lo editabas. Recargamos los datos más recientes: revisa y vuelve a aplicar tu cambio.',
   ASSET_VALUATION_DATE_DUPLICATED: 'Ya existe una valoración vigente para ese activo en esa fecha. Anúlala o reemplázala.',
   ASSET_HAS_ACTIVE_DISPOSAL: 'No se puede anular ni reemplazar este registro porque tiene fecha igual o anterior a una venta vigente. Anula primero la venta.',

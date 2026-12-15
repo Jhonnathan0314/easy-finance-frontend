@@ -6,6 +6,8 @@ import { finalize, take } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { ApiErrorResponse } from '../../../shared/models';
+import { serverMessageOrGeneric } from '../../../core/errors/error-text';
+import { COMMON_ERROR_TEXT } from '../../../core/errors/common-messages';
 
 @Component({
   selector: 'ef-login-page',
@@ -17,7 +19,7 @@ import { ApiErrorResponse } from '../../../shared/models';
       <section class="auth-card">
         <div>
           <p class="eyebrow">Easy Finance</p>
-          <h1>Iniciar sesion</h1>
+          <h1>Iniciar sesión</h1>
         </div>
 
         <form class="form-grid" [formGroup]="form" (ngSubmit)="submit()">
@@ -36,7 +38,7 @@ import { ApiErrorResponse } from '../../../shared/models';
             <span>Password</span>
             <input type="password" autocomplete="current-password" formControlName="password">
             @if (form.controls.password.touched && form.controls.password.hasError('required')) {
-              <small>La contrasena es requerida.</small>
+              <small>La contraseña es requerida.</small>
             }
           </label>
 
@@ -93,13 +95,13 @@ function friendlyAuthError(error: ApiErrorResponse | null): string | null {
   }
 
   const messages: Record<string, string> = {
-    INVALID_CREDENTIALS: 'Email o contrasena incorrectos.',
-    INVALID_TOKEN: 'La sesion no es valida. Inicia sesion nuevamente.',
-    TOKEN_EXPIRED: 'La sesion expiro. Inicia sesion nuevamente.',
-    USER_BLOCKED: 'Tu usuario esta bloqueado. Contacta al administrador.',
-    USER_NOT_ACTIVE: 'Tu usuario no esta activo.',
-    PARTICIPANT_NOT_ACTIVE: 'Tu participante no esta activo.'
+    INVALID_CREDENTIALS: 'Email o contraseña incorrectos.',
+    INVALID_TOKEN: 'La sesión no es valida. Inicia sesión nuevamente.',
+    TOKEN_EXPIRED: 'La sesión expiro. Inicia sesión nuevamente.',
+    USER_BLOCKED: COMMON_ERROR_TEXT.USER_BLOCKED,
+    USER_NOT_ACTIVE: COMMON_ERROR_TEXT.USER_NOT_ACTIVE,
+    PARTICIPANT_NOT_ACTIVE: COMMON_ERROR_TEXT.PARTICIPANT_NOT_ACTIVE
   };
 
-  return messages[error.code] ?? error.message ?? 'No fue posible iniciar sesion.';
+  return messages[error.code] ?? serverMessageOrGeneric(error.code, error.message, 'No fue posible iniciar sesión.');
 }

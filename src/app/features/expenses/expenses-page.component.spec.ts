@@ -1,7 +1,8 @@
+import { DialogService } from '../../shared/dialog/dialog.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -272,7 +273,7 @@ describe('ExpensesPageComponent', () => {
   it('blocks write actions for archived accounts', () => {
     const fixture = configure({ archived: true });
 
-    expect(fixture.nativeElement.textContent).toContain('La cuenta esta archivada');
+    expect(fixture.nativeElement.textContent).toContain('La cuenta está archivada');
     expect(fixture.nativeElement.textContent).not.toContain('Gasto simple');
     expect(fixture.nativeElement.textContent).not.toContain('Duplicar');
   });
@@ -282,7 +283,7 @@ describe('ExpensesPageComponent', () => {
     const text = fixture.nativeElement.textContent;
 
     expect(text).toContain('Lunch');
-    expect(text).toContain('2026-05-12');
+    expect(text).toContain('12/05/2026');
     expect(text).toContain('Food');
     expect(text).toContain('Cash');
     expect(text).toContain('Pagado');
@@ -461,8 +462,8 @@ describe('ExpensesPageComponent', () => {
     const fixture = configure();
     const searchInput = fixture.nativeElement.querySelector('input[formcontrolname="search"]') as HTMLInputElement | null;
 
-    expect(fixture.nativeElement.textContent).toContain('Buscar descripcion');
-    expect(searchInput?.placeholder).toBe('Buscar gasto por descripcion');
+    expect(fixture.nativeElement.textContent).toContain('Buscar descripción');
+    expect(searchInput?.placeholder).toBe('Buscar gasto por descripción');
   });
 
   it('shows expense type filter instead of status filter', () => {
@@ -507,7 +508,7 @@ describe('ExpensesPageComponent', () => {
   it('renders pagination metadata and disables previous on first page', () => {
     const fixture = configure({ pagination: { page: 0, size: 20, totalElements: 45, totalPages: 3 } });
 
-    expect(fixture.nativeElement.textContent).toContain('Pagina 1 de 3');
+    expect(fixture.nativeElement.textContent).toContain('Página 1 de 3');
     expect(fixture.nativeElement.textContent).toContain('45 registros');
     expect(findButton(fixture, 'Anterior')?.disabled).toBeTrue();
     expect(findButton(fixture, 'Siguiente')?.disabled).toBeFalse();
@@ -520,7 +521,7 @@ describe('ExpensesPageComponent', () => {
     expect(root.querySelector('nav[aria-label="Paginacion superior de gastos"]')).toBeTruthy();
     expect(root.querySelector('nav[aria-label="Paginacion inferior de gastos"]')).toBeTruthy();
     expect(root.querySelectorAll('.pagination-actions').length).toBe(2);
-    expect(root.textContent).toContain('Tamano pagina');
+    expect(root.textContent).toContain('Tamaño página');
   });
 
   it('renders page size selector with the current size selected', () => {
@@ -728,15 +729,40 @@ describe('ExpensesPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Solo se pueden duplicar gastos simples activos.');
   });
 
-  it('asks for confirmation before cancelling', () => {
-    spyOn(window, 'confirm').and.returnValue(true);
+  it('asks for confirmation before cancelling', async () => {
     const fixture = configure();
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
     const store = TestBed.inject(ExpensesStore) as jasmine.SpyObj<ExpensesStore>;
 
     fixture.componentInstance.cancelExpense(ownExpense);
 
-    expect(window.confirm).toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(TestBed.inject(DialogService).confirm).toHaveBeenCalled();
     expect(store.cancelExpense).toHaveBeenCalledWith(1, 1);
+  });
+
+  it('does not cancel when the confirmation dialog is dismissed', async () => {
+    const fixture = configure();
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(false);
+    const store = TestBed.inject(ExpensesStore) as jasmine.SpyObj<ExpensesStore>;
+
+    fixture.componentInstance.cancelExpense(ownExpense);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.cancelExpense).not.toHaveBeenCalled();
+  });
+
+  it('sends a single cancel request while the first one is still in flight', async () => {
+    const fixture = configure();
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
+    const store = TestBed.inject(ExpensesStore) as jasmine.SpyObj<ExpensesStore>;
+    store.cancelExpense.and.returnValue(new Subject<never>());
+
+    fixture.componentInstance.cancelExpense(ownExpense);
+    fixture.componentInstance.cancelExpense(ownExpense);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.cancelExpense).toHaveBeenCalledTimes(1);
   });
 
   describe('debt payment origin', () => {
@@ -808,15 +834,16 @@ describe('ExpensesPageComponent', () => {
       );
     });
 
-    it('blocks a direct cancelExpense call on a debt payment expense with a clear message', () => {
-      spyOn(window, 'confirm');
+    it('blocks a direct cancelExpense call on a debt payment expense with a clear message', async () => {
       const fixture = configure();
+      spyOn(TestBed.inject(DialogService), 'confirm');
       const component = fixture.componentInstance;
       const store = TestBed.inject(ExpensesStore) as jasmine.SpyObj<ExpensesStore>;
 
       component.cancelExpense(debtPaymentExpense);
 
-      expect(window.confirm).not.toHaveBeenCalled();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(TestBed.inject(DialogService).confirm).not.toHaveBeenCalled();
       expect(store.cancelExpense).not.toHaveBeenCalled();
       expect(component.blockedActionMessage()).toBe(
         'Este gasto fue generado por un pago de deuda y debe gestionarse desde la deuda asociada.'
@@ -992,7 +1019,7 @@ describe('ExpensesPageComponent', () => {
       const component = configure().componentInstance;
 
       expect(component.friendlyError('RECORD_REFERENCED_BY_FUND', 'English')).toContain('utilización');
-      expect(component.friendlyError('EXPENSE_NOT_FOUND', 'x')).toBe('No se encontro el gasto origen.');
+      expect(component.friendlyError('EXPENSE_NOT_FOUND', 'x')).toBe('No se encontró el gasto origen.');
     });
   });
 
@@ -1016,9 +1043,9 @@ describe('ExpensesPageComponent', () => {
 
     it('shows the derived state instead of the historic payment state for each state, with label, color class and capital line', () => {
       const cases: Array<[ExpenseResponseDto['financialState'], string, string, string]> = [
-        ['PENDING', 'Pendiente', '', 'Capital pendiente $1,000,000 de $1,000,000 · 0% amortizado'],
-        ['PARTIALLY_PAID', 'Parcialmente pagada', 'badge-debt-payment', 'Capital pendiente $600,000 de $1,000,000 · 40% amortizado'],
-        ['SETTLED', 'Liquidada', 'badge-state-settled', 'Capital pendiente $0 de $1,000,000 · 100% amortizado'],
+        ['PENDING', 'Pendiente', '', 'Capital pendiente $ 1.000.000 de $ 1.000.000 · 0% amortizado'],
+        ['PARTIALLY_PAID', 'Parcialmente pagada', 'badge-debt-payment', 'Capital pendiente $ 600.000 de $ 1.000.000 · 40% amortizado'],
+        ['SETTLED', 'Liquidada', 'badge-state-settled', 'Capital pendiente $ 0 de $ 1.000.000 · 100% amortizado'],
         ['NO_ACTIVE_OBLIGATION', 'Sin obligación vigente', 'badge-state-none', ''],
         ['REQUIRES_REVIEW', 'Requiere revisión', 'badge-state-review', '']
       ];
@@ -1127,11 +1154,11 @@ describe('ExpensesPageComponent', () => {
       const text = (i: number) => (card(fixture, i).querySelector('.installment-state')?.textContent ?? '').replace(/\s+/g, ' ');
 
       expect(text(0)).toContain('Deuda cancelada: no hay obligación vigente.');
-      expect(text(0)).toContain('Saldo histórico registrado: $700,000 (no es un monto por pagar).');
-      expect(text(0)).toContain('Capital amortizado antes de cancelar: $300,000.');
+      expect(text(0)).toContain('Saldo histórico registrado: $ 700.000 (no es un monto por pagar).');
+      expect(text(0)).toContain('Capital amortizado antes de cancelar: $ 300.000.');
       expect(text(0)).not.toContain('Capital pendiente');
       expect(text(0)).not.toContain('% amortizado');
-      expect(text(1)).toContain('Saldo histórico registrado: $700,000');
+      expect(text(1)).toContain('Saldo histórico registrado: $ 700.000');
       expect(text(1)).not.toContain('Capital amortizado antes de cancelar');
       expect(text(2)).toContain('Deuda cancelada: no hay obligación vigente.');
       expect(text(2)).not.toContain('Saldo histórico');
@@ -1155,7 +1182,7 @@ describe('ExpensesPageComponent', () => {
       expect(modal.querySelector('h2')?.textContent).toBe('Total de esta página');
       expect(modal.textContent).toContain('Suma de los 2 gastos visibles en esta página (no de todos los resultados filtrados).');
       expect(modal.textContent).toContain('Incluye 1 gasto(s) cancelado(s) de esta página.');
-      expect(modal.querySelector('.modal-total')?.textContent?.trim()).toBe('$2,400,000');
+      expect(modal.querySelector('.modal-total')?.textContent?.trim()).toBe('$\u00a02.400.000');
     });
 
     describe('independent filters (record state vs financial state)', () => {

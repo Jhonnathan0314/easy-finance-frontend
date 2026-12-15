@@ -35,7 +35,7 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
   template: `
     <section class="page-shell" aria-labelledby="rc-title">
       <header>
-        <p class="meta"><a routerLink="..">Volver a Por cobrar</a></p>
+        <p class="meta"><a routerLink="..">Volver a Cuentas por cobrar</a></p>
         <h1 id="rc-title" class="page-title">Nueva cuenta por cobrar</h1>
         <p class="page-subtitle">{{ notLiquidity }}</p>
       </header>
@@ -156,7 +156,7 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
             <p class="form-error" role="alert">{{ text }}</p>
           }
           <div class="actions">
-            <button class="button btn-success rc-save" type="submit" [disabled]="submitting()">{{ submitting() ? 'Creando…' : 'Crear cuenta por cobrar' }}</button>
+            <button class="button btn-success rc-save" type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Creando…' : 'Crear cuenta por cobrar' }}</button>
             <a class="button secondary" routerLink="..">Cancelar</a>
           </div>
         </form>

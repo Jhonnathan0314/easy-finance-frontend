@@ -157,8 +157,8 @@
 
 .filter-actions button[type='submit'] {
   border-color: var(--color-accent);
-  background: #2563eb;
-  color: #ffffff;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font-weight: 700;
 }
 
@@ -304,7 +304,7 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(0 0 0 / 45%);
+  background: var(--color-overlay);
   padding: 1rem;
   z-index: 100;
 }
