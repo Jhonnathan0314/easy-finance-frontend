@@ -201,6 +201,28 @@ describe('PeriodConfigPanelComponent (ciclo uniforme)', () => {
     expect(root().querySelector<HTMLButtonElement>('.pc-confirm .btn-success')?.disabled).toBeTrue();
   });
 
+  it('R1: with the apply disabled by the backend it explains it, disables the button and never writes, even when confirmApply is called directly', async () => {
+    setup('ACCOUNT_ADMIN');
+    showPreview(15, preview({ applyEnabled: false }));
+
+    expect(root().querySelector('[data-testid="apply-disabled"]')?.textContent).toContain('todavía no está habilitado');
+    expect(root().querySelector<HTMLButtonElement>('.pc-confirm .btn-success')?.disabled).toBeTrue();
+    expect(text()).toContain('Puedes ver sus efectos');
+
+    await component.confirmApply();
+
+    expect(asked).toBe(0);
+    httpTesting.expectNone(`${base}/period-config`);
+  });
+
+  it('R1: when the backend does not report the flag (or reports it enabled) the confirmation works as before and shows no notice', () => {
+    setup('ACCOUNT_ADMIN');
+    showPreview(15, preview({ applyEnabled: true }));
+
+    expect(root().querySelector('[data-testid="apply-disabled"]')).toBeNull();
+    expect(root().querySelector<HTMLButtonElement>('.pc-confirm .btn-success')?.disabled).toBeFalse();
+  });
+
   it('discards the preview when the day changes: a stale effect can never be confirmed', () => {
     setup('ACCOUNT_ADMIN');
     showPreview();
