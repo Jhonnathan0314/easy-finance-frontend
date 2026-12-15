@@ -241,7 +241,6 @@ canvas {
   border: 1px solid var(--color-border-strong);
   border-radius: 6px;
   background: var(--color-bg-panel);
-  color: var(--color-text);
   padding: 0.65rem 0.75rem;
 }
 
@@ -286,46 +285,41 @@ canvas {
   gap: 0.75rem;
 }
 
-.field {
+.ef-form .field {
   min-width: 0;
 }
 
-.field input:not([type='checkbox']):not([type='radio']),
-.field select,
-.field textarea {
+.ef-form .field input:not([type='checkbox']):not([type='radio']),
+.ef-form .field select,
+.ef-form .field textarea {
   min-width: 0;
   max-width: 100%;
 }
 
-.stack {
+.ef-stack {
   display: grid;
   gap: 0.75rem;
 }
 
-.stack > h2,
-.stack > h3,
-.stack > p,
-.stack > ul {
+.ef-stack > h2,
+.ef-stack > h3,
+.ef-stack > p,
+.ef-stack > ul {
   margin: 0;
 }
 
-.card-grid h2 {
+.ef-card-grid h2 {
   margin: 0 0 0.35rem;
   font-size: 1rem;
 }
 
-.table-wrap {
-  overflow-x: auto;
-}
-
-.card-grid {
+.ef-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 1rem;
 }
 
-.meta,
-.hint {
+.ef-meta {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: 0.9rem;
@@ -341,6 +335,7 @@ canvas {
 .ef-inline-form > input,
 .ef-inline-form > select {
   flex: 1 1 12rem;
+  color: var(--color-text);
   min-width: 0;
 }
 
