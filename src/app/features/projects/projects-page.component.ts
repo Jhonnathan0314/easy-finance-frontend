@@ -12,20 +12,20 @@ import { labelFor } from '../../shared/labels/labels';
   template: `
     <section class="page-shell" aria-labelledby="projects-title" data-testid="projects-page">
       <header><h1 id="projects-title" class="page-title">Proyectos</h1><p class="page-subtitle">Planifica presupuesto, gastos asignados y compromisos sin duplicar tu contabilidad.</p></header>
-      @if (message()) { <p class="success" role="status">{{ message() }}</p> }
-      <section class="panel stack" aria-label="Nuevo proyecto">
+      @if (message()) { <p class="ef-alert success" role="status">{{ message() }}</p> }
+      <section class="panel ef-section" aria-label="Nuevo proyecto">
         <h2>Nuevo proyecto</h2>
-        <form (submit)="create($event)" class="stack">
+        <form (submit)="create($event)" class="ef-form">
           <label class="field"><span>Nombre</span><input required name="name" data-testid="project-name"></label>
           <label class="field"><span>Descripción</span><input name="description"></label>
-          <div class="actions"><button class="button btn-success" type="submit" [disabled]="store.loading()">Crear proyecto</button></div>
+          <div class="ef-form-actions"><button class="button btn-success" type="submit" [disabled]="store.loading()">Crear proyecto</button></div>
         </form>
       </section>
-      @if (store.error()) { <p class="error" role="alert">No se pudieron cargar los proyectos. Intenta nuevamente.</p> }
+      @if (store.error()) { <p class="ef-alert error" role="alert">No se pudieron cargar los proyectos. Intenta nuevamente.</p> }
       @if (store.loading() && store.projects().length === 0) { <p class="meta">Cargando proyectos…</p> }
       @if (!store.loading() && !store.error() && store.projects().length === 0) { <section class="panel"><h2>Aún no hay proyectos</h2><p class="meta">Crea un proyecto para controlar su presupuesto sin crear gastos paralelos.</p></section> }
       @if (store.projects().length > 0) {
-        <div class="table-wrap"><table data-testid="projects-table"><thead><tr><th>Proyecto</th><th>Estado</th><th>Fechas</th><th class="num">Ejecutado</th><th class="num">Comprometido</th><th class="num">Saldo por comprometer</th></tr></thead>
+        <div class="ef-table-wrap"><table class="ef-table" data-testid="projects-table"><thead><tr><th>Proyecto</th><th>Estado</th><th>Fechas</th><th class="num">Ejecutado</th><th class="num">Comprometido</th><th class="num">Saldo por comprometer</th></tr></thead>
           <tbody>@for (p of store.projects(); track p.id) { <tr><th><a [routerLink]="[p.id]">{{ p.name }}</a></th><td>{{ labelFor('projectState', p.state) }}</td><td>{{ p.plannedStartDate || 'Sin información' }} → {{ p.plannedEndDate || 'Sin información' }}</td><td class="num">Sin información</td><td class="num">Sin información</td><td class="num">Sin información</td></tr>}</tbody>
         </table></div>
       }
