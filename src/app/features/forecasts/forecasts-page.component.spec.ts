@@ -34,4 +34,25 @@ describe('ForecastsPageComponent (CICLOS-01 F4)', () => {
     expect(text).toContain('la caja de entrada y la liquidez usan la fecha de recepción');
     expect(text).toContain('INCOME_BASIS=ASSIGNED');
   });
+
+  it('offers only the account cycle and the calendar month, with no retrospective mode or custom day, and asks without cycleStartDay', () => {
+    const get = jasmine.createSpy('get').and.returnValue(of(view));
+    TestBed.configureTestingModule({
+      imports: [ForecastsPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '1' } } } },
+        { provide: ForecastsApiService, useValue: { get } }
+      ]
+    });
+    const fixture = TestBed.createComponent(ForecastsPageComponent);
+    fixture.detectChanges();
+    const select = fixture.nativeElement.querySelector('select[name="periodType"]') as HTMLSelectElement;
+
+    expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual(['Ciclo vigente de la cuenta', 'Mes calendario (comparación)']);
+    expect(fixture.nativeElement.querySelector('input[name="cycleStartDay"]')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('retrospectivo');
+    expect(get).toHaveBeenCalledWith(1, jasmine.objectContaining({ periodType: 'FINANCIAL_CYCLE' }));
+    expect('cycleStartDay' in get.calls.mostRecent().args[1]).toBeFalse();
+  });
 });

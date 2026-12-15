@@ -789,6 +789,23 @@ describe('DashboardPageComponent', () => {
       expect(fixture.nativeElement.querySelector('.basis-note')?.textContent).toContain('Por fecha de recepción: ');
     });
 
+    it('always explains the partial-range rule on the assigned basis, even when both bases agree', () => {
+      const same = { received: 1, assigned: 1, difference: 0 };
+      const fixture = configure({ incomesByCategory: { ...incomesByCategory, incomeBasis: 'ASSIGNED', incomeBridge: same } });
+      clickTab(fixture, 'Gastos');
+
+      expect(fixture.nativeElement.querySelector('.basis-note')).toBeNull();
+      const rule = fixture.nativeElement.querySelector('[data-testid="income-basis-rule"]') as HTMLElement;
+      expect(rule.textContent).toContain('cuenta en la fecha de inicio de ese período');
+      expect(rule.textContent).toContain('no abarca períodos completos');
+    });
+
+    it('does not show the partial-range rule on the received basis', () => {
+      const fixture = configure({ persistedFilters: { from: '2026-05-01', to: '2026-05-31', groupBy: 'WEEK', incomeBasis: 'RECEIVED' } });
+      clickTab(fixture, 'Gastos');
+      expect(fixture.nativeElement.querySelector('[data-testid="income-basis-rule"]')).toBeNull();
+    });
+
     it('reloads with the chosen basis and restores the saved one', () => {
       const fixture = configure({ persistedFilters: { from: '2026-05-01', to: '2026-05-31', groupBy: 'WEEK', incomeBasis: 'RECEIVED' } });
       const store = TestBed.inject(AnalyticsStore) as unknown as { applyFilters: jasmine.Spy };

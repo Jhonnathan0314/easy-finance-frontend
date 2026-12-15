@@ -1,5 +1,7 @@
 export type ForecastScenario = 'BASE' | 'OPTIMISTIC' | 'CONSERVATIVE';
 export type ForecastPeriodType = 'CALENDAR_MONTH' | 'FINANCIAL_CYCLE' | 'RETROSPECTIVE_CYCLE';
+/** CICLOS-01 F4: las proyecciones se piden por el ciclo vigente de la cuenta o por mes calendario (comparación); sin modo retrospectivo ni día propio. */
+export type ForecastRequestPeriodType = 'CALENDAR_MONTH' | 'FINANCIAL_CYCLE';
 export interface ForecastAmount { value: number | null; certainty: 'CONFIRMED' | 'ESTIMATED' | 'UNKNOWN'; }
 export interface ForecastTotals { income: ForecastAmount; consumption: ForecastAmount; capital: ForecastAmount; interest: ForecastAmount; cashIn: ForecastAmount; cashOut: ForecastAmount; committed: ForecastAmount; budgetPlanned: ForecastAmount; executed: ForecastAmount; pendingBudget: ForecastAmount; operationalDeficit: ForecastAmount; liquidityDeficit: ForecastAmount; receivablesCapital: ForecastAmount; receivablesInterest: ForecastAmount; }
 export interface ForecastPeriod { label: string; start: string; end: string; confirmed: ForecastTotals; estimated: ForecastTotals; unknown: ForecastTotals; cashOpening: ForecastAmount; cashClosing: ForecastAmount; reserved: ForecastAmount; freeLiquidity: ForecastAmount; warnings: string[]; }

@@ -493,6 +493,11 @@ type AdvancedFilter =
                   <option value="RECEIVED">Fecha de recepción</option>
                 </select>
               </label>
+              @if (filtersForm.controls.incomeBasis.value === 'ASSIGNED') {
+                <p class="basis-rule" data-testid="income-basis-rule">
+                  Por período asignado, un ingreso con período asignado cuenta en la fecha de inicio de ese período. Si el rango no abarca períodos completos, puede no aparecer aunque se solape con su período.
+                </p>
+              }
               @if (bridgeNote(analyticsStore.incomesByCategory()?.incomeBridge); as note) {
                 <p class="basis-note" role="note">{{ note }}</p>
               }
