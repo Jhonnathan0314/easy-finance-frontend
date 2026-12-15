@@ -83,7 +83,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
       }
 
       @if (bulkSummary(); as summary) {
-        <div class="ef-alert success bulk-summary" role="status" data-testid="income-bulk-summary">
+        <div class="ef-alert success bulk-summary" [efScrollIntoView]="summary" role="status" data-testid="income-bulk-summary">
           <strong>{{ summary.updated }} {{ summary.updated === 1 ? 'ingreso actualizado' : 'ingresos actualizados' }} · {{ summary.totalAmount | money }}</strong>
           <ul class="ef-stack">
             @for (row of summary.byPeriod; track row.year + '-' + row.month) {
@@ -325,7 +325,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
           </div>
         }
         @if (periodPanel(); as panel) {
-          <form class="panel ef-form period-panel" [efScrollIntoView]="panel" (ngSubmit)="submitPeriodPanel()" aria-labelledby="income-period-panel-title" data-testid="income-period-panel">
+          <form class="panel ef-form period-panel" [efScrollIntoView]="panel" (submit)="$event.preventDefault(); submitPeriodPanel()" aria-labelledby="income-period-panel-title" data-testid="income-period-panel">
             <h2 id="income-period-panel-title">{{ panel.kind === 'bulk' ? 'Asignar período a ' + selectedCount() + (selectedCount() === 1 ? ' ingreso' : ' ingresos') : 'Cambiar período' }}</h2>
             @if (panel.kind === 'bulk') {
               <p class="ef-meta">Total seleccionado: {{ selectedTotal() | money }}. Se aplica a todos o a ninguno.</p>
@@ -365,9 +365,10 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                 <p>{{ (income.receivedDate ?? income.incomeDate) | dateEs }} - {{ categoryName(income.categoryId) }} - Participante {{ income.participantId }}</p>
                 @if (income.financialPeriod; as period) {
                   <p class="ef-meta period-line" data-testid="income-period-line">
-                    Período: {{ shortLabel(period) }}{{ period.source === 'AUTO' ? ' (automático)' : '' }}
                     @if (shiftOf(income); as shift) {
                       <span class="ef-badge warning period-chip" data-testid="income-period-chip">Período: {{ shortLabel(period) }} · {{ shift === 'ahead' ? 'adelantado' : 'atrasado' }}</span>
+                    } @else {
+                      Período: {{ shortLabel(period) }}{{ period.source === 'AUTO' ? ' (automático)' : '' }}
                     }
                   </p>
                 }

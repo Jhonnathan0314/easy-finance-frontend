@@ -988,6 +988,7 @@ describe('IncomePageComponent', () => {
       expect(chips).toEqual(['Período: Ene 2027 · adelantado', 'Período: Mar 2026 · atrasado']);
       expect(lines.length).toBe(4);
       expect(lines[2].textContent).toContain('Período: May 2026 (automático)');
+      expect(lines[0].textContent).not.toContain('(automático)');
     });
 
     it('sends basis RECEIVED from the "Ver por" filter and defaults to ASSIGNED', () => {
@@ -1013,9 +1014,12 @@ describe('IncomePageComponent', () => {
       expect(root.querySelector('[data-testid="income-period-panel"]')).not.toBeNull();
 
       fixture.componentInstance.panelKey.set('2026-8');
-      fixture.componentInstance.submitPeriodPanel();
+      const apply = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-testid="income-period-panel"] button')).find((b) => b.textContent?.includes('Aplicar período'));
+      apply?.click();
 
       expect(storeOf().assignPeriod).toHaveBeenCalledWith(1, 1, { mode: 'EXPLICIT', year: 2026, month: 8 });
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="income-period-panel"]')).toBeNull();
     });
 
     it('selects a page, shows count and total, and assigns the period in bulk with a per-period summary', () => {
