@@ -49,7 +49,7 @@ export function isModuleUnavailable(error: unknown): boolean {
   template: `
     <section class="page-shell" aria-labelledby="rp-title">
       <header>
-        <h1 id="rp-title" class="page-title">Por cobrar</h1>
+        <h1 id="rp-title" class="page-title">Cuentas por cobrar</h1>
         <p class="page-subtitle">Dinero que terceros te deben, con capital pendiente, recuperado e intereses cobrados por separado.</p>
       </header>
       <p class="notice rp-not-liquidity" role="note">{{ notLiquidity }}</p>
@@ -85,7 +85,7 @@ export function isModuleUnavailable(error: unknown): boolean {
             </dl>
             <p class="hint">Son saldos registrados: no son liquidez ni saldo bancario. Las anuladas se cuentan pero no suman a los saldos.</p>
             <details class="rp-period">
-              <summary>Movimientos del periodo ({{ summary.periodMovements.from }} a {{ summary.periodMovements.to }})</summary>
+              <summary>Movimientos del período ({{ summary.periodMovements.from }} a {{ summary.periodMovements.to }})</summary>
               <p class="hint">{{ cashNotice }}</p>
               @if (summary.periodMovements.months.length) {
                 <div class="table-wrap">
@@ -105,7 +105,7 @@ export function isModuleUnavailable(error: unknown): boolean {
                   </table>
                 </div>
               } @else {
-                <p class="meta">Sin movimientos con fecha en el periodo.</p>
+                <p class="meta">Sin movimientos con fecha en el período.</p>
               }
               <p class="hint">Aparte, sin mes asignado: solo año {{ summary.periodMovements.yearOnlyWithinRange.movementsCount }} · fechas parciales {{ summary.periodMovements.partialOverlapWithRange.movementsCount }} · sin fecha {{ summary.periodMovements.undated.movementsCount }} movimientos.</p>
             </details>

@@ -217,7 +217,7 @@
 
 .debt-card.selected {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 1px #2563eb;
+  box-shadow: 0 0 0 1px var(--color-focus-ring);
 }
 
 .debt-card h3,
@@ -466,7 +466,7 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(0 0 0 / 45%);
+  background: var(--color-overlay);
   padding: 1rem;
   z-index: 100;
 }
@@ -505,7 +505,7 @@ button:disabled {
 }
 
 .reclassify-summary dt {
-  color: var(--color-text-muted, inherit);
+  color: var(--color-text-secondary);
 }
 
 .reclassify-summary dd {

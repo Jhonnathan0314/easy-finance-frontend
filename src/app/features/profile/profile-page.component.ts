@@ -4,6 +4,7 @@ import { take } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { AuthStore } from '../../core/auth/auth.store';
+import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
 
 @Component({
   selector: 'ef-profile-page',
@@ -86,7 +87,7 @@ function friendlyProfileError(code: string | undefined, fallback: string | undef
 
   const messages: Record<string, string> = {
     FULL_NAME_REQUIRED: 'El nombre es requerido.',
-    VALIDATION_ERROR: 'Revisa los datos del formulario.'
+    VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM
   };
 
   return messages[code] ?? fallback ?? 'No fue posible actualizar el perfil.';

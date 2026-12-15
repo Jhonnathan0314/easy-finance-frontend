@@ -113,7 +113,7 @@ describe('FinancialFlowsPageComponent (EF-09)', () => {
     expect(q('notice-structural')?.textContent).toContain('patrimonio financiero');
   });
 
-  it('never declares limited coverage complete: PARTIAL lists limitations; COMPLETE shows the complete badge', () => {
+  it('never declares límited coverage complete: PARTIAL lists limitations; COMPLETE shows the complete badge', () => {
     setup((api) =>
       api.getFlows.and.returnValue(
         of(

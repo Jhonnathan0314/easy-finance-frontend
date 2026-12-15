@@ -181,8 +181,8 @@
 
 .filter-actions button[type='submit'] {
   border-color: var(--color-accent);
-  background: #2563eb;
-  color: #ffffff;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .filter-validation-message {
@@ -253,7 +253,7 @@
 
 .badges span {
   border-radius: 999px;
-  background: #ecfdf3;
+  background: var(--color-success-bg);
   color: var(--color-success-text);
   padding: 0.25rem 0.55rem;
   font-size: 0.8rem;
@@ -261,7 +261,7 @@
 }
 
 .badges span.cancelled {
-  background: #fef2f2;
+  background: var(--color-error-bg);
   color: var(--color-error-text);
 }
 

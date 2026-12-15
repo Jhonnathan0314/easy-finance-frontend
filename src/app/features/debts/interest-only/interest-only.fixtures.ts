@@ -7,7 +7,7 @@ export const interestOnlyDebt: DebtResponseDto = {
   participantId: 7,
   originExpenseId: null,
   sourceType: 'MANUAL',
-  name: 'Prestamo sintetico',
+  name: 'Préstamo sintetico',
   description: null,
   totalAmount: 50000000,
   totalCurrency: 'COP',

@@ -294,7 +294,7 @@ describe('FundDetailComponent (EF-10)', () => {
     fixture.componentInstance.confirmCancel(movement(), 'Aporte duplicado');
     fixture.detectChanges();
     expect(api.cancelMovement).toHaveBeenCalledWith(1, 1, 10, 'Aporte duplicado');
-    expect(fixture.componentInstance.cancelError()).toContain('2026-12-09');
+    expect(fixture.componentInstance.cancelError()).toContain('09/12/2026');
     expect(fixture.componentInstance.cancelError()).toContain('anular un aporte');
     api.cancelMovement.and.returnValue(of({ movement: movement({ status: 'CANCELLED' }), fund: fund({ balance: 0 }), replayed: false }));
     fixture.componentInstance.confirmCancel(movement(), 'Aporte duplicado');

@@ -1,7 +1,8 @@
+import { DialogService } from '../../shared/dialog/dialog.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -514,14 +515,14 @@ describe('DebtsPageComponent', () => {
     component.startPayment(debt);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).not.toContain('Categoria del gasto');
+    expect(fixture.nativeElement.textContent).not.toContain('Categoría del gasto');
 
     component.paymentForm.patchValue({ createExpense: true });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Categoria del gasto');
+    expect(fixture.nativeElement.textContent).toContain('Categoría del gasto');
     expect(fixture.nativeElement.textContent).toContain('Medio de pago del gasto');
-    expect(fixture.nativeElement.textContent).toContain('Descripcion del gasto');
+    expect(fixture.nativeElement.textContent).toContain('Descripción del gasto');
   });
 
   it('requires associated expense fields when checkbox is enabled', () => {
@@ -618,7 +619,7 @@ describe('DebtsPageComponent', () => {
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Cambiar tratamiento de caja');
-    expect(text).toContain('2026-05-12');
+    expect(text).toContain('12/05/2026');
     expect(text).toContain('Salida de caja');
     expect(text).toContain('no modifica el capital, los intereses ni el saldo pendiente');
     expect(component.reclassifyForm.controls.cashflowTreatment.value).toBe('ALREADY_WITHHELD');
@@ -732,7 +733,7 @@ describe('DebtsPageComponent', () => {
   it('blocks write actions when account is archived', () => {
     const fixture = configure({ archived: true });
 
-    expect(fixture.nativeElement.textContent).toContain('La cuenta esta archivada');
+    expect(fixture.nativeElement.textContent).toContain('La cuenta está archivada');
     expect(fixture.nativeElement.textContent).not.toContain('Crear deuda manual');
     expect(fixture.nativeElement.textContent).not.toContain('Registrar pago');
   });
@@ -761,27 +762,54 @@ describe('DebtsPageComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Cancelar');
   });
 
-  it('asks for confirmation before cancelling debt', () => {
-    spyOn(window, 'confirm').and.returnValue(true);
+  it('asks for confirmation before cancelling debt', async () => {
     const fixture = configure();
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
     const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
 
     fixture.componentInstance.cancelDebt(debt);
 
-    expect(window.confirm).toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(TestBed.inject(DialogService).confirm).toHaveBeenCalled();
     expect(store.cancelDebt).toHaveBeenCalledWith(1, 1);
   });
 
-  it('warns before cancelling an installment expense debt', () => {
+  it('does not cancel the debt when the confirmation is dismissed and is destructive', async () => {
+    const fixture = configure();
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(false);
+    const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
+
+    fixture.componentInstance.cancelDebt(debt);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(confirm.calls.first().args[0].destructive).toBeTrue();
+    expect(store.cancelDebt).not.toHaveBeenCalled();
+  });
+
+  it('sends a single cancel request while the first one is still in flight', async () => {
+    const fixture = configure();
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
+    const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
+    store.cancelDebt.and.returnValue(new Subject<never>());
+
+    fixture.componentInstance.cancelDebt(debt);
+    fixture.componentInstance.cancelDebt(debt);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.cancelDebt).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns before cancelling an installment expense debt', async () => {
     const installmentDebt: DebtResponseDto = { ...debt, sourceType: 'INSTALLMENT_EXPENSE', originExpenseId: 55 };
-    spyOn(window, 'confirm').and.returnValue(true);
     const fixture = configure({ debts: [installmentDebt] });
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
     const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
 
     fixture.componentInstance.cancelDebt(installmentDebt);
 
-    expect(window.confirm).toHaveBeenCalledWith(
-      'Esta deuda viene de un gasto en cuotas. Al cancelarla tambien se cancelara el gasto origen y sus impactos de presupuesto. Deseas continuar?'
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(TestBed.inject(DialogService).confirm).toHaveBeenCalledWith(
+      jasmine.objectContaining({ message: 'Esta deuda viene de un gasto en cuotas. Al cancelarla también se cancelará el gasto origen y sus impactos de presupuesto. ¿Deseas continuar?', destructive: true })
     );
     expect(store.cancelDebt).toHaveBeenCalledWith(1, 1);
   });
@@ -794,13 +822,14 @@ describe('DebtsPageComponent', () => {
     );
   });
 
-  it('refreshes selected debt after successful cancellation', () => {
-    spyOn(window, 'confirm').and.returnValue(true);
+  it('refreshes selected debt after successful cancellation', async () => {
     const fixture = configure({ selectedDebt: debt });
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
     const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
 
     fixture.componentInstance.cancelDebt(debt);
 
+    await new Promise((resolve) => setTimeout(resolve));
     expect(store.cancelDebt).toHaveBeenCalledWith(1, 1);
     expect(store.getDebt).toHaveBeenCalledWith(1, 1);
   });
@@ -875,7 +904,7 @@ describe('DebtsPageComponent', () => {
   it('shows empty state when there are no debts', () => {
     const fixture = configure({ debts: [] });
 
-    expect(fixture.nativeElement.textContent).toContain('Aun no tienes deudas');
+    expect(fixture.nativeElement.textContent).toContain('Aún no tienes deudas');
   });
 
   describe('opening a debt from a query param', () => {
@@ -1174,7 +1203,7 @@ describe('DebtsPageComponent', () => {
         component.setExpenseMode('CREATE');
         fixture.detectChanges();
         expect(component.paymentForm.controls.createExpense.value).toBeTrue();
-        expect(fixture.nativeElement.textContent).toContain('Categoria del gasto');
+        expect(fixture.nativeElement.textContent).toContain('Categoría del gasto');
         expect(radios(fixture).map((radio) => radio.checked)).toEqual([false, true, false]);
 
         component.setExpenseMode('LINK');
@@ -1261,7 +1290,7 @@ describe('DebtsPageComponent', () => {
       expect(component.friendlyError('DEBT_RECONCILED_CANCEL_NOT_ALLOWED', 'x')).toContain('Desvincule');
       expect(component.friendlyError('DEBT_PAYMENT_RECONCILED_CANCEL_NOT_ALLOWED', 'x')).toContain('Desvincule');
       expect(component.friendlyError('DEBT_PAYMENT_RECONCILED_CASHFLOW_TREATMENT_NOT_ALLOWED', 'x')).toContain('Desvincule');
-      expect(component.friendlyError('DEBT_ALREADY_PAID', 'x')).toBe('La deuda ya esta pagada.');
+      expect(component.friendlyError('DEBT_ALREADY_PAID', 'x')).toBe('La deuda ya está pagada.');
     });
   });
 });

@@ -33,7 +33,7 @@ import { FUNDS_STYLES } from './funds-styles';
       </header>
       <nav class="actions" aria-label="Secciones de fondos">
         <a class="button secondary" routerLink="..">Volver a Fondos</a>
-        <a class="button secondary" [routerLink]="['/app/accounts', accountId(), 'liquidity']">Liquidez</a>
+        <a class="button secondary" [routerLink]="['/app/accounts', accountId(), 'liquidity']">Cuentas financieras</a>
       </nav>
 
       <form class="panel toolbar" (submit)="$event.preventDefault(); load()" aria-label="Filtros de disponibilidad">
@@ -53,7 +53,7 @@ import { FUNDS_STYLES } from './funds-styles';
           </label>
         }
         <label class="field"><span>Saldo a (cierre del día)</span><input type="date" data-testid="asof-input" [max]="today" [value]="asOf()" (change)="asOf.set($any($event.target).value)"></label>
-        <button class="button btn-info" type="submit" data-testid="load-availability" [disabled]="loading()">{{ loading() ? 'Consultando…' : 'Consultar' }}</button>
+        <button class="button btn-info" type="submit" data-testid="load-availability" [disabled]="loading()" [attr.aria-busy]="loading() ? 'true' : null">{{ loading() ? 'Consultando…' : 'Consultar' }}</button>
       </form>
 
       @if (error(); as text) {

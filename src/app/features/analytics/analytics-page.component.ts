@@ -1,10 +1,14 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FinancialReportApiService, FinancialReportView } from '../../core/financial-report/financial-report-api.service';
+import { labelFor } from '../../shared/labels/labels';
+import { MoneyPipe } from '../../shared/format/format.pipes';
+import { warningFallback } from '../../core/errors/error-text';
 
 @Component({
   selector: 'ef-analytics-page',
   standalone: true,
+  imports: [MoneyPipe],
   template: `
     <section class="page-shell">
       <div>
@@ -22,23 +26,25 @@ import { FinancialReportApiService, FinancialReportView } from '../../core/finan
         <label>Categorías <select name="categoryScope" [value]="categoryScope()" (change)="categoryScope.set($any($event.target).value)"><option value="">Sin filtro</option><option value="LEAF">Hoja</option><option value="ROOT">Raíz</option><option value="TREE">Árbol</option></select></label>
         <label>ID categoría <input name="categoryId" type="number" min="1" [value]="categoryId()" (input)="categoryId.set($any($event.target).value)" placeholder="Opcional"></label>
         <label>ID participante <input name="participantId" type="number" min="1" [value]="participantId()" (input)="participantId.set($any($event.target).value)" placeholder="Opcional"></label>
-        <button class="button" type="submit" [disabled]="loading()">{{ loading() ? 'Consultando…' : 'Aplicar filtros' }}</button>
+        <button class="button" type="submit" [disabled]="loading()" [attr.aria-busy]="loading() ? 'true' : null">{{ loading() ? 'Consultando…' : 'Aplicar filtros' }}</button>
         <button class="button secondary" type="button" (click)="download()" [disabled]="loading()">Exportar XLSX</button>
       </form>
       @if (error()) { <div class="panel error-panel" role="alert">{{ error() }}</div> }
       @if (report(); as value) {
         <section class="panel" aria-label="Resumen financiero">
           <h2>Resumen</h2>
-          <p>Completitud: {{ value.completeness }} · Snapshot: REPEATABLE_READ</p>
-          <div class="summary-grid"><div><span>Consumo</span><strong>{{ value.economic.total.consumption.total ?? 'UNKNOWN' }}</strong></div><div><span>Posición financiera</span><strong>{{ value.position.financialNetPosition ?? 'UNKNOWN' }}</strong></div><div><span>Total patrimonio</span><strong>{{ value.position.totalNetWorth ?? 'UNKNOWN' }}</strong></div></div>
+          <p>Completitud: {{ labelFor('completeness', value.completeness) }}</p>
+          <div class="summary-grid"><div><span>Consumo</span><strong>{{ value.economic.total.consumption.total | money }}</strong></div><div><span>Posición financiera</span><strong>{{ value.position.financialNetPosition | money }}</strong></div><div><span>Total patrimonio</span><strong>{{ value.position.totalNetWorth | money }}</strong></div></div>
         </section>
-        @if (value.warnings.length) { <section class="panel" role="status"><h2>Advertencias</h2><ul>@for (warning of value.warnings; track warning.code) { <li>{{ warning.message }}</li> }</ul></section> }
-        <section class="panel"><h2>Secciones</h2>@for (entry of sectionEntries(value); track entry[0]) { <p><strong>{{ entry[0] }}</strong>: {{ entry[1].status }}{{ entry[1].reason ? ' — ' + entry[1].reason : '' }}</p> }</section>
+        @if (value.warnings.length) { <section class="panel" role="status"><h2>Advertencias</h2><ul>@for (warning of value.warnings; track warning.code) { <li>{{ warningText(warning) }}</li> }</ul></section> }
+        <section class="panel"><h2>Secciones</h2>@for (entry of sectionEntries(value); track entry[0]) { <p><strong>{{ labelFor('reportSection', entry[0]) }}</strong>: {{ labelFor('reportSectionStatus', entry[1].status) }}{{ entry[1].reason ? ' — ' + entry[1].reason : '' }}</p> }</section>
       }
     </section>
   `
 })
 export class AnalyticsPageComponent {
+  protected readonly labelFor = labelFor;
+  protected warningText(warning: { code: string; message?: string | null }): string { return warningFallback(warning.code, warning.message, 'Advertencia del reporte'); }
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(FinancialReportApiService);
   readonly accountId = computed(() => this.route.snapshot.paramMap.get('accountId'));

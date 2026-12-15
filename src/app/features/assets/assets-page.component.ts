@@ -26,7 +26,7 @@ import { ASSETS_STYLES } from './assets-styles';
         <p class="page-subtitle">Inmuebles, vehículos y otros bienes no financieros. Su valor es el de la última valoración que declaras, por tu participación.</p>
       </header>
       <nav class="actions" aria-label="Secciones de activos">
-        <a class="button secondary" [routerLink]="['/app/accounts', accountId(), 'net-worth']" data-testid="nav-net-worth">Patrimonio</a>
+        <a class="button secondary" [routerLink]="['/app/accounts', accountId(), 'net-worth']" data-testid="nav-net-worth">Patrimonio neto</a>
         @if (store.canCreateAny() && !creating()) { <button type="button" class="button btn-success" data-testid="create-asset" (click)="creating.set(true)">Crear activo</button> }
       </nav>
       <p class="info" role="note" data-testid="value-note">{{ valueNote }}</p>
@@ -82,8 +82,8 @@ import { ASSETS_STYLES } from './assets-styles';
                   <td class="num" data-testid="asset-value">{{ valueOf(a) }}@if ((a.investmentNotYetValued ?? 0) > 0) { <br><small class="hint" data-testid="not-yet-valued">Inversión aún no valorada: {{ money(a.investmentNotYetValued) }} (no incluida en el valor)</small> }</td>
                   <td>{{ age(a) }}@if (a.commercialValue?.stale) { <br><span class="badge warn" data-testid="stale-badge">Desactualizada</span> }</td>
                   <td class="num">{{ percent(a.ownershipPercent) }}</td>
-                  <td class="num">{{ a.linkedDebt ? money(a.linkedDebt.remainingAmount) : '—' }}@if (a.linkedDebt) { <br><small class="hint">{{ a.linkedDebt.name }}</small> }</td>
-                  <td class="num">{{ a.equity != null ? money(a.equity) : '—' }}</td>
+                  <td class="num">{{ a.linkedDebt ? money(a.linkedDebt.remainingAmount) : 'No aplica' }}@if (a.linkedDebt) { <br><small class="hint">{{ a.linkedDebt.name }}</small> }</td>
+                  <td class="num">{{ a.equity != null ? money(a.equity) : 'Sin información' }}</td>
                 </tr>
               }
             </tbody>

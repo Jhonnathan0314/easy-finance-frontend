@@ -28,7 +28,7 @@ export interface MultiSelectOption {
             <p class="multi-select-empty">Sin opciones.</p>
           }
           @if (selectedIds().length) {
-            <button type="button" class="multi-select-clear" (click)="clear()">Limpiar seleccion</button>
+            <button type="button" class="multi-select-clear" (click)="clear()">Limpiar selección</button>
           }
         </div>
       }

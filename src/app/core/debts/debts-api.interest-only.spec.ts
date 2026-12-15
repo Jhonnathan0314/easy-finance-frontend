@@ -22,7 +22,7 @@ describe('DebtsApiService EF-05', () => {
   it('creates an interest-only debt without installment fields', () => {
     service
       .createManualDebt(4, {
-        name: 'Prestamo',
+        name: 'Préstamo',
         totalAmount: 30000000,
         startDate: '2026-02-28',
         repaymentMode: 'INTEREST_ONLY',

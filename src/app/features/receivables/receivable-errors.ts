@@ -1,15 +1,16 @@
 import { FOREIGN_ACCOUNT_MESSAGE, GENERIC_ERROR_MESSAGE } from '../debts/interest-only/interest-only-errors';
 import { apiErrorCode } from '../debts/reconciliation/reconciliation-messages';
+import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
 
 /** EF-06: traducción por código estable (`ApiErrorResponse.code`). Nunca se muestra el texto en inglés del servidor. */
 export const RECEIVABLE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // 400 / 401 / 403 / 404
-  VALIDATION_ERROR: 'Revisa los datos del formulario: hay campos vacíos o con un formato no válido.',
-  MALFORMED_JSON: 'La solicitud no se pudo interpretar. Recarga la pantalla e inténtalo de nuevo.',
-  UNAUTHORIZED: 'Tu sesión expiró. Inicia sesión de nuevo.',
-  ACCOUNT_NOT_ACTIVE: 'La cuenta no está activa, por eso no admite cambios. Solo puedes consultar la información.',
-  ACCOUNT_NOT_FOUND: 'La cuenta no existe o no tienes acceso a ella.',
-  FORBIDDEN: 'No tienes permiso para realizar esta acción.',
+  VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM_FIELDS,
+  MALFORMED_JSON: COMMON_ERROR_TEXT.MALFORMED_JSON,
+  UNAUTHORIZED: COMMON_ERROR_TEXT.UNAUTHORIZED,
+  ACCOUNT_NOT_ACTIVE: COMMON_ERROR_TEXT.ACCOUNT_NOT_ACTIVE_READ_ONLY,
+  ACCOUNT_NOT_FOUND: COMMON_ERROR_TEXT.ACCOUNT_NOT_FOUND,
+  FORBIDDEN: COMMON_ERROR_TEXT.FORBIDDEN,
   RECEIVABLE_FINANCIAL_ACCOUNT_NOT_ALLOWED: FOREIGN_ACCOUNT_MESSAGE,
   RECEIVABLE_NOT_FOUND: 'La cuenta por cobrar no existe o no pertenece a esta cuenta. Vuelve al listado.',
   COUNTERPARTY_NOT_FOUND: 'El tercero no existe o no pertenece a esta cuenta.',
@@ -69,7 +70,7 @@ export const RECEIVABLE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   TERMS_EFFECTIVE_BEFORE_CURRENT: 'La vigencia no puede ser anterior a la de las condiciones vigentes.',
   TERMS_EFFECTIVE_DATE_FUTURE: 'La vigencia de las condiciones no puede ser futura.',
   REASON_REQUIRED: 'Escribe un motivo.',
-  IDEMPOTENCY_KEY_REQUIRED: 'No se pudo identificar la solicitud. Cierra el formulario y vuelve a intentarlo.',
+  IDEMPOTENCY_KEY_REQUIRED: COMMON_ERROR_TEXT.IDEMPOTENCY_KEY_REQUIRED,
   SUMMARY_RANGE_TOO_LARGE: 'El rango del resumen supera el máximo de 24 meses.',
   SUMMARY_RANGE_INVALID: 'El rango del resumen no es válido.',
   PRIOR_RECOVERY_EVIDENCE_REQUIRES_REPORTED_ORIGINAL: 'Para indicar la evidencia de recuperación previa, informa primero el capital original reportado.'

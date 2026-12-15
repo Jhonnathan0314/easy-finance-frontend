@@ -16,16 +16,17 @@ import { CardStatementsComponent } from './card-statements.component';
 import { CardTermsComponent } from './card-terms.component';
 import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
 import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.component';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /** EF-11: detalle de una tarjeta: magnitudes separadas, cupo, períodos, condiciones, apertura, extractos con conciliación y movimientos. */
 @Component({
   selector: 'ef-card-detail',
   standalone: true,
-  imports: [RouterLink, BasisBadgeComponent, CardLegendComponent, LiquidityWarningsComponent, CardPeriodsComponent, CardTermsComponent, CardOpeningComponent, CardStatementsComponent, CardMovementsComponent],
+  imports: [DateEsPipe, RouterLink, BasisBadgeComponent, CardLegendComponent, LiquidityWarningsComponent, CardPeriodsComponent, CardTermsComponent, CardOpeningComponent, CardStatementsComponent, CardMovementsComponent],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="card-detail-title" data-testid="card-detail">
-      <a [routerLink]="['/app/accounts', accountId(), 'cards']" class="meta">← Tarjetas</a>
+      <a [routerLink]="['/app/accounts', accountId(), 'cards']" class="meta">← Tarjetas de crédito</a>
       @if (error(); as text) {
         <p class="error" role="alert" data-testid="detail-error">{{ text }}</p>
       } @else if (summary(); as s) {
@@ -88,7 +89,7 @@ import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.comp
           }
           @if (s.declared; as d) {
             <p class="info" data-testid="declared-usage">
-              Declarado por el banco en el extracto #{{ d.statementId }} (corte {{ d.cutDate }}) <ef-basis basis="DECLARED" />: cupo {{ money(d.limit) }}, utilizado {{ money(d.used) }}, disponible {{ money(d.available) }}.
+              Declarado por el banco en el extracto #{{ d.statementId }} (corte {{ d.cutDate | dateEs }}) <ef-basis basis="DECLARED" />: cupo {{ money(d.limit) }}, utilizado {{ money(d.used) }}, disponible {{ money(d.available) }}.
               Se muestra aparte: no se mezcla con lo estimado.
             </p>
           }
@@ -96,7 +97,7 @@ import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.comp
 
         <section class="panel stack" aria-labelledby="pay-title" data-testid="payment-link">
           <h2 id="pay-title">Pagar el extracto</h2>
-          <p>El pago de la tarjeta se registra en Liquidez como una transferencia de tipo «Pago de tarjeta» hacia esta tarjeta; es la única fuente de caja y de reducción de la deuda. Desde Tarjetas no se crean pagos.</p>
+          <p>El pago de la tarjeta se registra en Cuentas financieras como una transferencia de tipo «Pago de tarjeta» hacia esta tarjeta; es la única fuente de caja y de reducción de la deuda. Desde Tarjetas de crédito no se crean pagos.</p>
           <a class="button btn-info" [routerLink]="['/app/accounts', accountId(), 'liquidity', 'transfers']" data-testid="payment-transfers-link">Ir a transferencias (pago de tarjeta)</a>
         </section>
 

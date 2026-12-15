@@ -1,4 +1,3 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, ElementRef, HostListener, Injector, OnDestroy, OnInit, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { take } from 'rxjs';
@@ -6,12 +5,13 @@ import { take } from 'rxjs';
 import { DebtsStore } from '../../../core/debts/debts.store';
 import { DebtPaymentReconciliation, DebtPaymentResponseDto, DebtResponseDto } from '../../../shared/models';
 import { apiErrorCode, apiErrorMessage, trapTabKey, treatmentShortLabel } from './reconciliation-messages';
+import { DateEsPipe, DateTimeEsPipe, MoneyPipe } from '../../../shared/format/format.pipes';
 
 /** Shows the current reconciliation of a payment (both records, differences, treatment) and allows unlinking it. */
 @Component({
   selector: 'ef-reconciliation-detail-dialog',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, FormsModule],
+  imports: [DateEsPipe, DateTimeEsPipe, MoneyPipe, FormsModule],
   styleUrl: './reconciliation-dialog.scss',
   template: `
     <div class="modal-backdrop" (click)="requestClose()">
@@ -29,23 +29,23 @@ import { apiErrorCode, apiErrorMessage, trapTabKey, treatmentShortLabel } from '
 
           @if (reconciliation(); as r) {
             <dl class="summary">
-              <div><dt>Pago #{{ payment().id }}</dt><dd>{{ r.paymentAmount | currency: 'COP':'symbol-narrow':'1.0-0' }} · {{ r.paymentDate }}</dd></div>
-              <div><dt>Gasto #{{ r.expenseId }}</dt><dd>{{ r.expense.amount | currency: 'COP':'symbol-narrow':'1.0-0' }} · {{ r.expense.expenseDate }}</dd></div>
+              <div><dt>Pago #{{ payment().id }}</dt><dd>{{ r.paymentAmount | money }} · {{ r.paymentDate | dateEs }}</dd></div>
+              <div><dt>Gasto #{{ r.expenseId }}</dt><dd>{{ r.expense.amount | money }} · {{ r.expense.expenseDate | dateEs }}</dd></div>
               <div><dt>Descripción del gasto</dt><dd>{{ r.expense.description }}</dd></div>
               <div><dt>Tratamiento de la diferencia</dt><dd>{{ treatmentLabel(r.differenceTreatment) }}</dd></div>
-              <div><dt>Diferencia de importe (gasto − pago)</dt><dd>{{ r.differences.amountDifference | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+              <div><dt>Diferencia de importe (gasto − pago)</dt><dd>{{ r.differences.amountDifference | money }}</dd></div>
               <div><dt>Diferencia de fecha (días)</dt><dd>{{ r.differences.daysDifference }}</dd></div>
-              <div><dt>Salida de caja conciliada</dt><dd>{{ r.amounts.cashOutflowAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+              <div><dt>Salida de caja conciliada</dt><dd>{{ r.amounts.cashOutflowAmount | money }}</dd></div>
               @if (r.amounts.excessCashAmount > 0) {
-                <div><dt>Excedente pagado (caja adicional)</dt><dd>{{ r.amounts.excessCashAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                <div><dt>Excedente pagado (caja adicional)</dt><dd>{{ r.amounts.excessCashAmount | money }}</dd></div>
               }
               @if (r.amounts.recordDifferenceAmount > 0) {
-                <div><dt>Diferencia de registro descartada</dt><dd>{{ r.amounts.recordDifferenceAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                <div><dt>Diferencia de registro descartada</dt><dd>{{ r.amounts.recordDifferenceAmount | money }}</dd></div>
               }
               @if (r.amounts.paymentAboveExpenseAmount > 0) {
-                <div><dt>Pago mayor que el gasto</dt><dd>{{ r.amounts.paymentAboveExpenseAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                <div><dt>Pago mayor que el gasto</dt><dd>{{ r.amounts.paymentAboveExpenseAmount | money }}</dd></div>
               }
-              <div><dt>Conciliado el</dt><dd>{{ r.reconciledAt | date: 'yyyy-MM-dd HH:mm' }}</dd></div>
+              <div><dt>Conciliado el</dt><dd>{{ r.reconciledAt | dateTimeEs }}</dd></div>
             </dl>
 
             @if (canWrite()) {

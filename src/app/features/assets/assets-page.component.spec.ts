@@ -25,7 +25,7 @@ describe('AssetsPageComponent (EF-12)', () => {
     setup();
     const row = q('asset-row-1')!;
     expect(norm(row.querySelector('[data-testid="asset-value"]')?.textContent)).toContain(copText(250_000_000));
-    expect(row.textContent).toContain('2026-06-01');
+    expect(row.textContent).toContain('01/06/2026');
     expect(row.textContent).toContain('50 %');
     expect(row.textContent).toContain('Hipoteca');
     expect(row.textContent).toContain(copText(120_000_000));

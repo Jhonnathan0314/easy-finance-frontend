@@ -2,16 +2,17 @@ import { FOREIGN_ACCOUNT_MESSAGE, GENERIC_ERROR_MESSAGE } from '../../features/d
 import { LINK_REFERENCED_BY_CARD_MESSAGE, RECORD_REFERENCED_BY_CARD_MESSAGE, linkReferencedMessage } from '../cards/cards-errors';
 import { RECORD_REFERENCED_BY_FUND_MESSAGE, TRANSFER_REFERENCED_BY_FUND_MESSAGE } from '../funds/funds-errors';
 import { apiErrorCode } from '../../features/debts/reconciliation/reconciliation-messages';
+import { COMMON_ERROR_TEXT } from '../errors/common-messages';
 
 /** EF-08: textos en español por código estable (`{code,message}`). Nunca se muestra el texto en inglés del servidor. */
 export const LIQUIDITY_ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  VALIDATION_ERROR: 'Revisa los datos del formulario: hay campos vacíos o con un formato no válido.',
-  MALFORMED_JSON: 'La solicitud no se pudo interpretar. Recarga la pantalla e inténtalo de nuevo.',
-  UNAUTHORIZED: 'Tu sesión expiró. Inicia sesión de nuevo.',
+  VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM_FIELDS,
+  MALFORMED_JSON: COMMON_ERROR_TEXT.MALFORMED_JSON,
+  UNAUTHORIZED: COMMON_ERROR_TEXT.UNAUTHORIZED,
   ACCOUNT_ADMIN_REQUIRED: 'Solo el administrador de la cuenta puede realizar esta acción.',
-  ACCOUNT_NOT_ACTIVE: 'La cuenta no está activa, por eso no admite cambios. Solo puedes consultar la información.',
-  ACCOUNT_NOT_FOUND: 'La cuenta no existe o no tienes acceso a ella.',
-  FORBIDDEN: 'No tienes permiso para realizar esta acción.',
+  ACCOUNT_NOT_ACTIVE: COMMON_ERROR_TEXT.ACCOUNT_NOT_ACTIVE_READ_ONLY,
+  ACCOUNT_NOT_FOUND: COMMON_ERROR_TEXT.ACCOUNT_NOT_FOUND,
+  FORBIDDEN: COMMON_ERROR_TEXT.FORBIDDEN,
   // cuentas financieras
   FINANCIAL_ACCOUNT_NOT_FOUND: 'La cuenta financiera no existe o no pertenece a esta cuenta.',
   FINANCIAL_ACCOUNT_NAME_DUPLICATED: 'Ya existe una cuenta financiera activa con ese nombre.',
@@ -27,8 +28,8 @@ export const LIQUIDITY_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   OPENING_BALANCE_DATE_IN_FUTURE: 'La fecha del saldo de apertura no puede ser futura: el saldo se declara al cierre de un día ya terminado.',
   OPENING_BALANCE_COVERS_TRANSFERS:
     'No puedes mover la apertura a esa fecha porque ya existen transferencias posteriores al corte actual que quedarían cubiertas por ella. Anula esas transferencias o elige una fecha anterior.',
-  IDEMPOTENCY_KEY_REUSED: 'Esta solicitud ya se había enviado con datos distintos. Cierra el formulario, vuelve a abrirlo y repite la operación.',
-  IDEMPOTENCY_KEY_REQUIRED: 'No se pudo identificar la solicitud. Cierra el formulario y vuelve a intentarlo.',
+  IDEMPOTENCY_KEY_REUSED: COMMON_ERROR_TEXT.IDEMPOTENCY_KEY_REUSED,
+  IDEMPOTENCY_KEY_REQUIRED: COMMON_ERROR_TEXT.IDEMPOTENCY_KEY_REQUIRED,
   // vínculos
   PAYMENT_METHOD_NOT_FOUND: 'El medio de pago no existe o no pertenece a esta cuenta.',
   PAYMENT_METHOD_KIND_MISMATCH: 'El tipo del medio de pago no es compatible con la cuenta financiera (efectivo con efectivo; débito y billetera con banco o billetera; crédito con tarjeta).',
@@ -38,13 +39,13 @@ export const LIQUIDITY_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   LINK_UNLINK_DATE_NOT_ALLOWED: 'Desvincular solo es posible desde hoy.',
   LINK_OVERLAP: 'El vínculo se superpone con otro vigente. Actualiza la pantalla e inténtalo de nuevo.',
   // saldos y liquidez
-  ASOF_IN_FUTURE: 'La fecha de consulta no puede ser futura.',
+  ASOF_IN_FUTURE: COMMON_ERROR_TEXT.ASOF_IN_FUTURE,
   ASOF_BEFORE_OPENING: 'La fecha de consulta es anterior al saldo de apertura: no hay saldo calculable.',
   ASOF_AND_PERIOD_EXCLUSIVE: 'Usa una fecha o un período, no ambos.',
   LIQUIDITY_VIEW_INVALID: 'La vista debe ser Familiar o Individual.',
   LIQUIDITY_PARTICIPANT_INVALID: 'El participante elegido no está activo en esta cuenta.',
   PERIOD_YEAR_MONTH_REQUIRED: 'Elige año y mes del período.',
-  PERIOD_TYPE_INVALID: 'El tipo de período no es válido.',
+  PERIOD_TYPE_INVALID: COMMON_ERROR_TEXT.PERIOD_TYPE_INVALID,
   // transferencias
   TRANSFER_NOT_ALLOWED: 'Solo puedes transferir entre cuentas financieras de las que eres titular. Pide al administrador que registre esta transferencia.',
   TRANSFER_SAME_ACCOUNT: 'El origen y el destino deben ser cuentas distintas.',

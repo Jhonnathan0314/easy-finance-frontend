@@ -32,7 +32,7 @@ import { FundTargetFieldsComponent, newTargetGroup } from './fund-target-fields.
       <label class="field wide"><span>Motivo (opcional)</span><input type="text" maxlength="500" formControlName="reason" data-testid="renew-reason"></label>
       @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="renew-error">{{ text }}</p> }
       <div class="actions wide">
-        <button class="button btn-success" type="submit" data-testid="renew-save" [disabled]="saving()">{{ saving() ? 'Renovando…' : 'Renovar fondo' }}</button>
+        <button class="button btn-success" type="submit" data-testid="renew-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Renovando…' : 'Renovar fondo' }}</button>
         <button class="button secondary" type="button" data-testid="renew-cancel" (click)="cancelled.emit()">Cancelar</button>
       </div>
     </form>

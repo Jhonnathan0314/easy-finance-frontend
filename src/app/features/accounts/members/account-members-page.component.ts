@@ -8,6 +8,9 @@ import { AccountStore } from '../../../core/state/account.store';
 import { AccountMemberResponseDto, AccountRole, ApiErrorResponse } from '../../../shared/models';
 import { enumLabel } from '../../../shared/ui/enum-labels';
 import { PeriodConfigPanelComponent } from '../period-config/period-config-panel.component';
+import { formatInstantDate } from '../../../shared/format/format';
+import { DialogService } from '../../../shared/dialog/dialog.service';
+import { COMMON_ERROR_TEXT } from '../../../core/errors/common-messages';
 
 @Component({
   selector: 'ef-account-members-page',
@@ -23,18 +26,18 @@ import { PeriodConfigPanelComponent } from '../period-config/period-config-panel
         </div>
         <div class="header-actions">
           <a class="secondary-action" routerLink="/app/accounts">Volver a cuentas</a>
-          <button class="button" type="button" (click)="goToDashboard()">Ir al dashboard</button>
+          <button class="button" type="button" (click)="goToDashboard()">Ir al resumen general</button>
         </div>
       </div>
 
       @if (accountStore.selectedAccount(); as account) {
         <section class="panel detail-grid">
           <div>
-            <span>Descripcion</span>
-            <strong>{{ account.description || 'Sin descripcion' }}</strong>
+            <span>Descripción</span>
+            <strong>{{ account.description || 'Sin descripción' }}</strong>
           </div>
           <div>
-            <span>Status</span>
+            <span>Estado</span>
             <strong class="badge" [class.archived]="account.status === 'ARCHIVED'">{{ enumLabel(account.status) }}</strong>
           </div>
           <div>
@@ -61,12 +64,12 @@ import { PeriodConfigPanelComponent } from '../period-config/period-config-panel
                     <small>El nombre es requerido.</small>
                   }
                   @if (editAccountForm.controls.name.touched && editAccountForm.controls.name.hasError('maxlength')) {
-                    <small>Maximo 120 caracteres.</small>
+                    <small>Máximo 120 caracteres.</small>
                   }
                 </label>
 
                 <label class="field">
-                  <span>Descripcion</span>
+                  <span>Descripción</span>
                   <textarea rows="3" formControlName="description"></textarea>
                 </label>
 
@@ -83,7 +86,7 @@ import { PeriodConfigPanelComponent } from '../period-config/period-config-panel
       }
 
       @if (accountStore.selectedAccountArchived()) {
-        <div class="panel warning-panel">La cuenta esta archivada; no se pueden modificar miembros.</div>
+        <div class="panel warning-panel">La cuenta está archivada; no se pueden modificar miembros.</div>
       } @else if (!canWrite()) {
         <div class="panel readonly-panel">Solo lectura. Necesitas rol administrador para modificar miembros.</div>
       }
@@ -197,6 +200,8 @@ import { PeriodConfigPanelComponent } from '../period-config/period-config-panel
   `
 })
 export class AccountMembersPageComponent implements OnInit {
+  private readonly inFlight = new Set<string>();
+  private readonly dialog = inject(DialogService);
   protected readonly accountStore = inject(AccountStore);
   protected readonly enumLabel = enumLabel;
   private readonly accountsApi = inject(AccountsApiService);
@@ -396,62 +401,85 @@ export class AccountMembersPageComponent implements OnInit {
       return;
     }
 
-    if (
-      member.role === 'ACCOUNT_ADMIN' &&
-      nextRole === 'ACCOUNT_MEMBER' &&
-      !globalThis.confirm('Cambiar este administrador a miembro?')
-    ) {
+    const demotesAdmin = member.role === 'ACCOUNT_ADMIN' && nextRole === 'ACCOUNT_MEMBER';
+
+    const proceed = (): void => {
+      this.savingParticipantId.set(member.participantId);
+      this.errorMessage.set(null);
+      this.accountsApi
+        .changeMemberRole(this.accountId(), member.participantId, { role: nextRole })
+        .pipe(
+          take(1),
+          finalize(() => this.savingParticipantId.set(null))
+        )
+        .subscribe({
+          next: () => {
+            this.pendingRoleChanges.update((changes) => {
+              const nextChanges = { ...changes };
+              delete nextChanges[member.participantId];
+              return nextChanges;
+            });
+            this.showSuccess('Rol actualizado.');
+            this.loadMembers();
+          },
+          error: (error: unknown) => {
+            this.errorMessage.set(this.friendlyError(this.errorCode(error)));
+          }
+        });
+    };
+
+    if (!demotesAdmin) {
+      proceed();
       return;
     }
 
-    this.savingParticipantId.set(member.participantId);
-    this.errorMessage.set(null);
-    this.accountsApi
-      .changeMemberRole(this.accountId(), member.participantId, { role: nextRole })
-      .pipe(
-        take(1),
-        finalize(() => this.savingParticipantId.set(null))
-      )
-      .subscribe({
-        next: () => {
-          this.pendingRoleChanges.update((changes) => {
-            const nextChanges = { ...changes };
-            delete nextChanges[member.participantId];
-            return nextChanges;
-          });
-          this.showSuccess('Rol actualizado.');
-          this.loadMembers();
-        },
-        error: (error: unknown) => {
-          this.errorMessage.set(this.friendlyError(this.errorCode(error)));
-        }
-      });
+    void this.dialog.confirm({ title: '¿Cambiar este administrador a miembro?', message: 'Perderá los permisos de administración de la cuenta.', confirmLabel: 'Cambiar rol', cancelLabel: 'Volver' }).then((confirmed) => {
+      if (confirmed) {
+        proceed();
+      }
+    });
   }
 
   removeMember(member: AccountMemberResponseDto): void {
-    if (
-      !this.canWrite() ||
-      member.status !== 'ACTIVE' ||
-      !globalThis.confirm(`Remover a ${member.displayName || member.email} de la cuenta?`)
-    ) {
+    if (!this.canWrite() || member.status !== 'ACTIVE') {
       return;
     }
 
-    this.savingParticipantId.set(member.participantId);
-    this.errorMessage.set(null);
-    this.accountsApi
-      .removeMember(this.accountId(), member.participantId)
-      .pipe(
-        take(1),
-        finalize(() => this.savingParticipantId.set(null))
-      )
-      .subscribe({
-        next: () => {
-          this.showSuccess('Miembro removido.');
-          this.loadMembers();
-        },
-        error: (error: unknown) => this.errorMessage.set(this.friendlyError(this.errorCode(error)))
-      });
+    const inFlightKey = `removeMember:${member.participantId}`;
+
+    if (this.inFlight.has(inFlightKey)) {
+      return;
+    }
+
+    void this.dialog.confirm({ title: '¿Remover a este miembro?', message: `${member.displayName || member.email} dejará de tener acceso a la cuenta.`, confirmLabel: 'Remover miembro', destructive: true }).then((confirmed) => {
+      if (!confirmed) {
+        return;
+      }
+
+      if (this.inFlight.has(inFlightKey)) {
+        return;
+      }
+
+      this.inFlight.add(inFlightKey);
+      this.savingParticipantId.set(member.participantId);
+      this.errorMessage.set(null);
+      this.accountsApi
+        .removeMember(this.accountId(), member.participantId)
+        .pipe(
+          take(1),
+          finalize(() => {
+            this.savingParticipantId.set(null);
+            this.inFlight.delete(inFlightKey);
+          })
+        )
+        .subscribe({
+          next: () => {
+            this.showSuccess('Miembro removido.');
+            this.loadMembers();
+          },
+          error: (error: unknown) => this.errorMessage.set(this.friendlyError(this.errorCode(error)))
+        });
+    });
   }
 
   isSavingMember(participantId: number): boolean {
@@ -459,13 +487,7 @@ export class AccountMembersPageComponent implements OnInit {
   }
 
   formatDate(value: string): string {
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return value;
-    }
-
-    return date.toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: '2-digit' });
+    return formatInstantDate(value);
   }
 
   friendlyError(code: string): string {
@@ -475,12 +497,12 @@ export class AccountMembersPageComponent implements OnInit {
       ACCOUNT_LAST_ADMIN_REQUIRED: 'La cuenta debe conservar al menos un administrador activo.',
       ACCOUNT_NOT_ACTIVE: 'La cuenta no permite modificaciones.',
       ACCOUNT_WRITE_NOT_ALLOWED: 'La cuenta no permite modificaciones.',
-      ACCOUNT_NOT_FOUND: 'Cuenta no encontrada o sin acceso.',
-      VALIDATION_ERROR: 'Revisa los datos del formulario.',
+      ACCOUNT_NOT_FOUND: COMMON_ERROR_TEXT.ACCOUNT_NOT_FOUND,
+      VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM,
       ACCOUNT_UPDATE_NOT_ALLOWED: 'No tienes permisos para editar esta cuenta.'
     };
 
-    return messages[code] ?? 'No se pudo completar la operacion.';
+    return messages[code] ?? 'No se pudo completar la operación.';
   }
 
   private showSuccess(message: string): void {

@@ -1,3 +1,4 @@
+import { DialogService } from '../../shared/dialog/dialog.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
@@ -435,7 +436,7 @@ describe('BudgetsPageComponent', () => {
   it('blocks write actions when account is archived', () => {
     const fixture = configure({ archived: true });
 
-    expect(fixture.nativeElement.textContent).toContain('La cuenta esta archivada');
+    expect(fixture.nativeElement.textContent).toContain('La cuenta está archivada');
     expect(fixture.nativeElement.textContent).not.toContain('Nuevo subpresupuesto');
     expect(fixture.nativeElement.textContent).not.toContain('Duplicar presupuesto');
   });
@@ -527,22 +528,37 @@ describe('BudgetsPageComponent', () => {
     expect(store.duplicateBudget).not.toHaveBeenCalled();
   });
 
-  it('submits duplicate budget request', () => {
+  it('submits duplicate budget request', async () => {
     const fixture = configure();
     const component = fixture.componentInstance;
     const store = TestBed.inject(BudgetsStore) as jasmine.SpyObj<BudgetsStore>;
-    spyOn(globalThis, 'confirm').and.returnValue(true);
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
 
     component.startDuplicateBudget();
     component.duplicateBudgetForm.patchValue({ targetYear: 2026, targetMonth: 6, name: 'Casa Franco Moreno' });
     component.saveDuplicateBudget();
 
+    await new Promise((resolve) => setTimeout(resolve));
     expect(store.duplicateBudget).toHaveBeenCalledWith(1, 2026, 5, {
       targetYear: 2026,
       targetMonth: 6,
       name: 'Casa Franco Moreno'
     });
     expect(component.successMessage()).toBe('Presupuesto duplicado correctamente.');
+  });
+
+  it('does not duplicate the budget when the confirmation is dismissed', async () => {
+    const fixture = configure();
+    const component = fixture.componentInstance;
+    const store = TestBed.inject(BudgetsStore) as jasmine.SpyObj<BudgetsStore>;
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(false);
+
+    component.startDuplicateBudget();
+    component.duplicateBudgetForm.patchValue({ targetYear: 2026, targetMonth: 6, name: 'Casa' });
+    component.saveDuplicateBudget();
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.duplicateBudget).not.toHaveBeenCalled();
   });
 
   it('loads persisted period and filters on init', () => {
@@ -751,10 +767,10 @@ describe('BudgetsPageComponent', () => {
     const store = TestBed.inject(BudgetsStore) as jasmine.SpyObj<BudgetsStore>;
     const activeSortButton = fixture.nativeElement.querySelector('.sort-actions button.active') as HTMLButtonElement;
 
-    expect(fixture.nativeElement.textContent).toContain('Orden por periodo');
-    expect(fixture.nativeElement.textContent).toContain('Mas recientes primero');
-    expect(fixture.nativeElement.textContent).toContain('Mas antiguos primero');
-    expect(activeSortButton.textContent).toContain('Mas recientes primero');
+    expect(fixture.nativeElement.textContent).toContain('Orden por período');
+    expect(fixture.nativeElement.textContent).toContain('Más recientes primero');
+    expect(fixture.nativeElement.textContent).toContain('Más antiguos primero');
+    expect(activeSortButton.textContent).toContain('Más recientes primero');
 
     store.loadBudgets.calls.reset();
     component.changePeriodSort('month,asc');
@@ -802,9 +818,9 @@ describe('BudgetsPageComponent', () => {
 
     expect(component.impactTotals()).toEqual({ expected: 800000, paid: 370000, pending: 430000 });
     expect(component.impactProgress()).toBe(46);
-    expect(fixture.nativeElement.textContent).toContain('$800,000');
-    expect(fixture.nativeElement.textContent).toContain('$370,000');
-    expect(fixture.nativeElement.textContent).toContain('$430,000');
+    expect(fixture.nativeElement.textContent).toContain('$\u00a0800.000');
+    expect(fixture.nativeElement.textContent).toContain('$\u00a0370.000');
+    expect(fixture.nativeElement.textContent).toContain('$\u00a0430.000');
     expect(fixture.nativeElement.textContent).toContain('Paid / expected total');
     expect(fixture.nativeElement.querySelector('.detail-panel .progress-track')).not.toBeNull();
   });
@@ -817,8 +833,8 @@ describe('BudgetsPageComponent', () => {
 
     expect(card.textContent).toContain('Mercado');
     expect(card.textContent).toContain('Presupuestado');
-    expect(card.textContent).toContain('$500,000');
-    expect(card.textContent).not.toContain('$250,000');
+    expect(card.textContent).toContain('$\u00a0500.000');
+    expect(card.textContent).not.toContain('$\u00a0250.000');
     expect(card.textContent).not.toContain('Restante');
     expect(card.textContent).not.toContain('Sobre-ejecucion');
     expect(fixture.nativeElement.textContent).not.toContain('Spent / planned');
@@ -908,11 +924,11 @@ describe('BudgetsPageComponent', () => {
     const card = fixture.nativeElement.querySelector('.subbudget-card') as HTMLElement;
 
     expect(card.textContent).toContain('Presupuestado');
-    expect(card.textContent).toContain('$100,000');
+    expect(card.textContent).toContain('$\u00a0100.000');
     expect(card.textContent).not.toContain('Sobre-ejecucion');
-    expect(card.textContent).not.toContain('$150,000');
-    expect(card.textContent).not.toContain('-$50,000');
-    expect(fixture.nativeElement.textContent).toContain('-$50,000');
+    expect(card.textContent).not.toContain('$\u00a0150.000');
+    expect(card.textContent).not.toContain('-$\u00a050.000');
+    expect(fixture.nativeElement.textContent).toContain('-$\u00a050.000');
   });
 
   it('falls back to impact totals when budget summary is not loaded', () => {
@@ -1074,12 +1090,12 @@ describe('BudgetsPageComponent', () => {
     expect(panel.querySelectorAll('table').length).toBe(3);
     expect(panel.querySelectorAll('h4').length).toBe(2);
     expect(panel.textContent).toContain('Global');
-    expect(panel.textContent).toContain('$700,000');
+    expect(panel.textContent).toContain('$\u00a0700.000');
     expect(panel.textContent).toContain('Member (member@example.com)');
-    expect(panel.textContent).toContain('$150,000');
+    expect(panel.textContent).toContain('$\u00a0150.000');
     expect(panel.textContent).toContain('Total general');
-    expect(panel.textContent).toContain('$850,000');
-    expect(panel.textContent).not.toContain('$900,000');
+    expect(panel.textContent).toContain('$\u00a0850.000');
+    expect(panel.textContent).not.toContain('$\u00a0900.000');
 
     const closeButton = Array.from(panel.querySelectorAll('button')).find(
       (button) => (button as HTMLButtonElement).textContent?.includes('Cerrar')

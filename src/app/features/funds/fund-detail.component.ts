@@ -6,26 +6,8 @@ import { FundsApiService } from '../../core/funds/funds-api.service';
 import { fundErrorDetails, fundErrorMessage, fundWarningText, isCloseRequiresConfirmation } from '../../core/funds/funds-errors';
 import { FundMovementType, FundMovementView, FundTargetHistoryView, FundView } from '../../core/funds/funds.models';
 import { FundsStore } from '../../core/funds/funds.store';
-import {
-  FUNDING_MODE_LABELS,
-  HISTORY_CHANGE_LABELS,
-  CYCLE_TRANSITION_NOTE,
-  VIRTUAL_NOTICE,
-  allowedMovementTypes,
-  canManageFund,
-  copText,
-  coverageText,
-  cycleNote,
-  heldAccountForeign,
-  kindLabel,
-  movementTypeLabel,
-  scopeLabel,
-  stateBadgeClass,
-  stateLabel,
-  suggestionText,
-  targetDateText,
-  targetText
-} from '../../core/funds/funds.utils';
+import { CYCLE_TRANSITION_NOTE, VIRTUAL_NOTICE, allowedMovementTypes, canManageFund, copText, coverageText, cycleNote, heldAccountForeign, kindLabel, movementTypeLabel, scopeLabel, stateBadgeClass, stateLabel, suggestionText, targetDateText, targetText } from '../../core/funds/funds.utils';
+import { FUNDING_MODE_LABELS, HISTORY_CHANGE_LABELS } from '../../shared/labels/domains/funds.labels';
 import { AccountStore } from '../../core/state/account.store';
 import { ReasonBoxComponent } from '../receivables/reason-box.component';
 import { FundFormComponent } from './fund-form.component';
@@ -34,6 +16,9 @@ import { FundRenewFormComponent } from './fund-renew-form.component';
 import { FundWarningsComponent } from './fund-warnings.component';
 import { BasisBadgeComponent } from '../cards/card-shared.component';
 import { FUNDS_STYLES } from './funds-styles';
+import { RECONCILIATION_STATUS_LABELS } from '../../shared/labels/domains/liquidity.labels';
+import { labelFor } from '../../shared/labels/labels';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 type StateAction = 'close' | 'reopen' | 'archive';
 type Panel = 'edit' | 'renew' | 'movement' | null;
@@ -48,7 +33,7 @@ const STATE_ACTION_TEXT: Record<StateAction, { title: string; help: string; butt
 @Component({
   selector: 'ef-fund-detail',
   standalone: true,
-  imports: [RouterLink, ReasonBoxComponent, FundFormComponent, FundMovementFormComponent, FundRenewFormComponent, FundWarningsComponent, BasisBadgeComponent],
+  imports: [DateEsPipe, RouterLink, ReasonBoxComponent, FundFormComponent, FundMovementFormComponent, FundRenewFormComponent, FundWarningsComponent, BasisBadgeComponent],
   styles: [FUNDS_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="fd-title" data-testid="fund-detail">
@@ -100,7 +85,7 @@ const STATE_ACTION_TEXT: Record<StateAction, { title: string; help: string; butt
               <p class="info" data-testid="fund-reconciliation">
                 Conciliación informativa (no se ajusta nada): saldo de la cuenta {{ r.accountBalance != null ? money(r.accountBalance) : 'no disponible' }},
                 parte esperada para este fondo {{ r.expectedAccountShare != null ? money(r.expectedAccountShare) : 'no disponible' }}@if (r.difference != null) {, diferencia {{ money(r.difference) }} }.
-                @if (r.status) { Estado: {{ r.status }}. }
+                @if (r.status) { Estado: {{ reconciliationStatus(r.status) }}. }
                 @if (r.note) { {{ r.note }} }
               </p>
             }
@@ -119,7 +104,7 @@ const STATE_ACTION_TEXT: Record<StateAction, { title: string; help: string; butt
                 <div class="figure net"><dt>Aporte sugerido <ef-basis [basis]="r.basis" /></dt><dd data-testid="card-reserve-suggested">{{ r.suggested != null ? money(r.suggested) : 'No calculable' }}</dd></div>
               </dl>
             }
-            <p class="hint" data-testid="card-reserve-note">Informativo: no mueve caja ni cambia el consumo. Cuando pagues la tarjeta en Liquidez, registra un retiro de este fondo que referencie ese pago para liberar la reserva.</p>
+            <p class="hint" data-testid="card-reserve-note">Informativo: no mueve caja ni cambia el consumo. Cuando pagues la tarjeta en Cuentas financieras, registra un retiro de este fondo que referencie ese pago para liberar la reserva.</p>
           </section>
         }
         @if (f.notes) { <p class="meta" data-testid="fund-notes">Notas: {{ f.notes }}</p> }
@@ -157,7 +142,7 @@ const STATE_ACTION_TEXT: Record<StateAction, { title: string; help: string; butt
             }
             <label class="field"><span>{{ action === 'close' && needsConfirm() ? 'Motivo (obligatorio)' : 'Motivo (opcional)' }}</span><input type="text" maxlength="500" data-testid="state-reason" [required]="action === 'close' && needsConfirm()" (input)="stateReason.set($any($event.target).value)"></label>
             <div class="actions">
-              <button type="button" class="button btn-success" data-testid="state-confirm" [disabled]="saving() || (action === 'archive' && f.balance !== 0)" (click)="confirmState(action)">{{ saving() ? 'Procesando…' : action === 'close' && needsConfirm() ? 'Cerrar y liberar la reserva' : stateText[action].button }}</button>
+              <button type="button" class="button btn-success" data-testid="state-confirm" [disabled]="saving() || (action === 'archive' && f.balance !== 0)" (click)="confirmState(action)" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Procesando…' : action === 'close' && needsConfirm() ? 'Cerrar y liberar la reserva' : stateText[action].button }}</button>
               <button type="button" class="button secondary" (click)="stateAction.set(null)">Volver</button>
             </div>
           </section>
@@ -182,10 +167,10 @@ const STATE_ACTION_TEXT: Record<StateAction, { title: string; help: string; butt
                 <tbody>
                   @for (m of movements(); track m.id) {
                     <tr [attr.data-testid]="'movement-row-' + m.id" [class.cancelled]="m.status === 'CANCELLED'">
-                      <td>{{ m.movementDate }}</td>
+                      <td>{{ m.movementDate | dateEs }}</td>
                       <td>{{ movementType(m.movementType) }}</td>
                       <td>{{ m.fundingMode === 'TRANSFERRED' ? 'Transferido' : 'Virtual' }}</td>
-                      <td>{{ m.participantId != null ? store.participantName(m.participantId) : '—' }}</td>
+                      <td>{{ m.participantId != null ? store.participantName(m.participantId) : 'Sin información' }}</td>
                       <td>
                         @if (m.transferId != null) { Transferencia #{{ m.transferId }} }
                         @if (m.expenseId != null) { Gasto #{{ m.expenseId }} }
@@ -282,6 +267,7 @@ export class FundDetailComponent {
   protected readonly needsConfirm = computed(() => (this.fund()?.balance ?? 0) > 0 || (this.closeBalance() ?? 0) > 0);
   protected readonly virtualNotice = VIRTUAL_NOTICE;
   protected readonly money = copText;
+  protected readonly reconciliationStatus = (status: string | null | undefined) => (status && RECONCILIATION_STATUS_LABELS[status]) || labelFor('completeness', status);
   protected readonly kind = kindLabel;
   protected readonly scope = scopeLabel;
   protected readonly state = stateLabel;

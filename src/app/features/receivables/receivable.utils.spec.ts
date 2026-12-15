@@ -49,7 +49,7 @@ describe('receivable utils (EF-06)', () => {
   it('formats COP with two decimals and flags unknown amounts', () => {
     expect(copText(1250000.5)).toMatch(/1\.250\.000,50/);
     expect(copText(0)).toMatch(/0,00/);
-    expect(copText(null)).toBe('No informado');
+    expect(copText(null)).toBe('Sin información');
   });
 
   it('validates COP amounts: max 2 decimals, range and zero rules, never rounding', () => {

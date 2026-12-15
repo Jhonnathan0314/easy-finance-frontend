@@ -5,7 +5,8 @@ import { Observable, take } from 'rxjs';
 
 import { assetErrorMessage, isAssetVersionConflict } from '../../core/assets/assets-errors';
 import { AssetsStore } from '../../core/assets/assets.store';
-import { ASSET_KINDS, ASSET_KIND_LABELS, IdempotencyKeyHolder, SCOPE_LABELS, isFutureDate, isValidAmount, todayBogota } from '../../core/assets/assets.utils';
+import { ASSET_KINDS, IdempotencyKeyHolder, isFutureDate, isValidAmount, todayBogota } from '../../core/assets/assets.utils';
+import { ASSET_KIND_LABELS, SCOPE_LABELS } from '../../shared/labels/domains/assets.labels';
 import { AccountStore } from '../../core/state/account.store';
 import { AcquisitionDatePrecision, AssetKind, AssetScope, AssetView } from '../../shared/models';
 import { ASSETS_STYLES } from './assets-styles';
@@ -58,7 +59,7 @@ import { ASSETS_STYLES } from './assets-styles';
       <label class="field wide"><span>Notas (opcional)</span><input type="text" maxlength="1000" formControlName="notes" data-testid="asset-notes"></label>
       @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="asset-form-error">{{ text }}</p> }
       <div class="actions wide">
-        <button class="button btn-success" type="submit" data-testid="asset-save" [disabled]="saving()">{{ saving() ? 'Guardando…' : asset() ? 'Guardar cambios' : 'Crear activo' }}</button>
+        <button class="button btn-success" type="submit" data-testid="asset-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : asset() ? 'Guardar cambios' : 'Crear activo' }}</button>
         <button class="button secondary" type="button" data-testid="asset-cancel" (click)="cancelled.emit()">Cancelar</button>
       </div>
     </form>

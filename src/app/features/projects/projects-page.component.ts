@@ -5,6 +5,7 @@ import { take } from 'rxjs';
 import { AccountStore } from '../../core/state/account.store';
 import { ProjectsStore } from '../../core/projects/projects.store';
 import { money } from '../../core/assets/assets.utils';
+import { labelFor } from '../../shared/labels/labels';
 
 @Component({
   selector: 'ef-projects-page', standalone: true, imports: [RouterLink],
@@ -25,13 +26,14 @@ import { money } from '../../core/assets/assets.utils';
       @if (!store.loading() && !store.error() && store.projects().length === 0) { <section class="panel"><h2>Aún no hay proyectos</h2><p class="meta">Crea un proyecto para controlar su presupuesto sin crear gastos paralelos.</p></section> }
       @if (store.projects().length > 0) {
         <div class="table-wrap"><table data-testid="projects-table"><thead><tr><th>Proyecto</th><th>Estado</th><th>Fechas</th><th class="num">Ejecutado</th><th class="num">Comprometido</th><th class="num">Saldo por comprometer</th></tr></thead>
-          <tbody>@for (p of store.projects(); track p.id) { <tr><th><a [routerLink]="[p.id]">{{ p.name }}</a></th><td>{{ p.state }}</td><td>{{ p.plannedStartDate || '—' }} → {{ p.plannedEndDate || '—' }}</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>}</tbody>
+          <tbody>@for (p of store.projects(); track p.id) { <tr><th><a [routerLink]="[p.id]">{{ p.name }}</a></th><td>{{ labelFor('projectState', p.state) }}</td><td>{{ p.plannedStartDate || 'Sin información' }} → {{ p.plannedEndDate || 'Sin información' }}</td><td class="num">Sin información</td><td class="num">Sin información</td><td class="num">Sin información</td></tr>}</tbody>
         </table></div>
       }
     </section>
   `
 })
 export class ProjectsPageComponent {
+  protected readonly labelFor = labelFor;
   protected readonly store = inject(ProjectsStore);
   private readonly accountStore = inject(AccountStore);
   protected readonly accountId = computed(() => this.accountStore.selectedAccountId() ?? 0);

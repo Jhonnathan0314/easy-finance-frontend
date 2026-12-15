@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -20,19 +19,16 @@ import { enumLabel } from '../../../shared/ui/enum-labels';
 import { rememberFocus, restoreFocus } from '../../../shared/ui/focus.utils';
 import { todayBogota } from '../../../core/liquidity/liquidity.utils';
 import { interestOnlyErrorMessage, movementDateText, newIdempotencyKey } from './interest-only.utils';
+import { MoneyPipe } from '../../../shared/format/format.pipes';
+import { CASH_NONE_REASON_LABELS } from '../../../shared/labels/domains/debts.labels';
 
-export const CASH_NONE_REASON_LABELS: Readonly<Record<CapitalCashNoneReason, string>> = {
-  ALREADY_RECORDED_ELSEWHERE: 'Ya lo registré en otro lugar (como ingreso)',
-  NON_CASH: 'No hubo dinero (sin movimiento de caja)',
-  HISTORICAL_PRE_REGISTRATION: 'Histórico anterior al registro en Easy Finance'
-};
 
 
 /** EF-05: «Movimientos de capital» (solo INTEREST_ONLY activa). Ampliaciones históricas: sin ingreso ni caja. */
 @Component({
   selector: 'ef-capital-movements',
   standalone: true,
-  imports: [CurrencyPipe, ReactiveFormsModule],
+  imports: [MoneyPipe, ReactiveFormsModule],
   styles: `
     :host { display: block; }
     .cm { display: grid; gap: 0.75rem; }
@@ -77,7 +73,7 @@ export const CASH_NONE_REASON_LABELS: Readonly<Record<CapitalCashNoneReason, str
           @for (movement of store.capitalMovements(); track movement.id) {
             <li class="cm-item" [class.cancelled]="movement.status === 'CANCELLED'">
               <div class="cm-main">
-                <strong>{{ typeLabel(movement) }} · {{ movement.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                <strong>{{ typeLabel(movement) }} · {{ movement.amount | money }}</strong>
                 <span class="meta">{{ dateText(movement) }}</span>
                 @if (movement.notes) {
                   <span class="meta">{{ movement.notes }}</span>
@@ -94,7 +90,7 @@ export const CASH_NONE_REASON_LABELS: Readonly<Record<CapitalCashNoneReason, str
               <div class="cm-side">
                 <span class="badge" [class.cancelled]="movement.status === 'CANCELLED'">{{ movement.status === 'CANCELLED' ? 'Anulado' : 'Activo' }}</span>
                 @if (canCancel(movement)) {
-                  <button class="btn-danger btn-sm" type="button" [attr.data-cancel-id]="movement.id" [attr.aria-label]="'Anular ampliación de ' + (movement.amount | currency: 'COP':'symbol-narrow':'1.0-0')" [disabled]="store.isSaving()" (click)="askCancel(movement)">Anular</button>
+                  <button class="btn-danger btn-sm" type="button" [attr.data-cancel-id]="movement.id" [attr.aria-label]="'Anular ampliación de ' + (movement.amount | money)" [disabled]="store.isSaving()" (click)="askCancel(movement)">Anular</button>
                 }
               </div>
               @if (cancelling()?.id === movement.id) {
@@ -103,12 +99,12 @@ export const CASH_NONE_REASON_LABELS: Readonly<Record<CapitalCashNoneReason, str
                   @if (cancelForeign(movement)) {
                     <p class="form-error" role="note" data-testid="cancel-foreign-note">Este préstamo movió una cuenta financiera ajena: solo su titular puede anularlo.</p>
                   }
-                  <p id="cm-cancel-desc">¿Anular la ampliación de {{ movement.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}? El capital desembolsado y el pendiente disminuirán en ese valor. No se modifican pagos ni gastos.</p>
+                  <p id="cm-cancel-desc">¿Anular la ampliación de {{ movement.amount | money }}? El capital desembolsado y el pendiente disminuirán en ese valor. No se modifican pagos ni gastos.</p>
                   @if (cancelError(); as message) {
                     <p class="form-error" role="alert">{{ message }}</p>
                   }
                   <div class="actions">
-                    <button class="btn-danger btn-sm" type="button" [disabled]="store.isSaving() || cancelForeign(movement)" (click)="confirmCancel()">{{ store.isSaving() ? 'Anulando…' : 'Confirmar anulación' }}</button>
+                    <button class="btn-danger btn-sm" type="button" [disabled]="store.isSaving() || cancelForeign(movement)" (click)="confirmCancel()" [attr.aria-busy]="store.isSaving() ? 'true' : null">{{ store.isSaving() ? 'Anulando…' : 'Confirmar anulación' }}</button>
                     <button class="button secondary btn-sm cm-back" type="button" [disabled]="store.isSaving()" (click)="dismissCancel()">Volver</button>
                   </div>
                 </div>
@@ -229,13 +225,13 @@ export const CASH_NONE_REASON_LABELS: Readonly<Record<CapitalCashNoneReason, str
               <div class="confirm-box wide" role="alertdialog" aria-labelledby="cm-confirm-title" aria-describedby="cm-confirm-desc">
                 <strong id="cm-confirm-title">Confirmar ampliación</strong>
                 @if (isCashInflow()) {
-                  <p id="cm-confirm-desc" data-testid="confirm-inflow">Se registrará un préstamo recibido de {{ form.controls.amount.value | currency: 'COP':'symbol-narrow':'1.0-0' }} que entra a la liquidez de la cuenta del medio de pago elegido. Aumenta el capital prestado y el pendiente; no es un ingreso operativo.</p>
+                  <p id="cm-confirm-desc" data-testid="confirm-inflow">Se registrará un préstamo recibido de {{ form.controls.amount.value | money }} que entra a la liquidez de la cuenta del medio de pago elegido. Aumenta el capital prestado y el pendiente; no es un ingreso operativo.</p>
                 } @else {
-                  <p id="cm-confirm-desc">Se registrará una ampliación histórica de {{ form.controls.amount.value | currency: 'COP':'symbol-narrow':'1.0-0' }}. Aumenta el capital prestado y el pendiente; no genera movimiento de caja.</p>
+                  <p id="cm-confirm-desc">Se registrará una ampliación histórica de {{ form.controls.amount.value | money }}. Aumenta el capital prestado y el pendiente; no genera movimiento de caja.</p>
                 }
                 <p class="meta confirm-date">{{ confirmDateText() }}</p>
                 <div class="actions">
-                  <button class="button btn-success btn-sm" type="button" [disabled]="submitting() || store.isSaving()" (click)="confirmCreate()">{{ submitting() ? 'Guardando…' : 'Confirmar ampliación' }}</button>
+                  <button class="button btn-success btn-sm" type="button" [disabled]="submitting() || store.isSaving()" (click)="confirmCreate()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Guardando…' : 'Confirmar ampliación' }}</button>
                   <button class="button secondary btn-sm cm-edit" type="button" [disabled]="submitting() || store.isSaving()" (click)="backToEdit()">Editar</button>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+import { COMMON_ERROR_TEXT } from '../errors/common-messages';
 /** EF-07: mensajes por código estable (`ApiErrorResponse.code`); no se muestra el texto en inglés del servidor. */
 export const PERIOD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   PERIOD_CONFIG_EFFECTIVE_IN_PAST:
@@ -8,9 +9,9 @@ export const PERIOD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   BUDGET_PERIOD_OVERLAP:
     'El rango del presupuesto se solapa con otro presupuesto de la cuenta. Revisa las fechas del período antes de continuar.',
   ACCOUNT_ADMIN_REQUIRED: 'Necesitas rol administrador para cambiar el ciclo financiero.',
-  FORBIDDEN: 'No tienes permiso para realizar esta acción.',
+  FORBIDDEN: COMMON_ERROR_TEXT.FORBIDDEN,
   ACCOUNT_NOT_ACTIVE: 'La cuenta no está activa, por eso no admite cambios.',
-  VALIDATION_ERROR: 'Revisa los datos del formulario.'
+  VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM
 };
 
 export function periodErrorMessage(code: string | null | undefined, fallback: string): string {

@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { take } from 'rxjs';
+import {  take, finalize } from 'rxjs';
 
 import { CatalogStore, CategoryFilters, PaymentMethodFilters } from '../../core/catalogs/catalog.store';
 import { AccountStore } from '../../core/state/account.store';
@@ -15,6 +15,9 @@ import { enumLabel } from '../../shared/ui/enum-labels';
 
 type CatalogTab = 'categories' | 'paymentMethods';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
+import { serverMessageOrGeneric } from '../../core/errors/error-text';
+import { DialogService } from '../../shared/dialog/dialog.service';
+import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
 
 @Component({
   selector: 'ef-catalogs-page',
@@ -25,8 +28,8 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
     <section class="page-shell">
       <div class="page-header">
         <div>
-          <h1 class="page-title">Catalogos</h1>
-          <p class="page-subtitle">Categorias y medios de pago para la cuenta {{ accountId() }}.</p>
+          <h1 class="page-title">Catálogos</h1>
+          <p class="page-subtitle">Categorías y medios de pago para la cuenta {{ accountId() }}.</p>
         </div>
         @if (!canWrite()) {
           <span class="permission-note">Solo lectura</span>
@@ -34,7 +37,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
       </div>
 
       @if (accountStore.selectedAccountArchived()) {
-        <div class="panel warning-panel">La cuenta esta archivada. Las acciones de escritura estan bloqueadas.</div>
+        <div class="panel warning-panel">La cuenta está archivada. Las acciones de escritura están bloqueadas.</div>
       }
 
       @if (catalogStore.error(); as error) {
@@ -44,7 +47,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
         </div>
       }
 
-      <div class="tabs" role="tablist" aria-label="Catalogos">
+      <div class="tabs" role="tablist" aria-label="Catálogos">
         <button type="button" [class.active]="activeTab() === 'categories'" (click)="activeTab.set('categories')">
           Categorias
         </button>
@@ -56,9 +59,9 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
       @if (activeTab() === 'categories') {
         <section class="catalog-section">
           <div class="section-header">
-            <h2>Categorias</h2>
+            <h2>Categorías</h2>
             @if (canWrite()) {
-              <button class="button btn-success" type="button" (click)="startCreateCategory()">Nueva categoria</button>
+              <button class="button btn-success" type="button" (click)="startCreateCategory()">Nueva categoría</button>
             }
           </div>
 
@@ -77,7 +80,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
               </select>
             </label>
             <label>
-              <span>Status</span>
+              <span>Estado</span>
               <select formControlName="status">
                 @for (status of catalogStatuses; track status) {
                   <option [value]="status">{{ enumLabel(status) }}</option>
@@ -92,7 +95,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
 
           @if (showCategoryForm()) {
             <form class="panel form-grid catalog-form" [efScrollIntoView]="editingCategory()" [formGroup]="categoryForm" (ngSubmit)="saveCategory()">
-              <h3>{{ editingCategory() ? 'Editar categoria' : 'Crear categoria' }}</h3>
+              <h3>{{ editingCategory() ? 'Editar categoría' : 'Crear categoría' }}</h3>
               <label class="field">
                 <span>Nombre</span>
                 <input type="text" formControlName="name">
@@ -101,7 +104,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                 }
               </label>
               <label class="field">
-                <span>Descripcion</span>
+                <span>Descripción</span>
                 <textarea rows="3" formControlName="description"></textarea>
               </label>
               <label class="field">
@@ -112,7 +115,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                   }
                 </select>
                 @if (editingCategory()) {
-                  <small>El tipo no se cambia despues de crear la categoria.</small>
+                  <small>El tipo no se cambia despues de crear la categoría.</small>
                 }
               </label>
               <label class="field">
@@ -135,10 +138,10 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
           }
 
           @if (catalogStore.isLoadingCategories()) {
-            <div class="panel">Cargando categorias...</div>
+            <div class="panel">Cargando categorías...</div>
           } @else if (!catalogStore.categories().length) {
             <div class="panel empty-state">
-              {{ hasCategorySearch() ? 'Sin resultados para la búsqueda' : 'No hay categorias para los filtros actuales.' }}
+              {{ hasCategorySearch() ? 'Sin resultados para la búsqueda' : 'No hay categorías para los filtros actuales.' }}
             </div>
           } @else {
             <div class="catalog-list">
@@ -146,7 +149,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                 <article class="catalog-card">
                   <div>
                     <h3>{{ category.path || category.name }}</h3>
-                    <p>{{ category.description || 'Sin descripcion.' }}</p>
+                    <p>{{ category.description || 'Sin descripción.' }}</p>
                   </div>
                   <div class="badges">
                     <span>{{ enumLabel(category.type) }}</span>
@@ -189,7 +192,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
               </select>
             </label>
             <label>
-              <span>Status</span>
+              <span>Estado</span>
               <select formControlName="status">
                 @for (status of catalogStatuses; track status) {
                   <option [value]="status">{{ enumLabel(status) }}</option>
@@ -213,7 +216,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                 }
               </label>
               <label class="field">
-                <span>Descripcion</span>
+                <span>Descripción</span>
                 <textarea rows="3" formControlName="description"></textarea>
               </label>
               <label class="field">
@@ -246,7 +249,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
                 <article class="catalog-card">
                   <div>
                     <h3>{{ paymentMethod.name }}</h3>
-                    <p>{{ paymentMethod.description || 'Sin descripcion.' }}</p>
+                    <p>{{ paymentMethod.description || 'Sin descripción.' }}</p>
                   </div>
                   <div class="badges">
                     <span>{{ enumLabel(paymentMethod.type) }}</span>
@@ -274,6 +277,8 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
   `
 })
 export class CatalogsPageComponent implements OnInit {
+  private readonly inFlight = new Set<string>();
+  private readonly dialog = inject(DialogService);
   protected readonly catalogStore = inject(CatalogStore);
   protected readonly accountStore = inject(AccountStore);
   protected readonly enumLabel = enumLabel;
@@ -441,11 +446,28 @@ export class CatalogsPageComponent implements OnInit {
   }
 
   deactivateCategory(category: CategoryResponseDto): void {
-    if (!this.canWrite() || !globalThis.confirm(`Desactivar categoria "${category.name}"?`)) {
+    if (!this.canWrite()) {
       return;
     }
 
-    this.catalogStore.deactivateCategory(this.accountId(), category.id).pipe(take(1)).subscribe({ error: () => undefined });
+    const inFlightKey = `deactivateCategory:${category.id}`;
+
+    if (this.inFlight.has(inFlightKey)) {
+      return;
+    }
+
+    void this.dialog.confirm({ title: '¿Desactivar esta categoría?', message: category.name, confirmLabel: 'Desactivar', destructive: true }).then((confirmed) => {
+      if (!confirmed) {
+        return;
+      }
+
+      if (this.inFlight.has(inFlightKey)) {
+        return;
+      }
+
+      this.inFlight.add(inFlightKey);
+      this.catalogStore.deactivateCategory(this.accountId(), category.id).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
+    });
   }
 
   startCreatePaymentMethod(): void {
@@ -502,32 +524,49 @@ export class CatalogsPageComponent implements OnInit {
   }
 
   deactivatePaymentMethod(paymentMethod: PaymentMethodResponseDto): void {
-    if (!this.canWrite() || !globalThis.confirm(`Desactivar medio de pago "${paymentMethod.name}"?`)) {
+    if (!this.canWrite()) {
       return;
     }
 
-    this.catalogStore
-      .deactivatePaymentMethod(this.accountId(), paymentMethod.id)
-      .pipe(take(1))
-      .subscribe({ error: () => undefined });
+    const inFlightKey = `deactivatePaymentMethod:${paymentMethod.id}`;
+
+    if (this.inFlight.has(inFlightKey)) {
+      return;
+    }
+
+    void this.dialog.confirm({ title: '¿Desactivar este medio de pago?', message: paymentMethod.name, confirmLabel: 'Desactivar', destructive: true }).then((confirmed) => {
+      if (!confirmed) {
+        return;
+      }
+
+      if (this.inFlight.has(inFlightKey)) {
+        return;
+      }
+
+      this.inFlight.add(inFlightKey);
+      this.catalogStore
+        .deactivatePaymentMethod(this.accountId(), paymentMethod.id)
+        .pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey)))
+        .subscribe({ error: () => undefined });
+    });
   }
 
   friendlyError(code: string, fallback: string): string {
     const messages: Record<string, string> = {
-      CATEGORY_ALREADY_EXISTS: 'Ya existe una categoria activa con ese nombre.',
-      CATEGORY_TYPE_CHANGE_NOT_ALLOWED: 'No se puede cambiar el tipo de una categoria existente.',
-      CATEGORY_INACTIVE: 'La categoria esta inactiva.',
+      CATEGORY_ALREADY_EXISTS: COMMON_ERROR_TEXT.CATEGORY_ALREADY_EXISTS,
+      CATEGORY_TYPE_CHANGE_NOT_ALLOWED: 'No se puede cambiar el tipo de una categoría existente.',
+      CATEGORY_INACTIVE: 'La categoría está inactiva.',
       CATEGORY_PARENT_MUST_BE_ROOT: 'Una subcategoria no puede tener hijas.',
-      CATEGORY_PARENT_TYPE_MISMATCH: 'La categoria padre debe tener el mismo tipo.',
-      CATEGORY_PARENT_INACTIVE: 'La categoria padre esta inactiva.',
-      CATEGORY_PARENT_CHANGE_NOT_ALLOWED_AFTER_USE: 'No se puede cambiar el padre de una categoria ya utilizada.',
-      PAYMENT_METHOD_ALREADY_EXISTS: 'Ya existe un medio de pago activo con ese nombre.',
+      CATEGORY_PARENT_TYPE_MISMATCH: 'La categoría padre debe tener el mismo tipo.',
+      CATEGORY_PARENT_INACTIVE: 'La categoría padre está inactiva.',
+      CATEGORY_PARENT_CHANGE_NOT_ALLOWED_AFTER_USE: 'No se puede cambiar el padre de una categoría ya utilizada.',
+      PAYMENT_METHOD_ALREADY_EXISTS: COMMON_ERROR_TEXT.PAYMENT_METHOD_ALREADY_EXISTS,
       PAYMENT_METHOD_TYPE_CHANGE_NOT_ALLOWED: 'No se puede cambiar el tipo de un medio de pago existente.',
-      PAYMENT_METHOD_INACTIVE: 'El medio de pago esta inactivo.',
-      VALIDATION_ERROR: 'Revisa los datos del formulario.'
+      PAYMENT_METHOD_INACTIVE: 'El medio de pago está inactivo.',
+      VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM
     };
 
-    return messages[code] ?? fallback;
+    return messages[code] ?? serverMessageOrGeneric(code, fallback);
   }
 
   private patchCategoryFilterForm(filters: CategoryFilters): void {

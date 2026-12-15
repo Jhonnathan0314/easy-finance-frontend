@@ -27,7 +27,7 @@ describe('LiquidityWarningsComponent (EF-08, EF-09)', () => {
     expect(q('warning-coverage-partial')).toBeNull();
     expect(q('warning-structural')).toBeNull();
     expect(q('warning-data')).toBeNull();
-    expect(text()).not.toContain('EF-09 pendiente');
+    expect(text()).not.toContain('pendiente');
   });
 
   it('never declares a PARTIAL balance complete and lists each limitation with its Spanish text', () => {
@@ -53,8 +53,8 @@ describe('LiquidityWarningsComponent (EF-08, EF-09)', () => {
   it('treats the legacy PARTIAL_EF09_PENDING value as partial without the old «pendiente» wording', () => {
     set({ completeness: 'PARTIAL_EF09_PENDING', limitations: [] });
     expect(q('warning-coverage-partial')).not.toBeNull();
-    expect(text()).toContain('anterior a EF-09');
-    expect(text()).not.toContain('EF-09 pendiente');
+    expect(text()).toContain('anterior a la actualización de flujos financieros');
+    expect(text()).not.toContain('pendiente');
   });
 
   it('shows the data warning with count and amount and the informative historical warning separately, without degrading coverage', () => {

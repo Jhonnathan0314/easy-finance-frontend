@@ -66,11 +66,11 @@ describe('AccountStore', () => {
 
     store.loadAccounts().subscribe(() => {
       store.selectAccount(account);
-      const updated: AccountResponseDto = { ...account, name: 'Casa Editada', description: 'Nueva descripcion' };
+      const updated: AccountResponseDto = { ...account, name: 'Casa Editada', description: 'Nueva descripción' };
       const api = TestBed.inject(AccountsApiService) as jasmine.SpyObj<AccountsApiService>;
       api.updateAccount.and.returnValue(of(updated));
 
-      store.updateAccount(1, { name: 'Casa Editada', description: 'Nueva descripcion' }).subscribe(() => {
+      store.updateAccount(1, { name: 'Casa Editada', description: 'Nueva descripción' }).subscribe(() => {
         expect(store.accounts()[0].name).toBe('Casa Editada');
         expect(store.selectedAccount()?.name).toBe('Casa Editada');
         done();

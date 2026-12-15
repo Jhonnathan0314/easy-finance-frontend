@@ -9,12 +9,7 @@ import { formatPercent } from '../debts/interest-only/interest-only.utils';
 import { receivableErrorMessage } from './receivable-errors';
 import { IdempotencyKeyHolder, copText, newIdempotencyKey, partialDateText } from './receivable.utils';
 import { TermsFieldsComponent, TermsGroup, buildTermsBody, buildTermsGroup, patchTermsGroup, termsErrors } from './terms-fields.component';
-
-const POLICY_LABELS: Record<string, string> = {
-  UNKNOWN: 'Política de intereses desconocida',
-  NONE: 'Sin intereses',
-  FORGIVEN_FUTURE: 'Intereses futuros condonados'
-};
+import { POLICY_LABELS } from '../../shared/labels/domains/receivables.labels';
 
 /** Texto de las condiciones pactadas. Informativo: sin «cuotas pendientes», sin calendario ni intereses calculados. */
 export function termsSummaryText(terms: TermsView): string {
@@ -103,7 +98,7 @@ export function termsSummaryText(terms: TermsView): string {
                     <p class="form-error" role="alert">{{ text }}</p>
                   }
                   <div class="actions">
-                    <button class="btn-danger tm-void-confirm" type="button" [disabled]="busy()" (click)="confirmVoid()">{{ submitting() ? 'Anulando…' : 'Confirmar anulación' }}</button>
+                    <button class="btn-danger tm-void-confirm" type="button" [disabled]="busy()" (click)="confirmVoid()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Anulando…' : 'Confirmar anulación' }}</button>
                     <button class="button secondary" type="button" [disabled]="busy()" (click)="voiding.set(null)">Volver</button>
                   </div>
                 </div>
@@ -139,7 +134,7 @@ export function termsSummaryText(terms: TermsView): string {
             <p class="form-error wide" role="alert">{{ text }}</p>
           }
           <div class="actions wide">
-            <button class="button btn-success tm-save" type="submit" [disabled]="submitting()">{{ submitting() ? 'Guardando…' : 'Guardar condiciones' }}</button>
+            <button class="button btn-success tm-save" type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Guardando…' : 'Guardar condiciones' }}</button>
             <button class="button secondary tm-cancel" type="button" [disabled]="submitting()" (click)="closeForm()">Cancelar</button>
           </div>
         </form>

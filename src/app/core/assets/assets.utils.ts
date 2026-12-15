@@ -1,58 +1,20 @@
 import { IdempotencyKeyHolder, copText, isFutureDate, isValidAmount, newIdempotencyKey, todayBogota } from '../funds/funds.utils';
 import { AssetKind, AssetScope, AssetView, CapitalizationTreatment, DisposalView, ValuationMethod } from '../../shared/models';
+import { UNKNOWN_TEXT, formatDate, formatMoney, formatPercent } from '../../shared/format/format';
+import { ASSET_KIND_LABELS, ASSET_STATE_LABELS, ASSET_WARNING_TEXTS, RECOGNITION_HINTS, RECOGNITION_LABELS, RECORD_STATUS_LABELS, SCOPE_LABELS, TREATMENT_LABELS, VALUATION_METHOD_LABELS } from '../../shared/labels/domains/assets.labels';
 
 export { IdempotencyKeyHolder, copText, isFutureDate, isValidAmount, newIdempotencyKey, todayBogota };
 
-export const ASSET_KIND_LABELS: Readonly<Record<string, string>> = {
-  REAL_ESTATE: 'Inmueble',
-  LAND: 'Lote o terreno',
-  VEHICLE: 'Vehículo',
-  MOVABLE: 'Bien mueble',
-  BUSINESS_INTEREST: 'Participación en un negocio',
-  OTHER: 'Otro'
-};
 export const ASSET_KINDS = Object.keys(ASSET_KIND_LABELS) as AssetKind[];
-export const SCOPE_LABELS: Readonly<Record<string, string>> = { FAMILY: 'Familiar', INDIVIDUAL: 'Individual' };
-export const ASSET_STATE_LABELS: Readonly<Record<string, string>> = { ACTIVE: 'Activo', DISPOSED: 'Vendido', ARCHIVED: 'Archivado' };
-export const RECOGNITION_LABELS: Readonly<Record<string, string>> = {
-  RECOGNIZED: 'Reconocido',
-  NOT_RECOGNIZED: 'Sin reconocer',
-  DISPOSED: 'Vendido'
-};
-export const RECOGNITION_HINTS: Readonly<Record<string, string>> = {
-  NOT_RECOGNIZED: 'Sin reconocer: aún no tiene una valoración (o una participación vigente), por eso no suma al patrimonio. No es un valor cero.',
-  DISPOSED: 'Vendido: la participación llegó a 0 % tras una venta.'
-};
-export const VALUATION_METHOD_LABELS: Readonly<Record<string, string>> = {
-  PURCHASE_COST: 'Costo de compra',
-  APPRAISAL: 'Avalúo profesional',
-  COMMERCIAL_ESTIMATE: 'Estimación comercial',
-  CADASTRAL: 'Avalúo catastral',
-  MARKET_REFERENCE: 'Referencia de mercado',
-  USER_DECLARED: 'Declarado por el usuario'
-};
 export const VALUATION_METHODS = Object.keys(VALUATION_METHOD_LABELS) as ValuationMethod[];
-export const TREATMENT_LABELS: Readonly<Record<string, string>> = {
-  ACQUISITION: 'Adquisición',
-  IMPROVEMENT: 'Mejora',
-  MAINTENANCE: 'Mantenimiento'
-};
-/** Definiciones en lenguaje claro de cada tratamiento. */
-export const TREATMENT_DEFINITIONS: Readonly<Record<CapitalizationTreatment, string>> = {
-  ACQUISITION: 'Adquisición: el gasto fue la compra del activo (por ejemplo la cuota inicial o el precio). Deja de contar como consumo y pasa a ser inversión en un activo.',
-  IMPROVEMENT: 'Mejora: el gasto aumenta la vida útil o la capacidad del activo (por ejemplo una remodelación). Deja de contar como consumo y suma al costo, pero NO sube el valor comercial hasta que registres una nueva valoración.',
-  MAINTENANCE: 'Mantenimiento: el gasto conserva el activo tal como está (por ejemplo una reparación o un servicio). Solo lo asocia al activo: sigue siendo consumo y no cambia el costo ni el valor.'
-};
 export const TREATMENT_OPTIONS: CapitalizationTreatment[] = ['ACQUISITION', 'IMPROVEMENT', 'MAINTENANCE'];
-export const ORIGIN_LABELS: Readonly<Record<string, string>> = { INITIAL: 'Inicial', ADJUSTMENT: 'Ajuste', DISPOSAL: 'Venta' };
-export const RECORD_STATUS_LABELS: Readonly<Record<string, string>> = { ACTIVE: 'Vigente', CANCELLED: 'Anulada', REPLACED: 'Reemplazada' };
 
 /** Nota §12-J: lo capitalizado después de la última valoración nunca sube el valor comercial. */
 export const VALUE_NOTE =
   'El valor comercial es siempre la última valoración declarada. Las mejoras y adquisiciones registradas después NO lo suben: se muestran aparte hasta que registres una nueva valoración.';
 export const COST_BLOCK_NOTE = 'Costo de adquisición, mejoras capitalizadas y costo total son informativos; no forman parte del patrimonio. El valor comercial es otra cifra.';
 
-export function labelOf(map: Readonly<Record<string, string>>, value: string | null | undefined, fallback = '—'): string {
+export function labelOf(map: Readonly<Record<string, string>>, value: string | null | undefined, fallback = UNKNOWN_TEXT): string {
   return (value && map[value]) || fallback;
 }
 export const kindLabel = (v: string | null | undefined) => labelOf(ASSET_KIND_LABELS, v, 'Activo');
@@ -68,12 +30,12 @@ export function recognitionBadgeClass(recognition: string): string {
 }
 
 export function money(value: number | null | undefined): string {
-  return value == null ? '—' : copText(value);
+  return formatMoney(value, { fractionDigits: 2 });
 }
 
 /** Porcentaje con coma decimal; sin redondeo agresivo. */
 export function percentText(value: number | null | undefined): string {
-  return value == null ? '—' : `${Math.round(value * 100) / 100} %`.replace('.', ',');
+  return formatPercent(value);
 }
 
 /** Valor atribuible = última valoración × participación. Es el que suma al patrimonio; `null` si el activo no está reconocido. */
@@ -93,7 +55,7 @@ export function ageText(commercial: { valuationDate: string; ageMonths: number |
   const months = commercial.ageMonths;
   const age = months == null ? '' : months === 0 ? ' (de este mes)' : ` (hace ${months} ${months === 1 ? 'mes' : 'meses'})`;
 
-  return `Valoración del ${commercial.valuationDate}${age}${commercial.stale ? ' · desactualizada' : ''}`;
+  return `Valoración del ${formatDate(commercial.valuationDate)}${age}${commercial.stale ? ' · desactualizada' : ''}`;
 }
 
 export interface AssetActor {
@@ -150,11 +112,6 @@ export function asList<T>(value: T[] | { content?: T[] } | null | undefined): T[
   return Array.isArray(value) ? value : value?.content ?? [];
 }
 
-export const ASSET_WARNING_TEXTS: Readonly<Record<string, string>> = {
-  NO_VALUATION: 'El activo todavía no tiene valoración: no suma al patrimonio hasta que registres una.',
-  VALUATION_STALE: 'La última valoración está desactualizada. Considera registrar una nueva.',
-  INVESTMENT_NOT_YET_VALUED: 'Hay mejoras o adquisiciones posteriores a la última valoración. No suben el valor comercial hasta que registres una nueva valoración.'
-};
 
 export function assetWarningText(warning: { code: string; message?: string | null }): string {
   return ASSET_WARNING_TEXTS[warning.code] ?? 'Aviso de datos del activo.';

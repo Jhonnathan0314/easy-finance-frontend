@@ -1,7 +1,8 @@
+import { DialogService } from '../../shared/dialog/dialog.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -180,7 +181,7 @@ describe('IncomePageComponent', () => {
     const text = fixture.nativeElement.textContent;
 
     expect(text).toContain('Salary May');
-    expect(text).toContain('2026-05-12');
+    expect(text).toContain('12/05/2026');
     expect(text).toContain('Salary');
     expect(text).toContain('Participante 7');
     expect(text).not.toContain('Detalle');
@@ -210,7 +211,7 @@ describe('IncomePageComponent', () => {
   it('blocks write actions for archived accounts', () => {
     const fixture = configure({ archived: true });
 
-    expect(fixture.nativeElement.textContent).toContain('La cuenta esta archivada');
+    expect(fixture.nativeElement.textContent).toContain('La cuenta está archivada');
     expect(fixture.nativeElement.textContent).not.toContain('Crear ingreso');
     expect(fixture.nativeElement.textContent).not.toContain('Duplicar');
   });
@@ -477,8 +478,8 @@ describe('IncomePageComponent', () => {
     const yearSelect = fixture.nativeElement.querySelector('ef-period-selector select[id$="-year"]') as HTMLSelectElement | null;
     const monthSelect = fixture.nativeElement.querySelector('ef-period-selector select[id$="-month"]') as HTMLSelectElement | null;
 
-    expect(fixture.nativeElement.textContent).toContain('Buscar descripcion');
-    expect(searchInput?.placeholder).toBe('Buscar ingreso por descripcion');
+    expect(fixture.nativeElement.textContent).toContain('Buscar descripción');
+    expect(searchInput?.placeholder).toBe('Buscar ingreso por descripción');
     expect(yearSelect).not.toBeNull();
     expect(monthSelect).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Año');
@@ -556,7 +557,7 @@ describe('IncomePageComponent', () => {
     const previous = buttons.find((button) => button.textContent?.includes('Anterior'));
     const next = buttons.find((button) => button.textContent?.includes('Siguiente'));
 
-    expect(fixture.nativeElement.textContent).toContain('Pagina 1 de 3');
+    expect(fixture.nativeElement.textContent).toContain('Página 1 de 3');
     expect(fixture.nativeElement.textContent).toContain('45 registros');
     expect(previous?.disabled).toBeTrue();
     expect(next?.disabled).toBeFalse();
@@ -569,7 +570,7 @@ describe('IncomePageComponent', () => {
     expect(root.querySelector('nav[aria-label="Paginacion superior de ingresos"]')).toBeTruthy();
     expect(root.querySelector('nav[aria-label="Paginacion inferior de ingresos"]')).toBeTruthy();
     expect(root.querySelectorAll('.pagination-actions').length).toBe(2);
-    expect(root.textContent).toContain('Tamano pagina');
+    expect(root.textContent).toContain('Tamaño página');
   });
 
   it('renders page size selector with the current size selected', () => {
@@ -700,15 +701,33 @@ describe('IncomePageComponent', () => {
     expect(store.loadIncomes).toHaveBeenCalledWith(1, { sort: 'incomeDate,asc', page: 0 }, { persist: true });
   });
 
-  it('asks for confirmation before cancelling', () => {
-    spyOn(window, 'confirm').and.returnValue(true);
+  it('asks for confirmation before cancelling', async () => {
     const fixture = configure();
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
     const store = TestBed.inject(IncomeStore) as jasmine.SpyObj<IncomeStore>;
 
     fixture.componentInstance.cancelIncome(income);
 
-    expect(window.confirm).toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(TestBed.inject(DialogService).confirm).toHaveBeenCalled();
     expect(store.cancelIncome).toHaveBeenCalledWith(1, 1);
+  });
+
+  it('does not cancel when the confirmation dialog is dismissed and ignores repeated clicks in flight', async () => {
+    const fixture = configure();
+    const dialog = spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(false);
+    const store = TestBed.inject(IncomeStore) as jasmine.SpyObj<IncomeStore>;
+
+    fixture.componentInstance.cancelIncome(income);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.cancelIncome).not.toHaveBeenCalled();
+
+    dialog.and.resolveTo(true);
+    store.cancelIncome.and.returnValue(new Subject<never>());
+    fixture.componentInstance.cancelIncome(income);
+    fixture.componentInstance.cancelIncome(income);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.cancelIncome).toHaveBeenCalledTimes(1);
   });
 
   it('does not show edit or cancel for cancelled income', () => {

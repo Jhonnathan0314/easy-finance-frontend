@@ -3,7 +3,8 @@ import { take } from 'rxjs';
 
 import { flowsRange } from '../../core/financial-flows/financial-flows.utils';
 import { assetErrorMessage } from '../../core/assets/assets-errors';
-import { CHANGE_FLOW_LABELS, CHANGE_VALUATION_LABELS, changeExplanationLabel, changeLines, money, netWorthWarningText } from '../../core/net-worth/net-worth.utils';
+import { changeExplanationLabel, changeLines, money, netWorthWarningText } from '../../core/net-worth/net-worth.utils';
+import { CHANGE_FLOW_LABELS, CHANGE_VALUATION_LABELS } from '../../shared/labels/domains/net-worth.labels';
 import { NetWorthStore } from '../../core/net-worth/net-worth.store';
 import { PeriodStore } from '../../core/periods/period.store';
 import { todayBogota } from '../../core/liquidity/liquidity.utils';
@@ -25,7 +26,7 @@ import { NET_WORTH_STYLES } from './net-worth-styles';
       <h2 id="nwc-title">Cómo cambió tu patrimonio</h2>
       <form class="toolbar" (submit)="$event.preventDefault(); load()" aria-label="Período de variación patrimonial">
         <ef-period-selector [selection]="selection()" (selectionChange)="selection.set($event)" ariaLabel="Período de la variación patrimonial" />
-        <button class="button btn-info" type="submit" data-testid="changes-load" [disabled]="store.changesLoading()">{{ store.changesLoading() ? 'Consultando…' : 'Consultar' }}</button>
+        <button class="button btn-info" type="submit" data-testid="changes-load" [disabled]="store.changesLoading()" [attr.aria-busy]="store.changesLoading() ? 'true' : null">{{ store.changesLoading() ? 'Consultando…' : 'Consultar' }}</button>
       </form>
       @if (problem(); as text) {
         <p class="error" role="alert" data-testid="changes-range-error">{{ text }}</p>

@@ -53,11 +53,11 @@ describe('AccountsApiService', () => {
   });
 
   it('updates an account by id', () => {
-    service.updateAccount(7, { name: 'Nuevo nombre', description: 'Nueva descripcion' }).subscribe();
+    service.updateAccount(7, { name: 'Nuevo nombre', description: 'Nueva descripción' }).subscribe();
 
     const request = httpTesting.expectOne('http://localhost:8080/api/v1/accounts/7');
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ name: 'Nuevo nombre', description: 'Nueva descripcion' });
+    expect(request.request.body).toEqual({ name: 'Nuevo nombre', description: 'Nueva descripción' });
     request.flush({});
   });
 

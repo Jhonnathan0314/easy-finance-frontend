@@ -24,7 +24,7 @@ import { FUNDS_STYLES } from './funds-styles';
       </header>
       <nav class="actions" aria-label="Secciones de fondos">
         <a class="button secondary" routerLink="availability" data-testid="nav-availability">Disponibilidad</a>
-        <a class="button secondary" [routerLink]="['/app/accounts', accountId(), 'liquidity']">Liquidez</a>
+        <a class="button secondary" [routerLink]="['/app/accounts', accountId(), 'liquidity']">Cuentas financieras</a>
         @if (store.canCreateAny() && !creating()) { <button type="button" class="button btn-success" data-testid="create-fund" (click)="creating.set(true)">Crear fondo</button> }
       </nav>
       @if (store.archived()) { <p class="info" role="status" data-testid="archived-note">La cuenta está archivada: solo puedes consultar los fondos.</p> }
@@ -94,7 +94,7 @@ import { FUNDS_STYLES } from './funds-styles';
                   <td><span [class]="stateClass(f.state)">{{ state2(f.state) }}</span></td>
                   <td class="num">{{ money(f.balance) }}</td>
                   <td class="num">{{ target(f) }}</td>
-                  <td class="num">{{ f.shortfall != null ? money(f.shortfall) : '—' }}</td>
+                  <td class="num">{{ f.shortfall != null ? money(f.shortfall) : 'Sin información' }}</td>
                   <td class="num">{{ coverage(f.coverage) }}@if (f.overFunded) { <br><span class="badge warn">Sobrefinanciado</span> }</td>
                   <td>{{ targetDate(f) }}</td>
                   <td>{{ suggested(f) }}@if (f.suggestedContribution?.cycleTransition) { <br><small class="hint" data-testid="row-transition">Ciclo corto de transición</small> }@if (f.dataWarnings?.length) { <br><span class="badge warn" data-testid="row-warning">Con advertencias</span> }</td>

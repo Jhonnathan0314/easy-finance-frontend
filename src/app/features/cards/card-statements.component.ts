@@ -10,12 +10,13 @@ import { BasisBadgeComponent } from './card-shared.component';
 import { CardComparisonComponent } from './card-comparison.component';
 import { CardStatementFormComponent } from './card-statement-form.component';
 import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /** EF-11: extractos declarados (inmutables): declarar, reemplazar y anular con motivo; abrir la conciliación de un extracto. */
 @Component({
   selector: 'ef-card-statements',
   standalone: true,
-  imports: [FormsModule, BasisBadgeComponent, CardStatementFormComponent, CardComparisonComponent],
+  imports: [DateEsPipe, FormsModule, BasisBadgeComponent, CardStatementFormComponent, CardComparisonComponent],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="panel stack" aria-labelledby="statements-title" data-testid="card-statements">
@@ -34,7 +35,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
             <tbody>
               @for (s of statements(); track s.id) {
                 <tr [attr.data-testid]="'statement-' + s.id">
-                  <td>{{ s.periodStart }} → {{ s.cutDate }}</td>
+                  <td>{{ s.periodStart }} → {{ s.cutDate | dateEs }}</td>
                   <td>{{ s.dueDate ?? 'No declarada' }}</td>
                   <td class="num">{{ money(s.statementTotal) }}</td>
                   <td class="num">{{ s.paymentTotal != null ? money(s.paymentTotal) : 'No declarado' }}</td>

@@ -1,6 +1,7 @@
 import { liquidityErrorMessage } from '../liquidity/liquidity-errors';
 import { httpError } from '../../features/funds/funds.fixtures';
-import { CARD_DOCUMENTED_ERROR_CODES, CARD_ERROR_MESSAGES, CARD_WARNING_TEXTS, cardErrorMessage, cardMessage, cardWarningText, isCardNotAllowed, isCardsPath } from './cards-errors';
+import { CARD_DOCUMENTED_ERROR_CODES, CARD_ERROR_MESSAGES, cardErrorMessage, cardMessage, cardWarningText, isCardNotAllowed, isCardsPath } from './cards-errors';
+import { CARD_WARNING_TEXTS } from '../../shared/labels/domains/cards.labels';
 
 /** Lista literal de docs/api/cards-ef11.md (403, 422, 409) para que un código nuevo sin mensaje rompa la prueba. */
 const DOC_422 = [

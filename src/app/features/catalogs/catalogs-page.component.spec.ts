@@ -1,3 +1,4 @@
+import { DialogService } from '../../shared/dialog/dialog.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
@@ -137,18 +138,34 @@ describe('CatalogsPageComponent', () => {
     expect(component.paymentMethodForm.controls.type.hasError('required')).toBeTrue();
   });
 
+  it('asks a destructive confirmation before deactivating and does nothing when dismissed', async () => {
+    const fixture = configure();
+    const component = fixture.componentInstance;
+    const store = TestBed.inject(CatalogStore) as any;
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(false);
+
+    component.deactivateCategory({ id: 10, name: 'Casa' } as never);
+    component.deactivatePaymentMethod({ id: 20, name: 'Tarjeta' } as never);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(confirm.calls.allArgs().every(([options]) => options.destructive === true)).toBeTrue();
+    expect(store.deactivateCategory).not.toHaveBeenCalled();
+    expect(store.deactivatePaymentMethod).not.toHaveBeenCalled();
+  });
+
   it('hides admin actions for account members', () => {
     const fixture = configure('ACCOUNT_MEMBER');
 
     expect(fixture.nativeElement.textContent).toContain('Solo lectura');
-    expect(fixture.nativeElement.textContent).not.toContain('Nueva categoria');
+    expect(fixture.nativeElement.textContent).not.toContain('Nueva categoría');
   });
 
   it('blocks write actions when account is archived', () => {
     const fixture = configure('ACCOUNT_ADMIN', true);
 
-    expect(fixture.nativeElement.textContent).toContain('La cuenta esta archivada');
-    expect(fixture.nativeElement.textContent).not.toContain('Nueva categoria');
+    expect(fixture.nativeElement.textContent).toContain('La cuenta está archivada');
+    expect(fixture.nativeElement.textContent).not.toContain('Nueva categoría');
   });
 
   it('renders search inputs', () => {

@@ -1,3 +1,4 @@
+import { formatPercent as formatPercentShared } from '../../../shared/format/format';
 import { DatePrecision, DebtResponseDto } from '../../../shared/models';
 
 /** EF-05: una deuda sin `repaymentMode` (backend anterior) es STANDARD. */
@@ -33,11 +34,9 @@ export function fractionToPercent(fraction: number | null | undefined): number {
   return Number(((fraction ?? 0) * 100).toFixed(4));
 }
 
-/** Formato visible: 0.01 -> «1,00 %»; 0.126825 -> «12,6825 %». */
+/** Formato visible: 0.01 -> «1,00 %»; 0.126825 -> «12,6825 %»; sin dato (null) -> «Sin información»; solo un cero real muestra «0,00 %». */
 export function formatPercent(fraction: number | null | undefined): string {
-  const formatted = fractionToPercent(fraction).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-
-  return `${formatted} %`;
+  return formatPercentShared(fraction, { base: 'fraction', fixed2: true });
 }
 
 const MONTHS_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];

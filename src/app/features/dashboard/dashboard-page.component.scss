@@ -169,7 +169,7 @@
   border-color: var(--color-accent);
   background: var(--color-info-bg);
   color: var(--color-accent-hover);
-  box-shadow: inset 0 0 0 1px #2563eb;
+  box-shadow: inset 0 0 0 1px var(--color-focus-ring);
   font-weight: 700;
 }
 
@@ -195,7 +195,7 @@
 .skeleton-card {
   min-height: 6.25rem;
   border-radius: 8px;
-  background: linear-gradient(90deg, #eef2f7 25%, var(--color-bg) 37%, #eef2f7 63%);
+  background: linear-gradient(90deg, var(--color-border) 25%, var(--color-bg) 37%, var(--color-border) 63%);
   background-size: 400% 100%;
   animation: shimmer 1.3s ease infinite;
 }
@@ -295,7 +295,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #2563eb;
+  background: var(--color-accent);
 }
 
 .breakdown-row.income .bar-track span,
@@ -308,7 +308,7 @@
 }
 
 .breakdown-row.payment-type .bar-track span {
-  background: #7c3aed;
+  background: var(--color-info-text);
 }
 
 .timeline-bars {
@@ -327,7 +327,7 @@
 }
 
 .outflow-bar {
-  background: #dc2626;
+  background: var(--color-error-solid);
 }
 
 .badge {

@@ -63,7 +63,7 @@ describe('AccountsPageComponent', () => {
   });
 
   it('shows the empty state when there are no accounts', () => {
-    expect(fixture.nativeElement.textContent).toContain('Aun no tienes cuentas');
+    expect(fixture.nativeElement.textContent).toContain('Aún no tienes cuentas');
   });
 
   it('requires account name on the create form', () => {

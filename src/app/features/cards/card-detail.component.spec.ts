@@ -92,7 +92,7 @@ describe('CardDetailComponent (EF-11 detalle)', () => {
   it('links the statement payment to the liquidity transfers (no payment is created from Cards)', () => {
     setup();
     expect((q('payment-transfers-link') as HTMLAnchorElement).getAttribute('href')).toBe('/app/accounts/1/liquidity/transfers');
-    expect(q('payment-link')?.textContent).toContain('Desde Tarjetas no se crean pagos');
+    expect(q('payment-link')?.textContent).toContain('Desde Tarjetas de crédito no se crean pagos');
   });
 
   it('ADMIN can write everything: forms are present', () => {

@@ -9,15 +9,16 @@ import { OpeningCompositionView } from '../../core/cards/cards.models';
 import { IdempotencyKeyHolder, amountText, isCopAmountText, openingStatusLabel } from '../../core/cards/cards.utils';
 import { BasisBadgeComponent } from './card-shared.component';
 import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /**
  * EF-11: composición de apertura. Total declarado (lo que muestra el banco) = capital de cuotas (calculado desde Deudas) + saldo revolvente
- * (calculado, no editable). La apertura de Liquidez debe ser el saldo revolvente: si difiere se avisa, nunca se ajusta sola.
+ * (calculado, no editable). La apertura de Cuentas financieras debe ser el saldo revolvente: si difiere se avisa, nunca se ajusta sola.
  */
 @Component({
   selector: 'ef-card-opening',
   standalone: true,
-  imports: [ReactiveFormsModule, BasisBadgeComponent],
+  imports: [DateEsPipe, ReactiveFormsModule, BasisBadgeComponent],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="panel stack" aria-labelledby="opening-comp-title" data-testid="card-opening">
@@ -27,12 +28,12 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
       } @else if (loaded()) {
         @if (view()?.id; as id) {
           <dl class="summary" data-testid="opening-comp-figures">
-            <div class="figure"><dt>Total declarado al {{ view()?.asOfDate }} <ef-basis [basis]="view()?.declaredBasis ?? 'DECLARED'" /></dt><dd data-testid="opening-declared">{{ amount(view()?.declaredTotal) }}</dd></div>
+            <div class="figure"><dt>Total declarado al {{ view()?.asOfDate | dateEs }} <ef-basis [basis]="view()?.declaredBasis ?? 'DECLARED'" /></dt><dd data-testid="opening-declared">{{ amount(view()?.declaredTotal) }}</dd></div>
             <div class="figure"><dt>Capital de cuotas <ef-basis [basis]="view()?.installmentCapitalBasis ?? 'CALCULATED'" /></dt><dd data-testid="opening-installments">{{ amount(view()?.installmentCapital) }}</dd>
               @if (view()?.currentInstallmentCapital != null) { <small>Capital pendiente hoy: {{ amount(view()?.currentInstallmentCapital) }}</small> }
             </div>
             <div class="figure"><dt>Saldo revolvente <ef-basis basis="CALCULATED" /></dt><dd data-testid="opening-revolving">{{ amount(view()?.revolvingBalance) }}</dd><small>Total declarado − capital de cuotas (no editable).</small></div>
-            <div class="figure"><dt>Apertura en Liquidez</dt><dd data-testid="opening-amount-liquidity">{{ view()?.openingAmount != null ? amount(view()?.openingAmount) : 'Sin apertura' }}</dd></div>
+            <div class="figure"><dt>Apertura en Cuentas financieras</dt><dd data-testid="opening-amount-liquidity">{{ view()?.openingAmount != null ? amount(view()?.openingAmount) : 'Sin apertura' }}</dd></div>
           </dl>
           <p [class]="view()?.status === 'OK' ? 'success' : 'notice'" data-testid="opening-comp-status">
             {{ statusText(view()?.status) }}@if (view()?.difference) { · diferencia {{ amount(view()?.difference) }} }
@@ -51,10 +52,10 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
         <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" data-testid="opening-comp-form" aria-label="Declarar composición de apertura">
           <label class="field"><span>Total declarado por el banco (COP)</span><input type="number" step="0.01" min="0" formControlName="declaredTotal" data-testid="opening-comp-total"></label>
           <label class="field wide"><span>Nota (opcional)</span><input type="text" maxlength="500" formControlName="note" data-testid="opening-comp-note"></label>
-          <p class="hint wide">El capital de cuotas se calcula con las deudas de cuotas ligadas a la tarjeta; no se digita. La apertura de la tarjeta en Liquidez debe ser el saldo revolvente.</p>
+          <p class="hint wide">El capital de cuotas se calcula con las deudas de cuotas ligadas a la tarjeta; no se digita. La apertura de la tarjeta en Cuentas financieras debe ser el saldo revolvente.</p>
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="opening-comp-form-error">{{ text }}</p> }
           @if (message(); as text) { <p class="success wide" role="status" data-testid="opening-comp-success">{{ text }}</p> }
-          <div class="form-actions"><button class="button btn-success" type="submit" data-testid="opening-comp-save" [disabled]="form.invalid || saving()">{{ saving() ? 'Guardando…' : 'Declarar composición' }}</button></div>
+          <div class="form-actions"><button class="button btn-success" type="submit" data-testid="opening-comp-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Declarar composición' }}</button></div>
         </form>
       } @else {
         <p class="hint" data-testid="opening-comp-readonly">Solo el administrador o el titular de la tarjeta pueden declarar la composición.</p>

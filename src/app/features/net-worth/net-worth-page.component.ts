@@ -25,7 +25,7 @@ import { NET_WORTH_STYLES } from './net-worth-styles';
   template: `
     <section class="page-shell" aria-labelledby="nw-title" data-testid="net-worth-page">
       <header>
-        <h1 id="nw-title" class="page-title">Patrimonio</h1>
+        <h1 id="nw-title" class="page-title">Patrimonio neto</h1>
         <p class="page-subtitle">Lo que tienes menos lo que debes: dinero, por cobrar y activos no financieros, menos deudas y tarjetas. Es una lectura derivada; no modifica tus datos.</p>
       </header>
       <nav class="actions" aria-label="Secciones de patrimonio">
@@ -34,7 +34,7 @@ import { NET_WORTH_STYLES } from './net-worth-styles';
       </nav>
       <form class="panel toolbar" (submit)="$event.preventDefault(); load()" aria-label="Fecha de consulta del patrimonio">
         <label class="field"><span>Al cierre de</span><input type="date" [max]="today" [value]="asOf()" data-testid="asof" (change)="asOf.set($any($event.target).value)"></label>
-        <button class="button btn-info" type="submit" data-testid="load-net-worth" [disabled]="store.viewLoading()">{{ store.viewLoading() ? 'Consultando…' : 'Consultar' }}</button>
+        <button class="button btn-info" type="submit" data-testid="load-net-worth" [disabled]="store.viewLoading()" [attr.aria-busy]="store.viewLoading() ? 'true' : null">{{ store.viewLoading() ? 'Consultando…' : 'Consultar' }}</button>
       </form>
 
       @if (errorText(); as text) {
@@ -108,12 +108,12 @@ import { NET_WORTH_STYLES } from './net-worth-styles';
                     <tr [attr.data-testid]="'nw-asset-' + a.assetId">
                       <th scope="row">{{ a.name }}<br><small class="hint">{{ kind(a.kind) }}</small></th>
                       <td>{{ recognition(a.recognition) }}</td>
-                      <td class="num">{{ a.recognition === 'RECOGNIZED' && a.attributableValue != null ? money(a.attributableValue) : '—' }}</td>
+                      <td class="num">{{ a.recognition !== 'RECOGNIZED' ? 'No aplica' : a.attributableValue != null ? money(a.attributableValue) : 'Sin información' }}</td>
                       <td class="num">{{ percent(a.ownershipPercent) }}</td>
                       <td>{{ age(a) }}@if (a.stale) { <br><span class="badge warn">Desactualizada</span> }</td>
-                      <td class="num">{{ a.linkedDebtRemaining != null ? money(a.linkedDebtRemaining) : '—' }}</td>
-                      <td class="num">{{ a.equity != null ? money(a.equity) : '—' }}</td>
-                      <td class="num">{{ (a.investmentNotYetValued ?? 0) > 0 || (a.improvementsSinceValuation ?? 0) > 0 ? money((a.investmentNotYetValued ?? 0) + (a.improvementsSinceValuation ?? 0)) : '—' }}</td>
+                      <td class="num">{{ a.linkedDebtRemaining != null ? money(a.linkedDebtRemaining) : 'No aplica' }}</td>
+                      <td class="num">{{ a.equity != null ? money(a.equity) : 'Sin información' }}</td>
+                      <td class="num">{{ (a.investmentNotYetValued ?? 0) > 0 || (a.improvementsSinceValuation ?? 0) > 0 ? money((a.investmentNotYetValued ?? 0) + (a.improvementsSinceValuation ?? 0)) : 'Sin información' }}</td>
                     </tr>
                   }
                 </tbody>

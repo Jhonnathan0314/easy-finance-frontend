@@ -39,7 +39,7 @@ describe('reconciliation messages (EF-03)', () => {
     const error = new HttpErrorResponse({ status: 409, error: { code: 'RECONCILIATION_PREVIEW_STALE', message: 'x' } });
 
     expect(apiErrorCode(error)).toBe('RECONCILIATION_PREVIEW_STALE');
-    expect(apiErrorMessage(error, 'fallback')).toContain('Revise nuevamente');
+    expect(apiErrorMessage(error, 'fallback')).toContain('Revisa de nuevo');
     expect(apiErrorMessage({ error: { code: 'OTHER', message: 'Mensaje del servidor' } }, 'fallback')).toBe('Mensaje del servidor');
     expect(apiErrorMessage(null, 'fallback')).toBe('fallback');
   });

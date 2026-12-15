@@ -13,6 +13,7 @@ import { PeriodSelection } from '../../shared/models';
 import { PeriodSelectorComponent } from '../../shared/ui/period-selector/period-selector.component';
 import { LIQUIDITY_STYLES } from './liquidity-styles';
 import { LiquidityWarningsComponent } from './liquidity-warnings.component';
+import { formatDate } from '../../shared/format/format';
 
 type DateMode = 'DATE' | 'PERIOD';
 
@@ -25,11 +26,11 @@ type DateMode = 'DATE' | 'PERIOD';
   template: `
     <section class="page-shell" aria-labelledby="lq-title" data-testid="liquidity-page">
       <header>
-        <h1 id="lq-title" class="page-title">Liquidez</h1>
+        <h1 id="lq-title" class="page-title">Cuentas financieras</h1>
         <p class="page-subtitle">Dinero disponible en efectivo, bancos y billeteras, con las tarjetas de crédito como deuda aparte.</p>
       </header>
 
-      <nav class="actions" aria-label="Secciones de liquidez">
+      <nav class="actions" aria-label="Secciones de cuentas financieras">
         <a class="button secondary" routerLink="accounts" data-testid="nav-accounts">Cuentas financieras</a>
         <a class="button secondary" routerLink="transfers" data-testid="nav-transfers">Transferencias</a>
         <a class="button secondary" routerLink="data-quality" data-testid="nav-data-quality">Calidad de datos</a>
@@ -69,7 +70,7 @@ type DateMode = 'DATE' | 'PERIOD';
         } @else {
           <ef-period-selector [selection]="selection()" (selectionChange)="selection.set($event)" ariaLabel="Fin de período para el saldo" />
         }
-        <button class="button btn-info" type="submit" data-testid="load-liquidity" [disabled]="store.isLoading()">{{ store.isLoading() ? 'Consultando…' : 'Consultar' }}</button>
+        <button class="button btn-info" type="submit" data-testid="load-liquidity" [disabled]="store.isLoading()" [attr.aria-busy]="store.isLoading() ? 'true' : null">{{ store.isLoading() ? 'Consultando…' : 'Consultar' }}</button>
       </form>
 
       @if (errorText(); as text) {
@@ -297,7 +298,7 @@ export class LiquidityPageComponent {
       return 'Sin saldo de apertura';
     }
     if (line.status === 'NOT_YET_OPEN') {
-      return `Anterior a la apertura (${line.balanceDate ?? ''})`;
+      return `Anterior a la apertura (${formatDate(line.balanceDate)})`;
     }
 
     return line.balance == null ? 'Sin dato' : copText(line.balance);

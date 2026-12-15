@@ -5,17 +5,19 @@ import { Observable, take } from 'rxjs';
 
 import { AssetsApiService } from '../../core/assets/assets-api.service';
 import { assetErrorMessage } from '../../core/assets/assets-errors';
-import { IdempotencyKeyHolder, VALUATION_METHODS, VALUATION_METHOD_LABELS, asList, isFutureDate, isValidAmount, methodLabel, money, statusLabel, todayBogota } from '../../core/assets/assets.utils';
+import { IdempotencyKeyHolder, VALUATION_METHODS, asList, isFutureDate, isValidAmount, methodLabel, money, statusLabel, todayBogota } from '../../core/assets/assets.utils';
+import { VALUATION_METHOD_LABELS } from '../../shared/labels/domains/assets.labels';
 import { AccountStore } from '../../core/state/account.store';
 import { AssetView, ValuationMethod, ValuationResult, ValuationView } from '../../shared/models';
 import { ReasonBoxComponent } from '../receivables/reason-box.component';
 import { ASSETS_STYLES } from './assets-styles';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /** EF-12: valoraciones declaradas (crear / anular / reemplazar). Cada valoración es un «escalón»: rige hasta la siguiente; no se interpola. */
 @Component({
   selector: 'ef-asset-valuations',
   standalone: true,
-  imports: [ReactiveFormsModule, ReasonBoxComponent],
+  imports: [DateEsPipe, ReactiveFormsModule, ReasonBoxComponent],
   styles: [ASSETS_STYLES],
   template: `
     <section class="panel stack" aria-labelledby="av-title" data-testid="valuations-section">
@@ -26,7 +28,7 @@ import { ASSETS_STYLES } from './assets-styles';
       @if (canManage() && !formOpen()) { <div class="actions"><button type="button" class="button btn-success" data-testid="valuation-new" (click)="openNew()">Registrar valoración</button></div> }
       @if (formOpen()) {
         <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" data-testid="valuation-form" [attr.aria-label]="replacing() ? 'Reemplazar valoración' : 'Registrar valoración'">
-          @if (replacing(); as old) { <p class="info wide" data-testid="valuation-replace-note">Reemplazas la valoración del {{ old.valuationDate }}: se anula y se registra la nueva en una sola operación.</p> }
+          @if (replacing(); as old) { <p class="info wide" data-testid="valuation-replace-note">Reemplazas la valoración del {{ old.valuationDate | dateEs }}: se anula y se registra la nueva en una sola operación.</p> }
           <label class="field"><span>Fecha de la valoración (exacta, no futura)</span><input type="date" [max]="today" formControlName="date" data-testid="valuation-date"></label>
           <label class="field"><span>Valor comercial (COP)</span><input type="number" min="0" step="0.01" formControlName="amount" data-testid="valuation-amount"></label>
           <label class="field">
@@ -39,7 +41,7 @@ import { ASSETS_STYLES } from './assets-styles';
           @if (replacing()) { <label class="field wide"><span>Motivo del reemplazo (5 a 500 caracteres)</span><input type="text" maxlength="500" formControlName="reason" data-testid="valuation-reason"></label> }
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="valuation-error">{{ text }}</p> }
           <div class="actions wide">
-            <button class="button btn-success" type="submit" data-testid="valuation-save" [disabled]="saving()">{{ saving() ? 'Guardando…' : replacing() ? 'Reemplazar valoración' : 'Guardar valoración' }}</button>
+            <button class="button btn-success" type="submit" data-testid="valuation-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : replacing() ? 'Reemplazar valoración' : 'Guardar valoración' }}</button>
             <button class="button secondary" type="button" data-testid="valuation-cancel-form" (click)="closeForm()">Cancelar</button>
           </div>
         </form>
@@ -54,7 +56,7 @@ import { ASSETS_STYLES } from './assets-styles';
             <tbody>
               @for (v of items(); track v.id) {
                 <tr [attr.data-testid]="'valuation-row-' + v.id" [class.cancelled]="v.status !== 'ACTIVE'">
-                  <td>{{ v.valuationDate }}</td>
+                  <td>{{ v.valuationDate | dateEs }}</td>
                   <td class="num">{{ money(v.amount) }}</td>
                   <td>{{ method(v.method) }}@if (v.sourceNote) { <br><small class="hint">{{ v.sourceNote }}</small> }</td>
                   <td>{{ status(v.status) }}@if (v.cancelReason) { <br><small class="hint">Motivo: {{ v.cancelReason }}</small> }</td>

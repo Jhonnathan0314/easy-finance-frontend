@@ -35,7 +35,7 @@ describe('AssetValuationsComponent (EF-12)', () => {
   it('lists valuations with method, date and status', () => {
     const { q } = mount(AssetValuationsComponent);
     expect(q('valuation-row-7')?.textContent).toContain('Avalúo profesional');
-    expect(q('valuation-row-7')?.textContent).toContain('2026-06-01');
+    expect(q('valuation-row-7')?.textContent).toContain('01/06/2026');
     expect(q('valuation-row-7')?.textContent).toContain(copText(500_000_000));
   });
 

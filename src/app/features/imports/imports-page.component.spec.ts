@@ -91,7 +91,7 @@ describe('ImportsPageComponent', () => {
         debtPaymentType: null,
         debtPaymentNotes: null,
         valid: false,
-        errors: [{ column: 'Categoria', code: 'CATEGORY_NOT_FOUND', message: 'Categoria no existe.' }],
+        errors: [{ column: 'Categoría', code: 'CATEGORY_NOT_FOUND', message: 'Categoría no existe.' }],
         createdExpenseId: null,
         createdDebtPaymentId: null
       }
@@ -107,7 +107,7 @@ describe('ImportsPageComponent', () => {
         ...previewBatch.rows[0],
         appliesDebtPayment: true,
         debtId: 9,
-        debtLabel: 'Credito cocina',
+        debtLabel: 'Crédito cocina',
         debtPaymentType: 'INSTALLMENT',
         debtPaymentNotes: 'Cuota mayo',
         errors: []
@@ -418,7 +418,7 @@ describe('ImportsPageComponent', () => {
                 totalRows: 1,
                 createdCount: 1,
                 invalidRows: 0,
-                rows: [{ rowNumber: 2, name: 'Prestamo carro', totalAmount: 5000000, valid: true, errors: [], createdDebtId: 9 }]
+                rows: [{ rowNumber: 2, name: 'Préstamo carro', totalAmount: 5000000, valid: true, errors: [], createdDebtId: 9 }]
               })
             ),
             previewDebtFile: jasmine.createSpy('previewDebtFile').and.returnValue(
@@ -429,7 +429,7 @@ describe('ImportsPageComponent', () => {
                 totalRows: 1,
                 createdCount: 0,
                 invalidRows: 0,
-                rows: [{ rowNumber: 2, name: 'Prestamo carro', totalAmount: 5000000, valid: true, errors: [], createdDebtId: null }]
+                rows: [{ rowNumber: 2, name: 'Préstamo carro', totalAmount: 5000000, valid: true, errors: [], createdDebtId: null }]
               })
             ),
             getBatch: jasmine.createSpy('getBatch').and.returnValue(of(currentBatch())),
@@ -523,8 +523,8 @@ describe('ImportsPageComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Jonatan');
     expect(fixture.nativeElement.textContent).toContain('Mary');
-    expect(fixture.nativeElement.textContent).toContain('Categoria no existe.');
-    expect(fixture.nativeElement.textContent).toContain('Revisar catalogos');
+    expect(fixture.nativeElement.textContent).toContain('Categoría no existe.');
+    expect(fixture.nativeElement.textContent).toContain('Revisar catálogos');
   });
 
   it('shows debt payment metadata when a preview row applies to a debt', () => {
@@ -532,7 +532,7 @@ describe('ImportsPageComponent', () => {
     const text = fixture.nativeElement.textContent;
 
     expect(text).toContain('Pago deuda');
-    expect(text).toContain('Credito cocina');
+    expect(text).toContain('Crédito cocina');
     expect(text).toContain('En cuotas');
     expect(text).toContain('Cuota mayo');
   });
@@ -577,14 +577,14 @@ describe('ImportsPageComponent', () => {
           {
             ...debtPaymentBatch.rows[0],
             valid: false,
-            errors: [{ column: 'Deuda', code: 'IMPORT_DEBT_NOT_FOUND', message: 'La deuda no existe o no esta activa.' }]
+            errors: [{ column: 'Deuda', code: 'IMPORT_DEBT_NOT_FOUND', message: 'La deuda no existe o no está activa.' }]
           }
         ]
       }
     });
 
     expect(fixture.nativeElement.textContent).toContain('Deuda');
-    expect(fixture.nativeElement.textContent).toContain('La deuda no existe o no esta activa.');
+    expect(fixture.nativeElement.textContent).toContain('La deuda no existe o no está activa.');
   });
 
   it('shows created debt payment id after confirmation response includes it', () => {
@@ -618,7 +618,7 @@ describe('ImportsPageComponent', () => {
   it('blocks actions when account is archived', () => {
     const fixture = configure({ archived: true });
 
-    expect(fixture.nativeElement.textContent).toContain('La cuenta esta archivada');
+    expect(fixture.nativeElement.textContent).toContain('La cuenta está archivada');
     expect(fixture.componentInstance.canPreview()).toBeFalse();
     expect(fixture.componentInstance.canConfirm()).toBeFalse();
   });
@@ -638,12 +638,12 @@ describe('ImportsPageComponent', () => {
   it('shows the updated expense row limit without changing income import guidance', () => {
     const fixture = configure();
 
-    expect(fixture.nativeElement.textContent).toContain('maximo 1500 filas');
+    expect(fixture.nativeElement.textContent).toContain('máximo 1500 filas');
 
     fixture.componentInstance.activeMode.set('incomes');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('maximo 1000 filas');
+    expect(fixture.nativeElement.textContent).toContain('máximo 1000 filas');
   });
 
   it('clears selected file, preview, messages and row filter', () => {
@@ -666,7 +666,7 @@ describe('ImportsPageComponent', () => {
     expect(component.rowFilter()).toBe('all');
     expect(fakeInput.value).toBe('');
     expect(fixture.nativeElement.textContent).toContain('Sin preview cargado');
-    expect(fixture.nativeElement.textContent).not.toContain('Credito cocina');
+    expect(fixture.nativeElement.textContent).not.toContain('Crédito cocina');
   });
 
   it('allows selecting another file after clearing', () => {
@@ -720,7 +720,7 @@ describe('ImportsPageComponent', () => {
     const fixture = configure({ archived: true });
     const text = fixture.nativeElement.textContent;
 
-    expect(text).toContain('La cuenta esta archivada');
+    expect(text).toContain('La cuenta está archivada');
     expect(text).toContain('Descargar plantilla Excel');
   });
 
@@ -736,7 +736,7 @@ describe('ImportsPageComponent', () => {
 
     expect(text).toContain('Gastos');
     expect(text).toContain('Ingresos');
-    expect(text).toContain('Categorias');
+    expect(text).toContain('Categorías');
     expect(text).toContain('Medios de pago');
     expect(text).toContain('Presupuestos');
   });
@@ -810,10 +810,10 @@ describe('ImportsPageComponent', () => {
             amount: null,
             participantId: 9,
             participantLabel: 'Empleado apoyo',
-            categoryName: 'Categoria inexistente',
+            categoryName: 'Categoría inexistente',
             categoryId: null,
             valid: false,
-            errors: ['La fecha no tiene formato valido.', { column: 'Categoria', code: 'CATEGORY_NOT_FOUND', message: 'Categoria invalida.' }]
+            errors: ['La fecha no tiene formato valido.', { column: 'Categoría', code: 'CATEGORY_NOT_FOUND', message: 'Categoría invalida.' }]
           }
         ]
       }
@@ -823,13 +823,13 @@ describe('ImportsPageComponent', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
 
-    expect(text).toContain('Preview stateless de ingresos');
+    expect(text).toContain('Previsualización de ingresos');
     expect(text).toContain('Fila mala');
     expect(text).toContain('Empleado principal');
     expect(text).toContain('Empleado apoyo');
-    expect(text).toContain('Categoria inexistente');
+    expect(text).toContain('Categoría inexistente');
     expect(text).toContain('La fecha no tiene formato valido.');
-    expect(text).toContain('Categoria invalida.');
+    expect(text).toContain('Categoría invalida.');
     expect(store.importIncomeFile).not.toHaveBeenCalled();
   });
 
@@ -839,8 +839,8 @@ describe('ImportsPageComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Importar categorias desde Excel');
-    expect(text).toContain('Importar categorias');
+    expect(text).toContain('Importar categorías desde Excel');
+    expect(text).toContain('Importar categorías');
   });
 
   it('downloads category template using a temporary object url', () => {
@@ -886,8 +886,8 @@ describe('ImportsPageComponent', () => {
         rows: [
           {
             rowNumber: 2,
-            name: 'Nueva categoria',
-            description: 'Descripcion del usuario',
+            name: 'Nueva categoría',
+            description: 'Descripción del usuario',
             type: 'EXPENSE',
             valid: false,
             errors: ['El nombre ya existe.']
@@ -899,9 +899,9 @@ describe('ImportsPageComponent', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
 
-    expect(text).toContain('Preview stateless de categorias');
-    expect(text).toContain('Nueva categoria');
-    expect(text).toContain('Descripcion del usuario');
+    expect(text).toContain('Previsualización de categorías');
+    expect(text).toContain('Nueva categoría');
+    expect(text).toContain('Descripción del usuario');
     expect(text).toContain('Gasto');
     expect(text).toContain('El nombre ya existe.');
   });
@@ -972,10 +972,10 @@ describe('ImportsPageComponent', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
 
-    expect(text).toContain('Preview stateless de medios de pago');
+    expect(text).toContain('Previsualización de medios de pago');
     expect(text).toContain('Tarjeta vieja');
     expect(text).toContain('Banco');
-    expect(text).toContain('Tarjeta de credito');
+    expect(text).toContain('Tarjeta de crédito');
     expect(text).toContain('El tipo no es valido.');
   });
 
@@ -1054,7 +1054,7 @@ describe('ImportsPageComponent', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
 
-    expect(text).toContain('Preview stateless de presupuesto anual');
+    expect(text).toContain('Previsualización de presupuesto anual');
     expect(text).toContain('Presupuesto 2026');
     expect(text).toContain('Mercado');
     expect(text).toContain('Presupuesto familiar');
@@ -1122,7 +1122,7 @@ describe('ImportsPageComponent', () => {
         rows: [
           {
             rowNumber: 2,
-            name: 'Prestamo carro',
+            name: 'Préstamo carro',
             totalAmount: 5000000,
             remainingBalance: 3000000,
             installmentCount: 12,
@@ -1148,8 +1148,8 @@ describe('ImportsPageComponent', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
 
-    expect(text).toContain('Preview stateless de deudas');
-    expect(text).toContain('Prestamo carro');
+    expect(text).toContain('Previsualización de deudas');
+    expect(text).toContain('Préstamo carro');
     expect(text).toContain('Fila mala');
     expect(text).toContain('Empleado principal');
     expect(text).toContain('Capital debe ser mayor a 0');
@@ -1166,7 +1166,7 @@ describe('ImportsPageComponent', () => {
         totalRows: 1,
         createdCount: 0,
         invalidRows: 0,
-        rows: [{ rowNumber: 2, name: 'Prestamo carro', totalAmount: 5000000, valid: true, errors: [] }]
+        rows: [{ rowNumber: 2, name: 'Préstamo carro', totalAmount: 5000000, valid: true, errors: [] }]
       }
     });
     const store = TestBed.inject(ImportsStore) as jasmine.SpyObj<ImportsStore>;

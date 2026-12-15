@@ -28,7 +28,7 @@ describe('funds-errors (EF-10)', () => {
       ])
     );
     expect(text).toContain('quedaría negativo');
-    expect(text).toContain('2026-12-16');
+    expect(text).toContain('16/12/2026');
     expect(text).toMatch(/50\.000/);
     expect(text).toMatch(/120\.000/);
     expect(text).toContain('anular un aporte');

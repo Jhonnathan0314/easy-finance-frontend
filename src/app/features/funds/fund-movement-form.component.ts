@@ -8,21 +8,12 @@ import { FundsApiService } from '../../core/funds/funds-api.service';
 import { fundErrorMessage } from '../../core/funds/funds-errors';
 import { FundEligibleCardPayment, FundEligibleTransfer, FundExpenseCoverageView, FundMovementResult, FundMovementType, FundMovementView, FundView, FundingMode } from '../../core/funds/funds.models';
 import { FundsStore } from '../../core/funds/funds.store';
-import {
-  FUNDING_MODE_LABELS,
-  IdempotencyKeyHolder,
-  MOVEMENT_TYPE_LABELS,
-  VIRTUAL_NOTICE,
-  allowedMovementTypes,
-  copText,
-  heldAccountForeign,
-  isFutureDate,
-  isValidAmount,
-  todayBogota
-} from '../../core/funds/funds.utils';
+import { IdempotencyKeyHolder, VIRTUAL_NOTICE, allowedMovementTypes, copText, heldAccountForeign, isFutureDate, isValidAmount, todayBogota } from '../../core/funds/funds.utils';
+import { FUNDING_MODE_LABELS, MOVEMENT_TYPE_LABELS } from '../../shared/labels/domains/funds.labels';
 import { AccountStore } from '../../core/state/account.store';
 import { ExpenseResponseDto } from '../../shared/models';
 import { FUNDS_STYLES } from './funds-styles';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /**
  * EF-10: registrar (o reemplazar) un movimiento: aporte, retiro, utilización o saldo inicial declarado. VIRTUAL no mueve dinero;
@@ -32,7 +23,7 @@ import { FUNDS_STYLES } from './funds-styles';
 @Component({
   selector: 'ef-fund-movement-form',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [DateEsPipe, ReactiveFormsModule],
   styles: [FUNDS_STYLES],
   template: `
     <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid panel" data-testid="movement-form" [attr.aria-label]="replacing() ? 'Reemplazar movimiento' : 'Registrar movimiento'">
@@ -96,7 +87,7 @@ import { FUNDS_STYLES } from './funds-styles';
             @for (p of cardPayments(); track p.payment.transferId) { <option [value]="p.payment.transferId">#{{ p.payment.transferId }} · {{ p.payment.date }} · pago {{ money(p.payment.amount) }} · restante {{ money(p.remaining) }}</option> }
           </select>
           @if (cardPaymentsLoaded() && cardPayments().length === 0) {
-            <small class="hint" data-testid="no-card-payments">No hay pagos de esta tarjeta (transferencias «Pago de tarjeta» activas) para referenciar. Regístralo primero en Liquidez.</small>
+            <small class="hint" data-testid="no-card-payments">No hay pagos de esta tarjeta (transferencias «Pago de tarjeta» activas) para referenciar. Regístralo primero en Cuentas financieras.</small>
           }
           @if (selectedCardPayment(); as p) {
             <small class="hint" data-testid="card-payment-remaining">Pago #{{ p.payment.transferId }}: importe {{ money(p.payment.amount) }}, restante {{ money(p.remaining) }} (considera los retiros de todos los fondos). El retiro no mueve caja: solo libera la reserva.</small>
@@ -109,7 +100,7 @@ import { FUNDS_STYLES } from './funds-styles';
           <span>Gasto que se paga con el fondo (opcional)</span>
           <select formControlName="expense" data-testid="movement-expense">
             <option value="">Sin gasto (retiro libre)</option>
-            @for (e of expenses(); track e.id) { <option [value]="e.id">{{ e.expenseDate }} · {{ e.description }} · {{ money(e.amount) }}</option> }
+            @for (e of expenses(); track e.id) { <option [value]="e.id">{{ e.expenseDate | dateEs }} · {{ e.description }} · {{ money(e.amount) }}</option> }
           </select>
         </label>
         @if (coverage(); as c) {
@@ -127,7 +118,7 @@ import { FUNDS_STYLES } from './funds-styles';
       </label>
       @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="movement-error">{{ text }}</p> }
       <div class="actions wide">
-        <button class="button btn-success" type="submit" data-testid="movement-save" [disabled]="saving() || blockedByHeldAccount()">{{ saving() ? 'Guardando…' : replacing() ? 'Reemplazar movimiento' : 'Registrar movimiento' }}</button>
+        <button class="button btn-success" type="submit" data-testid="movement-save" [disabled]="saving() || blockedByHeldAccount()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : replacing() ? 'Reemplazar movimiento' : 'Registrar movimiento' }}</button>
         <button class="button secondary" type="button" data-testid="movement-cancel" (click)="cancelled.emit()">Cancelar</button>
       </div>
     </form>
@@ -206,7 +197,7 @@ export class FundMovementFormComponent implements OnInit {
   protected readonly noTransfersText = computed(() =>
     this.fund().heldFinancialAccountId == null
       ? 'El fondo no tiene cuenta financiera retenida, así que no hay transferencias que lo respalden. Usa una reserva virtual.'
-      : 'No hay transferencias hacia la cuenta del fondo con importe restante por referenciar. Registra primero la transferencia en Liquidez.'
+      : 'No hay transferencias hacia la cuenta del fondo con importe restante por referenciar. Registra primero la transferencia en Cuentas financieras.'
   );
   protected readonly overCoverage = computed(() => {
     const c = this.coverage();

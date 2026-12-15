@@ -1,4 +1,3 @@
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -31,6 +30,9 @@ import {
 } from '../../shared/models';
 import { enumLabel } from '../../shared/ui/enum-labels';
 import { PeriodSelectorComponent } from '../../shared/ui/period-selector/period-selector.component';
+import { DateTimeEsPipe, MoneyPipe, PercentEsPipe } from '../../shared/format/format.pipes';
+import { serverMessageOrGeneric } from '../../core/errors/error-text';
+import { formatDate } from '../../shared/format/format';
 
 type PeriodPreset =
   | 'this-month'
@@ -68,14 +70,14 @@ type AdvancedFilter =
 @Component({
   selector: 'ef-dashboard-page',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, RouterLink, PeriodSelectorComponent],
+  imports: [PercentEsPipe, DateTimeEsPipe, MoneyPipe, ReactiveFormsModule, RouterLink, PeriodSelectorComponent],
   styleUrl: './dashboard-page.component.scss',
   template: `
     <section class="page-shell">
       <div class="page-header">
         <div>
-          <h1 class="page-title">Dashboard</h1>
-          <p class="page-subtitle">Exploracion financiera de la cuenta {{ accountId() }}.</p>
+          <h1 class="page-title">Resumen general</h1>
+          <p class="page-subtitle">Exploración financiera de la cuenta {{ accountId() }}.</p>
           <p class="page-subtitle" data-testid="financial-flows-note">
             Nota: el «consumo conceptual» (legado) de este dashboard no es igual al consumo económico.
             <a [routerLink]="['/app/accounts', accountId(), 'financial-flows']" data-testid="financial-flows-link">Ver Flujos financieros</a>
@@ -89,7 +91,7 @@ type AdvancedFilter =
 
       <form class="panel filters-panel" [formGroup]="filtersForm" (ngSubmit)="loadDashboard()">
         <div class="period-bar">
-          <div class="period-chips" role="group" aria-label="Periodo">
+          <div class="period-chips" role="group" aria-label="Período">
             @for (preset of periodPresets; track preset.id) {
               <button
                 type="button"
@@ -135,7 +137,7 @@ type AdvancedFilter =
         </div>
 
         @if (periodMode() === 'custom') {
-          <div class="filters custom-period" aria-label="Periodo personalizado">
+          <div class="filters custom-period" aria-label="Período personalizado">
             <ef-period-selector
               class="custom-period-selector"
               [nullable]="true"
@@ -178,7 +180,7 @@ type AdvancedFilter =
               </select>
             </label> }
             @if (advancedFilterVisible('expenseCategory')) { <label>
-              <span>Categoria gasto</span>
+              <span>Categoría gasto</span>
               <select formControlName="expenseCategoryId">
                 <option value="">Todas</option>
                 @for (category of expenseCategories(); track category.id) {
@@ -187,7 +189,7 @@ type AdvancedFilter =
               </select>
             </label> }
             @if (advancedFilterVisible('incomeCategory')) { <label>
-              <span>Categoria ingreso</span>
+              <span>Categoría ingreso</span>
               <select formControlName="incomeCategoryId">
                 <option value="">Todas</option>
                 @for (category of incomeCategories(); track category.id) {
@@ -205,7 +207,7 @@ type AdvancedFilter =
               </select>
             </label> }
             @if (advancedFilterVisible('expenseStatus')) { <label>
-              <span>Status gasto</span>
+              <span>Estado del gasto</span>
               <select formControlName="expenseStatus">
                 <option value="">Todos</option>
                 <option value="ACTIVE">{{ enumLabel('ACTIVE') }}</option>
@@ -223,7 +225,7 @@ type AdvancedFilter =
               </select>
             </label> }
             @if (advancedFilterVisible('incomeStatus')) { <label>
-              <span>Status ingreso</span>
+              <span>Estado del ingreso</span>
               <select formControlName="incomeStatus">
                 <option value="">Todos</option>
                 <option value="ACTIVE">{{ enumLabel('ACTIVE') }}</option>
@@ -248,7 +250,7 @@ type AdvancedFilter =
               </select>
             </label> }
             <label>
-              <span>Agregacion por categoria</span>
+              <span>Agregacion por categoría</span>
               <select formControlName="categoryAggregationLevel">
                 <option value="LEAF">Hojas</option>
                 <option value="ROOT">Raices</option>
@@ -282,7 +284,7 @@ type AdvancedFilter =
       @if (analyticsStore.isEmpty() && !analyticsStore.loading()) {
         <div class="panel empty-state">
           <h2>Sin movimientos para este rango</h2>
-          <p>Cuando existan ingresos, pagos, gastos o compras en cuotas, el dashboard los mostrara aqui.</p>
+          <p>Cuando existan ingresos, pagos, gastos o compras en cuotas, el resumen general los mostrará aquí.</p>
         </div>
       }
 
@@ -303,10 +305,10 @@ type AdvancedFilter =
       @switch (activeDashboardTab()) {
         @case ('summary') {
           @if (analyticsStore.cashflowSummary(); as cashflow) {
-            <section class="dashboard-section" aria-label="Cashflow real">
+            <section class="dashboard-section" aria-label="Flujo de caja real">
               <div class="section-heading">
                 <div>
-                  <h2>Cashflow real</h2>
+                  <h2>Flujo de caja real</h2>
                   <span>{{ cashflow.from }} a {{ cashflow.to }}</span>
                 </div>
                 <span class="badge">Dinero real</span>
@@ -314,28 +316,28 @@ type AdvancedFilter =
               <div class="kpi-grid">
                 <article class="metric-card">
                   <span>Ingresos reales</span>
-                  <strong>{{ cashflow.totalIncome | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  <strong>{{ cashflow.totalIncome | money }}</strong>
                 </article>
                 <article class="metric-card">
                   <span>Gastos reales pagados</span>
-                  <strong>{{ cashflow.totalSimpleExpenseOutflow | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  <strong>{{ cashflow.totalSimpleExpenseOutflow | money }}</strong>
                 </article>
                 <article class="metric-card">
                   <span>Pagos deuda</span>
-                  <strong>{{ cashflow.totalDebtPaymentOutflow | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  <strong>{{ cashflow.totalDebtPaymentOutflow | money }}</strong>
                 </article>
                 <article class="metric-card">
                   <span>Pagos deuda ya descontados del ingreso</span>
-                  <strong>{{ cashflow.totalDebtPaymentAlreadyWithheld | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  <strong>{{ cashflow.totalDebtPaymentAlreadyWithheld | money }}</strong>
                   <small>Reducen la deuda pero no se restan de nuevo del neto.</small>
                 </article>
                 <article class="metric-card">
                   <span>Salida total</span>
-                  <strong>{{ cashflow.totalOutflow | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  <strong>{{ cashflow.totalOutflow | money }}</strong>
                 </article>
                 <article class="metric-card" [class.positive]="cashflow.netCashflow >= 0" [class.negative]="cashflow.netCashflow < 0">
                   <span>Neto</span>
-                  <strong>{{ cashflow.netCashflow | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  <strong>{{ cashflow.netCashflow | money }}</strong>
                 </article>
               </div>
               @if (hasReconciliation(cashflow.reconciliation); as reconciliation) {
@@ -343,16 +345,16 @@ type AdvancedFilter =
                   <h3>Conciliaciones gasto ↔ pago de deuda (informativo)</h3>
                   <p class="hint">Cada importe es independiente y nunca se netea con los demás. Los cinco campos son informativos y no necesariamente acumulables (la diferencia de registro ya forma parte de la duplicidad de caja eliminada con «solo pago»). Las fechas son la del gasto, salvo el pago mayor que el gasto, que usa la fecha del pago.</p>
                   <dl>
-                    <div><dt>Gastos originales conciliados</dt><dd>{{ reconciliation.reconciledExpensesAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
-                    <div><dt>Duplicidad de caja eliminada</dt><dd>{{ reconciliation.cashDuplicateRemovedAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
-                    <div><dt>Excedente realmente pagado (sigue en caja)</dt><dd>{{ reconciliation.excessPaidAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
-                    <div><dt>Diferencia de registro descartada (gasto mayor que el pago)</dt><dd>{{ reconciliation.recordDifferenceAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
-                    <div><dt>Pago mayor que el gasto (queda en caja y deuda)</dt><dd>{{ reconciliation.paymentAboveExpenseAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+                    <div><dt>Gastos originales conciliados</dt><dd>{{ reconciliation.reconciledExpensesAmount | money }}</dd></div>
+                    <div><dt>Duplicidad de caja eliminada</dt><dd>{{ reconciliation.cashDuplicateRemovedAmount | money }}</dd></div>
+                    <div><dt>Excedente realmente pagado (sigue en caja)</dt><dd>{{ reconciliation.excessPaidAmount | money }}</dd></div>
+                    <div><dt>Diferencia de registro descartada (gasto mayor que el pago)</dt><dd>{{ reconciliation.recordDifferenceAmount | money }}</dd></div>
+                    <div><dt>Pago mayor que el gasto (queda en caja y deuda)</dt><dd>{{ reconciliation.paymentAboveExpenseAmount | money }}</dd></div>
                   </dl>
                   <p class="hint">El neto contable puede aumentar al eliminar gastos conceptuales duplicados; no equivale al saldo bancario.</p>
                 </div>
               }
-              <p class="generated-at">Generado {{ cashflow.generatedAt | date: 'medium' }}</p>
+              <p class="generated-at">Generado {{ cashflow.generatedAt | dateTimeEs }}</p>
             </section>
           }
 
@@ -368,16 +370,16 @@ type AdvancedFilter =
               <div class="kpi-grid">
                 <article class="metric-card">
                   <span>Gastos simples</span>
-                  <strong>{{ expenses.totalSimpleExpenses | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  <strong>{{ expenses.totalSimpleExpenses | money }}</strong>
                 </article>
                 <article class="metric-card">
                   <span>Compras cuotas (importe original)</span>
-                  <strong>{{ expenses.totalInstallmentPurchases | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  <strong>{{ expenses.totalInstallmentPurchases | money }}</strong>
                   <small class="hint">Es el importe original de las compras a cuotas, no el capital pendiente.</small>
                 </article>
                 <article class="metric-card">
                   <span>Total conceptual</span>
-                  <strong>{{ expenses.totalExpensesConceptual | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  <strong>{{ expenses.totalExpensesConceptual | money }}</strong>
                 </article>
                 <article class="metric-card">
                   <span>Cantidad gastos</span>
@@ -392,7 +394,7 @@ type AdvancedFilter =
           <div class="dashboard-grid">
             <section class="panel breakdown-panel">
               <div class="section-heading">
-                <h2>Gastos por categoria</h2>
+                <h2>Gastos por categoría</h2>
                 @if (analyticsStore.expensesByCategory(); as breakdown) {
                   <span>{{ breakdown.from }} a {{ breakdown.to }}</span>
                 }
@@ -408,12 +410,12 @@ type AdvancedFilter =
                       <div class="bar-track">
                         <span [style.width.%]="categoryPercent(item, analyticsStore.expensesByCategory()?.items ?? [])"></span>
                       </div>
-                      <strong>{{ item.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                      <strong>{{ item.amount | money }}</strong>
                     </article>
                   }
                 </div>
               } @else {
-                <p class="muted">No hay gastos por categoria para este rango.</p>
+                <p class="muted">No hay gastos por categoría para este rango.</p>
               }
             </section>
 
@@ -435,7 +437,7 @@ type AdvancedFilter =
                       <div class="bar-track">
                         <span [style.width.%]="paymentMethodPercent(item, analyticsStore.expensesByPaymentMethod()?.items ?? [])"></span>
                       </div>
-                      <strong>{{ item.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                      <strong>{{ item.amount | money }}</strong>
                     </article>
                   }
                 </div>
@@ -462,7 +464,7 @@ type AdvancedFilter =
                       <div class="bar-track">
                         <span [style.width.%]="paymentMethodTypePercent(item, analyticsStore.expensesByPaymentMethodType()?.items ?? [])"></span>
                       </div>
-                      <strong>{{ item.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                      <strong>{{ item.amount | money }}</strong>
                     </article>
                   }
                 </div>
@@ -473,7 +475,7 @@ type AdvancedFilter =
 
             <section class="panel breakdown-panel">
               <div class="section-heading">
-                <h2>Ingresos por categoria</h2>
+                <h2>Ingresos por categoría</h2>
                 @if (analyticsStore.incomesByCategory(); as breakdown) {
                   <span>{{ breakdown.from }} a {{ breakdown.to }}</span>
                 }
@@ -489,12 +491,12 @@ type AdvancedFilter =
                       <div class="bar-track">
                         <span [style.width.%]="categoryPercent(item, analyticsStore.incomesByCategory()?.items ?? [])"></span>
                       </div>
-                      <strong>{{ item.amount | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                      <strong>{{ item.amount | money }}</strong>
                     </article>
                   }
                 </div>
               } @else {
-                <p class="muted">No hay ingresos por categoria para este rango.</p>
+                <p class="muted">No hay ingresos por categoría para este rango.</p>
               }
             </section>
           </div>
@@ -502,34 +504,34 @@ type AdvancedFilter =
 
         @case ('debts') {
           @if (analyticsStore.debtAnalytics(); as debtData) {
-            <section class="dashboard-section" aria-label="Analisis de deudas">
-              <div class="section-heading"><div><h2>Analisis de deudas</h2><span>{{ debtData.from }} a {{ debtData.to }}</span></div><span class="badge">{{ debtData.state }}</span></div>
+            <section class="dashboard-section" aria-label="Análisis de deudas">
+              <div class="section-heading"><div><h2>Análisis de deudas</h2><span>{{ debtData.from }} a {{ debtData.to }}</span></div><span class="badge">{{ debtData.state }}</span></div>
               <div class="kpi-grid">
-                <article class="metric-card"><span>Valor original</span><strong>{{ debtData.summary.originalAmount | currency:'COP':'symbol-narrow':'1.0-0' }}</strong></article>
-                <article class="metric-card"><span>Saldo pendiente actual</span><strong>{{ debtData.summary.remainingAmount | currency:'COP':'symbol-narrow':'1.0-0' }}</strong><small class="current-note">A hoy; no es el saldo al cierre del período consultado.</small></article>
-                <article class="metric-card"><span>Capital pagado</span><strong>{{ debtData.summary.capitalPaid | currency:'COP':'symbol-narrow':'1.0-0' }}</strong></article>
-                <article class="metric-card"><span>Intereses pagados</span><strong>{{ debtData.summary.interestPaid | currency:'COP':'symbol-narrow':'1.0-0' }}</strong></article>
-                <article class="metric-card"><span>Total pagado</span><strong>{{ debtData.summary.totalPaid | currency:'COP':'symbol-narrow':'1.0-0' }}</strong></article>
+                <article class="metric-card"><span>Valor original</span><strong>{{ debtData.summary.originalAmount | money }}</strong></article>
+                <article class="metric-card"><span>Saldo pendiente actual</span><strong>{{ debtData.summary.remainingAmount | money }}</strong><small class="current-note">A hoy; no es el saldo al cierre del período consultado.</small></article>
+                <article class="metric-card"><span>Capital pagado</span><strong>{{ debtData.summary.capitalPaid | money }}</strong></article>
+                <article class="metric-card"><span>Intereses pagados</span><strong>{{ debtData.summary.interestPaid | money }}</strong></article>
+                <article class="metric-card"><span>Total pagado</span><strong>{{ debtData.summary.totalPaid | money }}</strong></article>
                 <article class="metric-card"><span>Deudas</span><strong>{{ debtData.summary.debtsCount }}</strong><small>Estado actual: activas {{ debtData.summary.activeDebtsCount }} · pagadas {{ debtData.summary.paidDebtsCount }} · canceladas {{ debtData.summary.cancelledDebtsCount }}</small></article>
               </div>
             </section>
             <div class="dashboard-grid">
               <section class="panel breakdown-panel"><div class="section-heading"><h2>Pagos por período</h2><span>{{ debtData.groupBy }}</span></div>
-                @if (debtData.periods.length) { @for (period of debtData.periods; track period.period) { <article class="timeline-row"><div class="row-heading"><strong>{{ period.period }}</strong><span>{{ period.totalPaid | currency:'COP':'symbol-narrow':'1.0-0' }}</span></div><div class="timeline-detail"><span>Capital {{ period.capitalPaid | currency:'COP':'symbol-narrow':'1.0-0' }}</span><span>Intereses {{ period.interestPaid | currency:'COP':'symbol-narrow':'1.0-0' }}</span></div><div class="bar-track"><span [style.width.%]="debtPercent(period.totalPaid, debtData.periods)"></span></div></article> } } @else { <p class="muted">No hay pagos reales para graficar en este rango.</p> }
+                @if (debtData.periods.length) { @for (period of debtData.periods; track period.period) { <article class="timeline-row"><div class="row-heading"><strong>{{ period.period }}</strong><span>{{ period.totalPaid | money }}</span></div><div class="timeline-detail"><span>Capital {{ period.capitalPaid | money }}</span><span>Intereses {{ period.interestPaid | money }}</span></div><div class="bar-track"><span [style.width.%]="debtPercent(period.totalPaid, debtData.periods)"></span></div></article> } } @else { <p class="muted">No hay pagos reales para graficar en este rango.</p> }
               </section>
               <section class="panel breakdown-panel"><div class="section-heading"><h2>Detalle por deuda</h2><span>{{ debtData.debts.length }} registros</span></div>
-                @if (debtData.debts.length) { @for (debt of debtData.debts; track debt.debtId) { <article class="breakdown-row"><div class="row-heading"><strong>{{ debt.name }}</strong><span>{{ debt.state }} · {{ debt.paymentsCount }} pagos</span></div><div class="timeline-detail"><span>Original {{ debt.originalAmount | currency:'COP':'symbol-narrow':'1.0-0' }}</span><span>Saldo actual {{ debt.remainingAmount | currency:'COP':'symbol-narrow':'1.0-0' }}</span></div><div class="timeline-detail"><span>Capital {{ debt.capitalPaid | currency:'COP':'symbol-narrow':'1.0-0' }}</span><span>Intereses {{ debt.interestPaid | currency:'COP':'symbol-narrow':'1.0-0' }}</span><span>{{ debt.paidPercentage | number:'1.0-2' }}%</span></div></article> } } @else { <p class="muted">No hay deudas para este filtro y rango.</p> }
+                @if (debtData.debts.length) { @for (debt of debtData.debts; track debt.debtId) { <article class="breakdown-row"><div class="row-heading"><strong>{{ debt.name }}</strong><span>{{ debt.state }} · {{ debt.paymentsCount }} pagos</span></div><div class="timeline-detail"><span>Original {{ debt.originalAmount | money }}</span><span>Saldo actual {{ debt.remainingAmount | money }}</span></div><div class="timeline-detail"><span>Capital {{ debt.capitalPaid | money }}</span><span>Intereses {{ debt.interestPaid | money }}</span><span>{{ debt.paidPercentage | percentEs }}</span></div></article> } } @else { <p class="muted">No hay deudas para este filtro y rango.</p> }
               </section>
             </div>
           } @else { <section class="panel empty-state"><p class="muted">No hay datos de deudas.</p></section> }
         }
 
         @case ('budget') {
-          <section class="panel budget-comparison-panel" aria-label="Presupuesto vs gastos por categoria">
+          <section class="panel budget-comparison-panel" aria-label="Presupuesto vs gastos por categoría">
             @if (monthlyBudgetComparisonPeriod(); as period) {
               <div class="section-heading">
                 <div>
-                  <h2>Presupuesto vs gastos por categoria</h2>
+                  <h2>Presupuesto vs gastos por categoría</h2>
                   <span>{{ budgetPeriodDetail(period) }}</span>
                 </div>
                 <span class="badge">{{ budgetPeriodBadge(period) }}</span>
@@ -545,7 +547,7 @@ type AdvancedFilter =
                   <p class="scroll-hint">Desliza para ver toda la tabla &#8594;</p>
                   <div class="comparison-table" role="table" aria-label="Comparacion de presupuesto y gasto conceptual">
                     <div class="comparison-row comparison-head" role="row">
-                      <span role="columnheader">Categoria</span>
+                      <span role="columnheader">Categoría</span>
                       <span role="columnheader">Presupuestado</span>
                       <span role="columnheader">Gastado</span>
                       <span role="columnheader">Restante</span>
@@ -554,10 +556,10 @@ type AdvancedFilter =
                     @for (item of comparison; track item.categoryId) {
                       <div class="comparison-row" [class.overrun]="item.remainingAmount < 0" role="row">
                         <strong role="cell">{{ item.categoryName }}</strong>
-                        <span role="cell">{{ item.budgetedAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</span>
-                        <span role="cell">{{ item.spentAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}</span>
+                        <span role="cell">{{ item.budgetedAmount | money }}</span>
+                        <span role="cell">{{ item.spentAmount | money }}</span>
                         <span role="cell" [class.negative-text]="item.remainingAmount < 0">
-                          {{ item.remainingAmount | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                          {{ item.remainingAmount | money }}
                           @if (item.remainingAmount < 0) {
                             <em class="negative-text">Sobre-ejecucion</em>
                           }
@@ -566,7 +568,7 @@ type AdvancedFilter =
                           @if (item.executionPercentage === null || item.executionPercentage === undefined) {
                             <span class="muted">Sin presupuesto</span>
                           } @else {
-                            {{ item.executionPercentage | number: '1.0-2' }}%
+                            {{ item.executionPercentage | percentEs }}
                             <span class="bar-track comparison-progress" aria-hidden="true">
                               <span [style.width.%]="executionBarPercent(item)"></span>
                             </span>
@@ -576,7 +578,7 @@ type AdvancedFilter =
                     }
                   </div>
                 } @else {
-                  <p class="muted">No hay presupuesto ni gastos por categoria para este mes.</p>
+                  <p class="muted">No hay presupuesto ni gastos por categoría para este mes.</p>
                 }
               } @else {
                 <p class="muted">No hay datos de comparacion para este mes.</p>
@@ -584,7 +586,7 @@ type AdvancedFilter =
             } @else {
               <div class="section-heading">
                 <div>
-                  <h2>Presupuesto vs gastos por categoria</h2>
+                  <h2>Presupuesto vs gastos por categoría</h2>
                   <span>Comparacion mensual</span>
                 </div>
                 <span class="badge muted-badge">Mes especifico</span>
@@ -755,7 +757,7 @@ export class DashboardPageComponent implements OnInit {
 
   periodSummary(): string {
     const raw = this.filtersForm.getRawValue();
-    return raw.from && raw.to ? `${raw.from} → ${raw.to}` : '';
+    return raw.from && raw.to ? `${formatDate(raw.from)} → ${formatDate(raw.to)}` : '';
   }
 
   activeFilterChips(): { key: AdvancedFilterKey; label: string }[] {
@@ -1035,7 +1037,7 @@ export class DashboardPageComponent implements OnInit {
     }
 
     if (monthsBetweenIso(raw.from, raw.to) > 24) {
-      return 'El rango maximo permitido es de 24 meses.';
+      return 'El rango máximo permitido es de 24 meses.';
     }
 
     return null;
@@ -1151,12 +1153,12 @@ export class DashboardPageComponent implements OnInit {
 
   friendlyError(code: string, fallback: string): string {
     const messages: Record<string, string> = {
-      ANALYTICS_PERIOD_INVALID: 'El periodo seleccionado no es valido.',
+      ANALYTICS_PERIOD_INVALID: 'El período seleccionado no es valido.',
       ANALYTICS_DATE_RANGE_INVALID: 'El rango de fechas no es valido.',
-      ANALYTICS_DATE_RANGE_TOO_LARGE: 'El rango maximo permitido es de 24 meses.'
+      ANALYTICS_DATE_RANGE_TOO_LARGE: 'El rango máximo permitido es de 24 meses.'
     };
 
-    return messages[code] ?? fallback;
+    return messages[code] ?? serverMessageOrGeneric(code, fallback);
   }
 }
 

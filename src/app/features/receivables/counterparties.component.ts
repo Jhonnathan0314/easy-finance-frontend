@@ -9,8 +9,7 @@ import { AccountStore } from '../../core/state/account.store';
 import { CounterpartyRelationship, CounterpartyStatus, CounterpartyView } from '../../shared/models';
 import { receivableErrorMessage } from './receivable-errors';
 import { IdempotencyKeyHolder, newIdempotencyKey } from './receivable.utils';
-
-const RELATIONSHIP_LABELS: Record<string, string> = { FAMILY: 'Familiar', FRIEND: 'Amistad', OTHER: 'Otro' };
+import { RELATIONSHIP_LABELS } from '../../shared/labels/domains/receivables.labels';
 
 /** Gestión de contrapartes (terceros): crear, editar, desactivar y reactivar. */
 @Component({
@@ -35,7 +34,7 @@ const RELATIONSHIP_LABELS: Record<string, string> = { FAMILY: 'Familiar', FRIEND
   template: `
     <section class="page-shell" aria-labelledby="cp-title">
       <header>
-        <p class="meta"><a routerLink="..">Volver a Por cobrar</a></p>
+        <p class="meta"><a routerLink="..">Volver a Cuentas por cobrar</a></p>
         <h1 id="cp-title" class="page-title">Terceros</h1>
         <p class="page-subtitle">Personas a quienes les prestas o de quienes esperas un cobro.</p>
       </header>
@@ -78,7 +77,7 @@ const RELATIONSHIP_LABELS: Record<string, string> = { FAMILY: 'Familiar', FRIEND
             <p class="form-error wide" role="alert">{{ text }}</p>
           }
           <div class="actions wide">
-            <button class="button btn-success cp-save" type="submit" [disabled]="submitting()">{{ submitting() ? 'Guardando…' : 'Guardar' }}</button>
+            <button class="button btn-success cp-save" type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Guardando…' : 'Guardar' }}</button>
             <button class="button secondary cp-cancel" type="button" [disabled]="submitting()" (click)="closeForm()">Cancelar</button>
           </div>
         </form>

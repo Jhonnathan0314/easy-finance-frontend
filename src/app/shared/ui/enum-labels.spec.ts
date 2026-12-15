@@ -7,8 +7,9 @@ describe('enumLabel', () => {
     expect(enumLabel('INSTALLMENT')).toBe('En cuotas');
   });
 
-  it('returns original value when enum label is unknown', () => {
-    expect(enumLabel('SOME_FUTURE_ENUM')).toBe('SOME_FUTURE_ENUM');
+  it('never exposes unknown technical codes and keeps plain text', () => {
+    expect(enumLabel('SOME_FUTURE_ENUM')).toBe('Valor no reconocido');
+    expect(enumLabel('Texto libre')).toBe('Texto libre');
   });
 
   it('returns empty string for nullish values', () => {

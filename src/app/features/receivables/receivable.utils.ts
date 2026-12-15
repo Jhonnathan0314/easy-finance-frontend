@@ -9,6 +9,7 @@ import {
   ReceivableState
 } from '../../shared/models';
 import { newIdempotencyKey } from '../debts/interest-only/interest-only.utils';
+import { formatMoney } from '../../shared/format/format';
 
 export { newIdempotencyKey };
 
@@ -60,13 +61,9 @@ export function partialDateText(value: PartialDateView | null | undefined): stri
   return date;
 }
 
-/** Texto del importe en COP, siempre con 2 decimales (nunca redondea a pesos enteros en silencio). */
+/** Texto del importe en COP con 2 decimales fijos (nunca redondea a pesos enteros en silencio); `null` → «Sin información». */
 export function copText(value: number | null | undefined): string {
-  if (value === null || value === undefined) {
-    return 'No informado';
-  }
-
-  return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+  return formatMoney(value, { fractionDigits: 2 });
 }
 
 /** Importe COP válido: número ≥ 0, ≤ 999.999.999.999,99 y con 2 decimales como máximo (sin redondear). */
@@ -229,29 +226,9 @@ export function stateLabel(state: ReceivableState | null | undefined): string {
   }
 }
 
-export const MOVEMENT_TYPE_LABELS: Readonly<Record<string, string>> = {
-  OPENING_BALANCE: 'Saldo de apertura',
-  DISBURSEMENT: 'Desembolso',
-  COLLECTION: 'Cobro'
-};
 
-export const CASH_EFFECT_LABELS: Readonly<Record<string, string>> = {
-  NONE: 'Sin efecto de caja',
-  CASH_OUTFLOW: 'Sale de caja',
-  CASH_INFLOW: 'Entra a caja'
-};
 
-export const CASH_NONE_REASON_LABELS: Readonly<Record<string, string>> = {
-  ALREADY_RECORDED_ELSEWHERE: 'Ya registrado en otro lugar',
-  NON_CASH: 'No fue en efectivo',
-  HISTORICAL_PRE_REGISTRATION: 'Histórico anterior al registro'
-};
 
-export const CASH_REFERENCE_LABELS: Readonly<Record<string, string>> = {
-  EF_EXPENSE: 'Gasto de Easy Finance',
-  EF_INCOME: 'Ingreso de Easy Finance',
-  EXTERNAL_DOCUMENT: 'Documento externo'
-};
 
 export const CASH_GENERAL_FLOW_NOTICE =
   'El efecto de caja queda registrado en este movimiento, pero todavía NO se incluye en el flujo de caja general ni en los resúmenes mensuales.';

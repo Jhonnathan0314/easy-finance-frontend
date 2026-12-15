@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CurrencyPipe } from '@angular/common';
+
 import { take } from 'rxjs';
 
 import { PERIOD_ERROR_MESSAGES, periodErrorCode, periodErrorMessage } from '../../../core/periods/period-errors';
@@ -21,6 +21,7 @@ import {
 import { PeriodsApiService } from '../../../core/periods/periods-api.service';
 import { AccountStore } from '../../../core/state/account.store';
 import { BudgetAdaptationProposalItem, PeriodLabel, ResolvedPeriod } from '../../../shared/models';
+import { MoneyPipe } from '../../../shared/format/format.pipes';
 
 const ACTION_LABELS: Record<string, string> = {
   REPLACE_EMPTY: 'Reemplazar (presupuesto vacío)',
@@ -32,7 +33,7 @@ const ACTION_LABELS: Record<string, string> = {
 @Component({
   selector: 'ef-period-config-panel',
   standalone: true,
-  imports: [ReactiveFormsModule, CurrencyPipe],
+  imports: [ReactiveFormsModule, MoneyPipe],
   styleUrl: './period-config-panel.component.scss',
   template: `
     <section class="panel period-config" aria-labelledby="period-config-title">
@@ -164,11 +165,11 @@ const ACTION_LABELS: Record<string, string> = {
                       <td>{{ labelText(item.year, item.month) }}</td>
                       <td>{{ rangeText(item.currentStart, item.currentEnd) }}</td>
                       <td>{{ rangeText(item.proposedStart, item.proposedEnd) }}</td>
-                      <td>{{ item.plannedTotal ?? 0 | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                      <td>{{ item.plannedTotal ?? 0 | money }}</td>
                       <td>{{ item.hasExecution ? 'Sí' : 'No' }}</td>
                       <td>{{ item.hasManualSubBudgets ? 'Sí' : 'No' }}</td>
                       <td>{{ actionLabel(item.suggestedAction) }}</td>
-                      <td>{{ item.conflicts.length ? item.conflicts.join('; ') : '—' }}</td>
+                      <td>{{ item.conflicts.length ? item.conflicts.join('; ') : 'Sin información' }}</td>
                     </tr>
                   }
                 </tbody>
@@ -354,11 +355,11 @@ export class PeriodConfigPanelComponent implements OnInit {
   }
 
   rangeText(start: string | null | undefined, end: string | null | undefined): string {
-    return start && end ? `${formatDayMonth(start)} – ${formatDayMonth(end)} (${start} → ${end})` : '—';
+    return start && end ? `${formatDayMonth(start)} – ${formatDayMonth(end)} (${start} → ${end})` : 'Sin información';
   }
 
   actionLabel(action: string | null | undefined): string {
-    return (action && ACTION_LABELS[action]) || action || '—';
+    return (action && ACTION_LABELS[action]) || action || 'Sin información';
   }
 
   private isPending(entry: CycleConfigEntry): boolean {

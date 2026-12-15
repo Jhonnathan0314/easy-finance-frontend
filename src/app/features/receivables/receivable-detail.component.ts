@@ -14,17 +14,8 @@ import { loadFormOptions } from './receivable-catalogs';
 import { receivableErrorMessage, warningMessage } from './receivable-errors';
 import { ReceivableTermsComponent } from './receivable-terms.component';
 import { ReasonBoxComponent } from './reason-box.component';
-import {
-  CASH_EFFECT_LABELS,
-  CASH_GENERAL_FLOW_NOTICE,
-  CASH_NONE_REASON_LABELS,
-  CASH_REFERENCE_LABELS,
-  MOVEMENT_TYPE_LABELS,
-  NOT_LIQUIDITY_NOTICE,
-  copText,
-  partialDateText,
-  stateLabel
-} from './receivable.utils';
+import { CASH_GENERAL_FLOW_NOTICE, NOT_LIQUIDITY_NOTICE, copText, partialDateText, stateLabel } from './receivable.utils';
+import { CASH_EFFECT_LABELS, CASH_NONE_REASON_LABELS, CASH_REFERENCE_LABELS, MOVEMENT_TYPE_LABELS } from '../../shared/labels/domains/receivables.labels';
 
 type DetailTab = 'movements' | 'terms';
 
@@ -57,7 +48,7 @@ type DetailTab = 'movements' | 'terms';
   `,
   template: `
     <section class="page-shell" aria-labelledby="rd-title">
-      <p class="meta"><a routerLink="..">Volver a Por cobrar</a></p>
+      <p class="meta"><a routerLink="..">Volver a Cuentas por cobrar</a></p>
 
       @if (loading() && !receivable()) {
         <p class="meta" role="status" aria-live="polite">Cargando cuenta por cobrar…</p>

@@ -52,7 +52,7 @@ import {
               }
             </ul>
           } @else if (value === 'PARTIAL_EF09_PENDING') {
-            <p class="detail">Registro anterior a EF-09: se calculó sin préstamos recibidos ni cobros. Vuelve a consultarlo para ver la cobertura actual.</p>
+            <p class="detail">Registro anterior a la actualización de flujos financieros: se calculó sin préstamos recibidos ni cobros. Vuelve a consultarlo para ver la cobertura actual.</p>
           } @else {
             <p class="detail">El servidor no indicó el motivo concreto de la cobertura parcial.</p>
           }

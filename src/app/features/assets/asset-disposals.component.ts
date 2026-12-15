@@ -11,6 +11,7 @@ import { AccountStore } from '../../core/state/account.store';
 import { AssetView, DisposalIncomeRef, DisposalView, IncomeResponseDto, ValuationView } from '../../shared/models';
 import { ReasonBoxComponent } from '../receivables/reason-box.component';
 import { ASSETS_STYLES } from './assets-styles';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /**
  * EF-12: venta total o parcial. Lo recibido sale de ingresos YA registrados (uno o más); dejan de ser ingreso operativo.
@@ -20,7 +21,7 @@ import { ASSETS_STYLES } from './assets-styles';
 @Component({
   selector: 'ef-asset-disposals',
   standalone: true,
-  imports: [ReactiveFormsModule, ReasonBoxComponent],
+  imports: [DateEsPipe, ReactiveFormsModule, ReasonBoxComponent],
   styles: [ASSETS_STYLES],
   template: `
     <section class="panel stack" aria-labelledby="adis-title" data-testid="disposals-section">
@@ -41,14 +42,14 @@ import { ASSETS_STYLES } from './assets-styles';
             <div class="toolbar">
               <label class="field"><span>Desde</span><input type="date" formControlName="from" data-testid="inc-from"></label>
               <label class="field"><span>Hasta</span><input type="date" formControlName="to" data-testid="inc-to"></label>
-              <button type="button" class="button btn-info" data-testid="inc-search" [disabled]="incLoading()" (click)="searchIncomes()">{{ incLoading() ? 'Buscando…' : 'Buscar ingresos' }}</button>
+              <button type="button" class="button btn-info" data-testid="inc-search" [disabled]="incLoading()" (click)="searchIncomes()" [attr.aria-busy]="incLoading() ? 'true' : null">{{ incLoading() ? 'Buscando…' : 'Buscar ingresos' }}</button>
             </div>
             @if (incError(); as text) { <p class="form-error" role="alert" data-testid="inc-error">{{ text }}</p> }
             @if (searched() && incomes().length === 0 && !incError()) { <p class="meta" data-testid="inc-empty">No hay ingresos vigentes con esos filtros.</p> }
             @for (i of incomes(); track i.id) {
               <div class="pick" [attr.data-testid]="'inc-row-' + i.id">
                 <input type="checkbox" [attr.aria-label]="'Usar ingreso ' + i.description" [checked]="isChosen(i.id)" [attr.data-testid]="'inc-check-' + i.id" (change)="toggle(i, $any($event.target).checked)">
-                <span>{{ i.description }} · {{ i.incomeDate }} · {{ money(i.amount) }}</span>
+                <span>{{ i.description }} · {{ i.incomeDate | dateEs }} · {{ money(i.amount) }}</span>
                 @if (isChosen(i.id)) {
                   <input type="number" min="0.01" step="0.01" class="inc-amount" [attr.aria-label]="'Importe de ' + i.description" [attr.data-testid]="'inc-amount-' + i.id" [value]="amountOf(i.id)" (input)="setAmount(i.id, $any($event.target).value)">
                 }
@@ -68,7 +69,7 @@ import { ASSETS_STYLES } from './assets-styles';
 
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="disposal-error">{{ text }}</p> }
           <div class="actions wide">
-            <button class="button btn-success" type="submit" data-testid="disposal-save" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Registrar venta' }}</button>
+            <button class="button btn-success" type="submit" data-testid="disposal-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar venta' }}</button>
             <button class="button secondary" type="button" data-testid="disposal-cancel-form" (click)="formOpen.set(false)">Cancelar</button>
           </div>
         </form>
@@ -83,7 +84,7 @@ import { ASSETS_STYLES } from './assets-styles';
             <tbody>
               @for (d of items(); track d.id) {
                 <tr [attr.data-testid]="'disposal-row-' + d.id" [class.cancelled]="d.status !== 'ACTIVE'">
-                  <td>{{ d.disposalDate }}</td>
+                  <td>{{ d.disposalDate | dateEs }}</td>
                   <td class="num">{{ percent(d.disposedPercent) }}</td>
                   <td class="num">{{ money(d.proceedsAmount) }}</td>
                   <td class="num">{{ money(d.carryingValue) }}<br><small class="hint">{{ money(d.valuationAmount) }} × {{ percent(d.disposedPercent) }}</small></td>

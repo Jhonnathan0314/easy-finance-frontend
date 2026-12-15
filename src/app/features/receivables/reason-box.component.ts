@@ -33,7 +33,7 @@ let nextId = 0;
         <p class="form-error" role="alert">{{ text }}</p>
       }
       <div class="actions">
-        <button class="btn-danger reason-confirm" type="button" [disabled]="submitting()" (click)="confirm()">{{ submitting() ? 'Procesando…' : confirmLabel() }}</button>
+        <button class="btn-danger reason-confirm" type="button" [disabled]="submitting()" (click)="confirm()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Procesando…' : confirmLabel() }}</button>
         <button class="button secondary reason-back" type="button" [disabled]="submitting()" (click)="dismiss()">Volver</button>
       </div>
     </div>

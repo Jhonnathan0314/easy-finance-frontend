@@ -1,4 +1,5 @@
 import { apiErrorCode, reconciliationMessage } from '../reconciliation/reconciliation-messages';
+import { COMMON_ERROR_TEXT } from '../../../core/errors/common-messages';
 
 /** Texto genérico en español para códigos que el frontend no conoce (nunca se muestra el mensaje en inglés del servidor). */
 export const GENERIC_ERROR_MESSAGE = 'No se pudo completar la operación. Revisa los datos e inténtalo de nuevo; si el problema continúa, consulta con soporte.';
@@ -90,8 +91,8 @@ export function interestOnlyErrorMessage(error: unknown, fallback: string): stri
 /** Mensajes de las operaciones generales de deudas (pagos, cancelación, catálogos). Compartido por la página y el aviso global. */
 export const GENERAL_DEBT_MESSAGES: Readonly<Record<string, string>> = {
   DEBT_PAYMENT_EXCEEDS_REMAINING_BALANCE: 'El pago supera el saldo pendiente.',
-  DEBT_ALREADY_PAID: 'La deuda ya esta pagada.',
-  DEBT_CANCELLED: 'La deuda esta cancelada.',
+  DEBT_ALREADY_PAID: 'La deuda ya está pagada.',
+  DEBT_CANCELLED: 'La deuda está cancelada.',
   DEBT_NOT_FOUND: 'La deuda no existe o no pertenece a esta cuenta.',
   DERIVED_DEBT_HAS_PAYMENTS: 'No se puede cancelar esta deuda porque ya tiene pagos registrados.',
   DEBT_PAYMENT_AMOUNT_INVALID: 'El monto del pago debe ser mayor que cero.',
@@ -99,12 +100,12 @@ export const GENERAL_DEBT_MESSAGES: Readonly<Record<string, string>> = {
   DEBT_PAYMENT_METHOD_NOT_ALLOWED: 'Un pago ya descontado de tus ingresos no mueve dinero, así que no admite medio de pago. Quita el medio de pago o cambia el tratamiento a «Salida de caja».',
   DEBT_PAYMENT_METHOD_INVALID: 'El medio de pago no se puede usar para este pago. Elige otro medio activo de la cuenta o registra el pago sin medio.',
   DEBT_FINANCIAL_ACCOUNT_NOT_ALLOWED: FOREIGN_ACCOUNT_MESSAGE,
-  EXPENSE_CATEGORY_NOT_FOUND: 'La categoria del gasto no existe.',
-  EXPENSE_CATEGORY_INACTIVE: 'La categoria del gasto esta inactiva.',
-  EXPENSE_CATEGORY_INVALID_TYPE: 'La categoria del gasto debe ser de tipo EXPENSE.',
-  EXPENSE_PAYMENT_METHOD_NOT_FOUND: 'El medio de pago no existe.',
-  EXPENSE_PAYMENT_METHOD_INACTIVE: 'El medio de pago esta inactivo.',
+  EXPENSE_CATEGORY_NOT_FOUND: 'La categoría del gasto no existe.',
+  EXPENSE_CATEGORY_INACTIVE: 'La categoría del gasto está inactiva.',
+  EXPENSE_CATEGORY_INVALID_TYPE: 'La categoría del gasto debe ser de tipo EXPENSE.',
+  EXPENSE_PAYMENT_METHOD_NOT_FOUND: COMMON_ERROR_TEXT.EXPENSE_PAYMENT_METHOD_NOT_FOUND,
+  EXPENSE_PAYMENT_METHOD_INACTIVE: COMMON_ERROR_TEXT.EXPENSE_PAYMENT_METHOD_INACTIVE,
   DEBT_ALREADY_CANCELLED: 'La deuda ya estaba cancelada.',
   DEBT_NOT_ACTIVE: 'La deuda no está activa, por eso no admite este cambio.',
-  VALIDATION_ERROR: 'Revisa los datos del formulario.'
+  VALIDATION_ERROR: COMMON_ERROR_TEXT.VALIDATION_ERROR_FORM
 };

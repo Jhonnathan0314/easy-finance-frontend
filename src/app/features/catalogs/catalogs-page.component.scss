@@ -65,8 +65,8 @@
 
 .filter-actions button[type='submit'] {
   border-color: var(--color-accent);
-  background: #2563eb;
-  color: #ffffff;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .catalog-section {

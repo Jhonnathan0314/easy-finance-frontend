@@ -11,6 +11,7 @@ import { LiquidityStore } from '../../core/liquidity/liquidity.store';
 import { CAUSE_OPTIONS, IdempotencyKeyHolder, causeLabel, copText, reconciliationStatusLabel, todayBogota } from '../../core/liquidity/liquidity.utils';
 import { LIQUIDITY_STYLES } from './liquidity-styles';
 import { LiquidityWarningsComponent } from './liquidity-warnings.component';
+import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /**
  * EF-08: asistente de conciliación (saldo declarado vs calculado). Pasos: vista previa -> registrar (planHash + idempotencyKey)
@@ -19,7 +20,7 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
 @Component({
   selector: 'ef-reconciliation',
   standalone: true,
-  imports: [ReactiveFormsModule, LiquidityWarningsComponent],
+  imports: [DateEsPipe, ReactiveFormsModule, LiquidityWarningsComponent],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="panel stack" aria-labelledby="rec-title" data-testid="reconciliation">
@@ -59,7 +60,7 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
                 [unassigned]="{ count: p.unassignedCount, amount: p.unassignedAmount }"
                 [limitations]="p.limitations" />
               <div class="actions">
-                <button type="button" class="button btn-success" data-testid="recon-register" [disabled]="working()" (click)="register()">{{ working() ? 'Registrando…' : 'Registrar conciliación' }}</button>
+                <button type="button" class="button btn-success" data-testid="recon-register" [disabled]="working()" (click)="register()" [attr.aria-busy]="working() ? 'true' : null">{{ working() ? 'Registrando…' : 'Registrar conciliación' }}</button>
               </div>
             </li>
           }
@@ -84,7 +85,7 @@ import { LiquidityWarningsComponent } from './liquidity-warnings.component';
           @for (item of history(); track item.id) {
             <li class="figure stack" [attr.data-testid]="'recon-item-' + item.id">
               <div class="actions">
-                <strong>{{ item.asOfDate }}</strong>
+                <strong>{{ item.asOfDate | dateEs }}</strong>
                 <span class="badge" [class.ok]="item.status === 'MATCHED'" [class.warn]="item.status === 'DIFFERENCE_OPEN'" [class.muted]="item.status === 'CANCELLED'" [attr.data-testid]="'recon-status-' + item.id">{{ statusText(item.status) }}</span>
                 @if (item.stale) { <span class="badge bad" [attr.data-testid]="'recon-stale-' + item.id" title="Los movimientos o la apertura cambiaron después de conciliar">Obsoleta</span> }
               </div>

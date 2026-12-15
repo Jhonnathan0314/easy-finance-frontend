@@ -1,3 +1,5 @@
+import { UNRECOGNIZED_TEXT } from '../labels/labels';
+
 const ENUM_LABELS: Record<string, string> = {
   ACTIVE: 'Activo',
   INACTIVE: 'Inactivo',
@@ -35,16 +37,20 @@ const ENUM_LABELS: Record<string, string> = {
   UNKNOWN: 'Desconocida',
   EXPENSE: 'Gasto',
   INCOME: 'Ingreso',
-  PREVIEW: 'Previsualizacion',
+  PREVIEW: 'Previsualización',
   CONFIRMED: 'Confirmado',
   USER: 'Usuario',
   SUPER_ADMIN: 'Super administrador',
   CASH: 'Efectivo',
   BANK_ACCOUNT: 'Cuenta bancaria',
-  CREDIT_CARD: 'Tarjeta de credito',
-  DEBIT_CARD: 'Tarjeta debito',
+  CREDIT_CARD: 'Tarjeta de crédito',
+  DEBIT_CARD: 'Tarjeta débito',
   DIGITAL_WALLET: 'Billetera digital',
-  OTHER: 'Otro'
+  OTHER: 'Otro',
+  DAY: 'Día',
+  WEEK: 'Semana',
+  MONTH: 'Mes',
+  YEAR: 'Año'
 };
 
 export function enumLabel(value: string | null | undefined): string {
@@ -52,5 +58,15 @@ export function enumLabel(value: string | null | undefined): string {
     return '';
   }
 
-  return ENUM_LABELS[value] ?? value;
+  const label = ENUM_LABELS[value];
+  if (label) {
+    return label;
+  }
+
+  // Un código con guion bajo (`ON_HOLD`) es técnico: nunca se muestra crudo.
+  if (/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/.test(value)) {
+    return UNRECOGNIZED_TEXT;
+  }
+
+  return value;
 }

@@ -256,7 +256,7 @@ export class ImportsStore {
 
     return this.importsApi.downloadCategoryImportTemplate(accountId).pipe(
       catchError((error: unknown) => {
-        this.categoryTemplateDownloadError.set('No se pudo descargar la plantilla de categorias. Intenta nuevamente.');
+        this.categoryTemplateDownloadError.set('No se pudo descargar la plantilla de categorías. Intenta nuevamente.');
         return throwError(() => error);
       }),
       finalize(() => this.isDownloadingTemplate.set(false))

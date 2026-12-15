@@ -5,7 +5,8 @@ import { Observable, take } from 'rxjs';
 
 import { AssetsApiService } from '../../core/assets/assets-api.service';
 import { assetErrorMessage } from '../../core/assets/assets-errors';
-import { IdempotencyKeyHolder, ORIGIN_LABELS, asList, isFutureDate, labelOf, percentText, statusLabel, todayBogota } from '../../core/assets/assets.utils';
+import { IdempotencyKeyHolder, asList, isFutureDate, labelOf, percentText, statusLabel, todayBogota } from '../../core/assets/assets.utils';
+import { ORIGIN_LABELS } from '../../shared/labels/domains/assets.labels';
 import { AccountStore } from '../../core/state/account.store';
 import { AssetView, OwnershipResult, OwnershipVersionView } from '../../shared/models';
 import { ReasonBoxComponent } from '../receivables/reason-box.component';
@@ -32,7 +33,7 @@ import { ASSETS_STYLES } from './assets-styles';
           <label class="field wide"><span>Motivo{{ replacing() ? ' (obligatorio, 5 a 500 caracteres)' : ' (opcional)' }}</span><input type="text" maxlength="500" formControlName="reason" data-testid="ownership-reason"></label>
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="ownership-error">{{ text }}</p> }
           <div class="actions wide">
-            <button class="button btn-success" type="submit" data-testid="ownership-save" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar' }}</button>
+            <button class="button btn-success" type="submit" data-testid="ownership-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Guardar' }}</button>
             <button class="button secondary" type="button" (click)="closeForm()">Cancelar</button>
           </div>
         </form>
