@@ -233,6 +233,135 @@ canvas {
   color: var(--color-text);
 }
 
+/*
+ * Controles de formulario sin clase: mismo aspecto que los de Gastos e Ingresos (borde, radio, fondo, texto y relleno
+ * con tokens del tema). Especificidad cero: cualquier estilo propio de un componente lo sobrescribe sin cambios.
+ */
+:where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']), select, textarea) {
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-bg-panel);
+  padding: 0.65rem 0.75rem;
+}
+
+:where(select) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Formulario estándar: rejilla adaptable, campos con etiqueta encima y acciones en su propia fila. */
+.ef-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+
+.ef-form > * {
+  min-width: 0;
+}
+
+.ef-form > h2,
+.ef-form > h3,
+.ef-form > p,
+.ef-form > .wide,
+.ef-form > .ef-form-actions {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.ef-form .field input:not([type='checkbox']):not([type='radio']),
+.ef-form .field select,
+.ef-form .field textarea {
+  padding: 0.65rem 0.75rem;
+}
+
+.ef-form-actions,
+.ef-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ef-form .field {
+  min-width: 0;
+}
+
+.ef-form .field input:not([type='checkbox']):not([type='radio']),
+.ef-form .field select,
+.ef-form .field textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ef-stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ef-stack > h2,
+.ef-stack > h3,
+.ef-stack > p,
+.ef-stack > ul {
+  margin: 0;
+}
+
+.ef-card-grid h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.ef-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 1rem;
+}
+
+.ef-meta {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+}
+
+.ef-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.ef-inline-form > input,
+.ef-inline-form > select {
+  flex: 1 1 12rem;
+  color: var(--color-text);
+  min-width: 0;
+}
+
+.ef-inline-form > button,
+.ef-inline-form > .button {
+  flex: 0 0 auto;
+}
+
+.ef-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+}
+
+.ef-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.ef-section > h2,
+.ef-section > h3,
+.ef-section > p {
+  margin: 0;
+}
+
 ::placeholder {
   color: var(--color-text-secondary);
   opacity: 1;

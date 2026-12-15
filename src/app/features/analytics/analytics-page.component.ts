@@ -15,19 +15,21 @@ import { warningFallback } from '../../core/errors/error-text';
         <h1 class="page-title">Consulta financiera</h1>
         <p class="page-subtitle">Cifras consolidadas de la cuenta {{ accountId() }}.</p>
       </div>
-      <form class="panel" (submit)="$event.preventDefault(); load()">
-        <label>Desde <input name="from" type="date" [value]="from()" (input)="from.set($any($event.target).value)" required></label>
-        <label>Hasta <input name="to" type="date" [value]="to()" (input)="to.set($any($event.target).value)" required></label>
-        <label>Período
+      <form class="panel ef-form" (submit)="$event.preventDefault(); load()">
+        <label class="field"><span>Desde</span><input name="from" type="date" [value]="from()" (input)="from.set($any($event.target).value)" required></label>
+        <label class="field"><span>Hasta</span><input name="to" type="date" [value]="to()" (input)="to.set($any($event.target).value)" required></label>
+        <label class="field"><span>Período</span>
           <select name="periodType" [value]="periodType()" (change)="periodType.set($any($event.target).value)">
             <option value="CALENDAR_MONTH">Mes calendario</option><option value="FINANCIAL_CYCLE">Ciclo financiero</option><option value="RETROSPECTIVE_CYCLE">Ciclo retrospectivo</option>
           </select>
         </label>
-        <label>Categorías <select name="categoryScope" [value]="categoryScope()" (change)="categoryScope.set($any($event.target).value)"><option value="">Sin filtro</option><option value="LEAF">Hoja</option><option value="ROOT">Raíz</option><option value="TREE">Árbol</option></select></label>
-        <label>ID categoría <input name="categoryId" type="number" min="1" [value]="categoryId()" (input)="categoryId.set($any($event.target).value)" placeholder="Opcional"></label>
-        <label>ID participante <input name="participantId" type="number" min="1" [value]="participantId()" (input)="participantId.set($any($event.target).value)" placeholder="Opcional"></label>
-        <button class="button" type="submit" [disabled]="loading()" [attr.aria-busy]="loading() ? 'true' : null">{{ loading() ? 'Consultando…' : 'Aplicar filtros' }}</button>
-        <button class="button secondary" type="button" (click)="download()" [disabled]="loading()">Exportar XLSX</button>
+        <label class="field"><span>Categorías</span><select name="categoryScope" [value]="categoryScope()" (change)="categoryScope.set($any($event.target).value)"><option value="">Sin filtro</option><option value="LEAF">Hoja</option><option value="ROOT">Raíz</option><option value="TREE">Árbol</option></select></label>
+        <label class="field"><span>ID categoría</span><input name="categoryId" type="number" min="1" [value]="categoryId()" (input)="categoryId.set($any($event.target).value)" placeholder="Opcional"></label>
+        <label class="field"><span>ID participante</span><input name="participantId" type="number" min="1" [value]="participantId()" (input)="participantId.set($any($event.target).value)" placeholder="Opcional"></label>
+        <div class="ef-form-actions">
+          <button class="button" type="submit" [disabled]="loading()" [attr.aria-busy]="loading() ? 'true' : null">{{ loading() ? 'Consultando…' : 'Aplicar filtros' }}</button>
+          <button class="button secondary" type="button" (click)="download()" [disabled]="loading()">Exportar XLSX</button>
+        </div>
       </form>
       @if (error()) { <div class="panel error-panel" role="alert">{{ error() }}</div> }
       @if (report(); as value) {
