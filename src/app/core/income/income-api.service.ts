@@ -69,8 +69,8 @@ function normalizeFilters(filters: IncomeListFilters): Record<string, string | n
     month: filters.month,
     // Solo con año+mes: en calendario no se envía nada (petición idéntica a la anterior a EF-07).
     ...(filters.year && filters.month ? periodQueryParams(filters) : {}),
-    // CICLOS-01 F1: la base solo tiene efecto con año+mes; ASSIGNED es el valor por defecto del backend.
-    ...(filters.year && filters.month && filters.basis ? { basis: filters.basis } : {}),
+    // CICLOS-01 F1: la base tiene efecto con año (con o sin mes); ASSIGNED es el valor por defecto del backend.
+    ...(filters.year && filters.basis ? { basis: filters.basis } : {}),
     from: filters.from,
     to: filters.to,
     search: optionalText(filters.search),

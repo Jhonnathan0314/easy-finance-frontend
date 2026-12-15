@@ -116,7 +116,16 @@ describe('IncomeApiService', () => {
       .flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
   });
 
-  it('sends basis only together with year and month (CICLOS-01 F1)', () => {
+  it('sends basis with the year alone too, so the annual filter honours ASSIGNED and RECEIVED (CICLOS-01 F1)', () => {
+    service.listIncomes(3, { year: 2027, basis: 'RECEIVED' }).subscribe();
+    const annual = httpTesting.expectOne((r) => r.url.endsWith('/accounts/3/incomes'));
+    expect(annual.request.params.get('basis')).toBe('RECEIVED');
+    expect(annual.request.params.get('year')).toBe('2027');
+    expect(annual.request.params.has('month')).toBeFalse();
+    annual.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+  });
+
+  it('sends basis only together with a year (CICLOS-01 F1)', () => {
     service.listIncomes(3, { year: 2027, month: 1, basis: 'RECEIVED' }).subscribe();
 
     const request = httpTesting.expectOne((r) => r.url.endsWith('/accounts/3/incomes'));

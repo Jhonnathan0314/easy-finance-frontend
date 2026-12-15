@@ -10,7 +10,9 @@ export const AUTO_PERIOD_KEY: IncomePeriodKey = 'AUTO';
 /** Tope del backend para la asignación masiva. */
 export const MAX_PERIOD_BATCH = 200;
 /** Ventana de períodos explícitos que ofrece el selector respecto del automático. */
-export const SINGLE_OFFSETS = [-2, -1, 1, 2, 3];
+export const SINGLE_OFFSETS = [-2, -1, 0, 1, 2, 3];
+/** Clave de la opción «Otro período…» (abre el selector de período compartido). */
+export const OTHER_PERIOD_KEY: IncomePeriodKey = 'OTHER';
 export const BULK_OFFSETS = [-3, -2, -1, 0, 1, 2, 3];
 
 export function periodKey(label: PeriodLabel): IncomePeriodKey {

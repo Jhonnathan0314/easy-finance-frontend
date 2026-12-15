@@ -885,10 +885,45 @@ describe('IncomePageComponent', () => {
       expect(root.textContent).toContain('Cuándo entró el dinero.');
       const options = optionTexts(root);
       expect(options[0]).toBe('Automático · Mayo 2026 (1 may – 31 may)');
-      expect(options.length).toBe(6);
+      expect(options.length).toBe(8);
       expect(options[1]).toContain('Marzo 2026');
-      expect(options[5]).toContain('Agosto 2026');
+      expect(options[3]).toBe('Fijar · Mayo 2026 (1 may – 31 may)');
+      expect(options[6]).toContain('Agosto 2026');
+      expect(options[7]).toBe('Otro período…');
       expect(root.querySelector('[data-testid="income-period-note"]')).toBeNull();
+    });
+
+    it('lets the suggested period be fixed as an explicit assignment and any other period be picked with the shared selector', () => {
+      const fixture = configure();
+      fixture.componentInstance.startCreateIncome();
+      fixture.componentInstance.incomeForm.patchValue({ incomeDate: '2026-05-12' });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const select = root.querySelector<HTMLSelectElement>('[data-testid="income-period-select"]') as HTMLSelectElement;
+      const choose = (text: string) => {
+        select.value = Array.from(select.options).find((o) => o.textContent?.includes(text))?.value as string;
+        select.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      };
+
+      choose('Fijar · Mayo 2026');
+      expect(fixture.componentInstance.formPeriodKey()).toBe('2026-5');
+
+      expect(root.querySelector('ef-income-period-select ef-period-selector')).toBeNull();
+      choose('Otro período');
+      expect(root.querySelector('ef-income-period-select ef-period-selector')).not.toBeNull();
+      const year = root.querySelector<HTMLSelectElement>('ef-income-period-select ef-period-selector select[id$="-year"]') as HTMLSelectElement;
+      year.value = '2028';
+      year.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      const month = root.querySelector<HTMLSelectElement>('ef-income-period-select ef-period-selector select[id$="-month"]') as HTMLSelectElement;
+      month.value = '3';
+      month.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.formPeriodKey()).toBe('2028-3');
+      expect(select.value).toBe('OTHER');
+      expect(root.querySelector('[data-testid="income-period-note"]')).not.toBeNull();
     });
 
     it('recalculates the automatic period when the date changes with cycle start day 15', () => {

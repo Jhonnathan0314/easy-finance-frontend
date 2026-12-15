@@ -1,11 +1,14 @@
-import { Component, computed, inject, input, model } from '@angular/core';
+import { Component, computed, inject, input, model, signal } from '@angular/core';
 
 import { PeriodStore } from '../../core/periods/period.store';
 import { DateEsPipe } from '../../shared/format/format.pipes';
+import { PeriodSelection } from '../../shared/models';
+import { PeriodSelectorComponent } from '../../shared/ui/period-selector/period-selector.component';
 import {
   AUTO_PERIOD_KEY,
   BULK_OFFSETS,
   IncomePeriodKey,
+  OTHER_PERIOD_KEY,
   SINGLE_OFFSETS,
   labelFromKey,
   offsetLabels,
@@ -27,16 +30,24 @@ interface PeriodOption {
 @Component({
   selector: 'ef-income-period-select',
   standalone: true,
-  imports: [DateEsPipe],
+  imports: [DateEsPipe, PeriodSelectorComponent],
   template: `
     <label class="field">
       <span>{{ label() }}</span>
       <select [attr.data-testid]="'income-period-select'" (change)="onChange($any($event.target).value)">
         @for (option of options(); track option.key) {
-          <option [value]="option.key" [selected]="option.key === value()">{{ option.text }}</option>
+          <option [value]="option.key" [selected]="option.key === selectedKey()">{{ option.text }}</option>
         }
       </select>
     </label>
+    @if (customMode()) {
+      <ef-period-selector
+        [allowedModes]="['CALENDAR_MONTH']"
+        ariaLabel="Otro período financiero"
+        [selection]="customSelection()"
+        (selectionChange)="onCustom($event)"
+      />
+    }
     @if (showNote()) {
       <p class="ef-meta" data-testid="income-period-note">
         @if (bulk()) {
@@ -102,7 +113,8 @@ export class IncomePeriodSelectComponent {
     const list: PeriodOption[] = [{ key: AUTO_PERIOD_KEY, text: autoText }];
 
     for (const label of offsetLabels(anchor, bulk ? BULK_OFFSETS : SINGLE_OFFSETS)) {
-      list.push({ key: periodKey(label), text: periodText(this.periods, label) });
+      const fixesSuggested = !bulk && periodKey(label) === periodKey(auto);
+      list.push({ key: periodKey(label), text: `${fixesSuggested ? 'Fijar · ' : ''}${periodText(this.periods, label)}` });
     }
 
     // Un período explícito fuera de la ventana (p. ej. ya asignado) se conserva visible y elegible.
@@ -112,13 +124,43 @@ export class IncomePeriodSelectComponent {
       list.push({ key: this.value(), text: periodText(this.periods, current) });
     }
 
+    // Cualquier otro período válido, con el selector de período compartido (sin listas largas de opciones).
+    list.push({ key: OTHER_PERIOD_KEY, text: 'Otro período…' });
+
     return list;
   });
 
   /** Nota cuando la asignación difiere de la automática. */
   readonly showNote = computed(() => this.value() !== AUTO_PERIOD_KEY && (this.bulk() || this.value() !== periodKey(this.autoLabel())));
 
+  /** «Otro período…» abierto: el selector compartido elige año y mes. */
+  readonly customMode = signal(false);
+
+  readonly selectedKey = computed(() => (this.customMode() ? OTHER_PERIOD_KEY : this.value()));
+
+  readonly customSelection = computed<PeriodSelection>(() => {
+    const label = labelFromKey(this.value()) ?? this.autoLabel();
+
+    return { periodType: 'CALENDAR_MONTH', cycleStartDay: 1, year: label.year, month: label.month };
+  });
+
   onChange(key: string): void {
+    if (key === OTHER_PERIOD_KEY) {
+      this.customMode.set(true);
+      // Parte del período vigente o del sugerido: queda ya elegido y se puede cambiar con el selector.
+      if (!labelFromKey(this.value())) {
+        this.value.set(periodKey(this.autoLabel()));
+      }
+      return;
+    }
+
+    this.customMode.set(false);
     this.value.set(key);
+  }
+
+  onCustom(selection: PeriodSelection): void {
+    if (selection.year && selection.month) {
+      this.value.set(periodKey({ year: selection.year, month: selection.month }));
+    }
   }
 }
