@@ -41,10 +41,68 @@ export interface PeriodConfigResponseDto {
   pendingConfig?: PeriodConfigEntryDto | null;
 }
 
-export interface PutPeriodConfigRequest {
+/** CICLOS-01 F2: un único día de inicio para todo el historial; `previewHash` viene de la vista previa. */
+export interface ApplyUniformCycleRequest {
   cycleStartDay: number;
-  effectiveYear: number;
-  effectiveMonth: number;
+  previewHash: string;
+}
+
+export interface UniformBudgetWindowChange {
+  budgetId: number;
+  year: number;
+  month: number;
+  fromType: PeriodType | string;
+  fromStart: string;
+  fromEnd: string;
+  toType: PeriodType | string;
+  toStart: string;
+  toEnd: string;
+}
+
+export interface UniformImpactMove {
+  impactId: number;
+  debtId: number;
+  /** ACTIVE, PAID o CANCELLED. */
+  status: string;
+  fromYear: number;
+  fromMonth: number;
+  toYear: number;
+  toMonth: number;
+  targetBudgetExists: boolean;
+  installmentDate: string;
+  /** COHERENCE: su presupuesto no contenía la fecha de la cuota. REANCHORED: se reubica por el nuevo ciclo. */
+  reason: 'COHERENCE' | 'REANCHORED' | string;
+}
+
+export interface UniformExecutionByLabel {
+  year: number;
+  month: number;
+  executedBefore: number;
+  executedAfter: number;
+}
+
+export interface UniformBlocker {
+  code: string;
+  message?: string | null;
+}
+
+/** Respuesta de `GET /period-config/preview?day=`: solo lectura, no escribe nada. */
+export interface UniformPreviewDto {
+  accountId: number;
+  currentDay: number | null;
+  uniform: boolean;
+  targetDay: number;
+  alreadyApplied: boolean;
+  budgetChanges: UniformBudgetWindowChange[];
+  impactMoves: UniformImpactMove[];
+  normalizedImpacts: number;
+  budgetsToCreate: string[];
+  executionByLabel: UniformExecutionByLabel[];
+  explicitIncomeAssignments: number;
+  cycleOccurrencesToRegenerate: number;
+  staleBudgetAlertsToRemove: number;
+  blockers: UniformBlocker[];
+  previewHash: string;
 }
 
 /** Selección de período de la interfaz. year/month pueden ser null cuando el selector es opcional. */
@@ -61,27 +119,4 @@ export interface PeriodsListParams {
   cycleStartDay?: number;
   endYear?: number;
   endMonth?: number;
-}
-
-export type BudgetAdaptationAction = 'REPLACE_EMPTY' | 'REVIEW_WITH_PLAN' | 'TRANSITION_SHORT_MANUAL';
-
-export interface BudgetAdaptationProposalItem {
-  budgetId?: number | null;
-  year: number;
-  month: number;
-  currentStart?: string | null;
-  currentEnd?: string | null;
-  proposedStart?: string | null;
-  proposedEnd?: string | null;
-  hasExecution: boolean;
-  hasManualSubBudgets: boolean;
-  plannedTotal?: number | null;
-  suggestedAction?: BudgetAdaptationAction | string | null;
-  conflicts: string[];
-}
-
-export interface BudgetAdaptationProposalParams {
-  cycleStartDay: number;
-  effectiveYear: number;
-  effectiveMonth: number;
 }

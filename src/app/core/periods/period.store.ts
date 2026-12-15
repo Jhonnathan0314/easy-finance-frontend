@@ -1,13 +1,13 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, defer, map, of, switchMap, tap, throwError } from 'rxjs';
+import { Observable, catchError, defer, finalize, map, of, switchMap, tap, throwError } from 'rxjs';
 
 import {
   ApiErrorResponse,
+  ApplyUniformCycleRequest,
   PeriodConfigEntryDto,
   PeriodConfigResponseDto,
   PeriodLabel,
   PeriodSelection,
-  PutPeriodConfigRequest,
   ResolvedPeriod,
   ResolvedPeriodDto
 } from '../../shared/models';
@@ -25,7 +25,18 @@ import {
   resolveSelectionPeriod,
   spanLastPeriods
 } from './period-resolver';
+import { isDefinitiveRejection } from './period-errors';
 import { PeriodsApiService } from './periods-api.service';
+
+export interface ApplyOperation {
+  id: number;
+  request: ApplyUniformCycleRequest;
+  status: 'IN_FLIGHT' | 'UNCERTAIN';
+}
+
+function sameRequest(a: ApplyUniformCycleRequest, b: ApplyUniformCycleRequest): boolean {
+  return a.cycleStartDay === b.cycleStartDay && a.previewHash === b.previewHash;
+}
 
 export interface PeriodConfigState {
   accountId: number;
@@ -145,22 +156,89 @@ export class PeriodStore {
     );
   }
 
-  /** Guarda la configuración (ADMIN) y recarga el estado; propaga el error al llamador. */
-  saveConfig(accountId: number, request: PutPeriodConfigRequest): Observable<PeriodConfigState> {
-    this.loading.set(true);
-    this.error.set(null);
+  /**
+   * Aplica el ciclo uniforme (ADMIN). Un error del PUT se propaga sin tocar el estado. Si el PUT tuvo éxito pero la recarga
+   * falla, devuelve `reloaded: false` (el cambio ya está hecho; no se trata como modo calendario).
+   */
+  applyUniformCycle(accountId: number, request: ApplyUniformCycleRequest): Observable<{ reloaded: boolean }> {
+    return defer(() => {
+      const existing = this.applyOperations()[accountId];
 
-    return this.api().putPeriodConfig(accountId, request).pipe(
-      switchMap(() => this.ensureLoaded(accountId, true)),
-      catchError((error: unknown) => {
-        this.loading.set(false);
-        this.error.set(toApiError(error));
-        return throwError(() => error);
-      })
+      // Una sola aplicación por cuenta: no se envía otra mientras hay una en vuelo o sin resolver, salvo reintentar la misma solicitud
+      // (misma Idempotency-Key) cuando su resultado es incierto.
+      if (existing && (existing.status === 'IN_FLIGHT' || !sameRequest(existing.request, request))) {
+        return throwError(() => ({ status: 409, error: { code: 'PERIOD_APPLY_PENDING' } }));
+      }
+
+      const id = ++this.operationSeq;
+      this.setOperation(accountId, { id, request, status: 'IN_FLIGHT' });
+
+      return this.api().applyUniformCycle(accountId, request).pipe(
+        // Cada respuesta solo modifica el registro de SU operación (por id). Sin respuesta confiable queda INCIERTA; con éxito o
+        // rechazo definitivo se resuelve. Si el llamador cancela la suscripción en vuelo, el resultado también es incierto.
+        tap({
+          next: () => this.settleOperation(accountId, id, null),
+          error: (error: unknown) => this.settleOperation(accountId, id, isDefinitiveRejection(error) ? null : 'UNCERTAIN')
+        }),
+        finalize(() => this.settleOperation(accountId, id, 'UNCERTAIN', true)),
+        switchMap(() => this.refreshConfig(accountId).pipe(map((reloaded) => ({ reloaded }))))
+      );
+    });
+  }
+
+  /** Operaciones de aplicación por cuenta: en vuelo o con resultado incierto (posiblemente confirmadas). */
+  readonly applyOperations = signal<Readonly<Record<number, ApplyOperation>>>({});
+
+  /** Solicitudes con resultado incierto, por cuenta. */
+  readonly unresolvedApplies = computed<Readonly<Record<number, ApplyUniformCycleRequest>>>(() =>
+    Object.fromEntries(
+      Object.entries(this.applyOperations())
+        .filter(([, operation]) => operation.status === 'UNCERTAIN')
+        .map(([accountId, operation]) => [accountId, operation.request])
+    )
+  );
+
+  private operationSeq = 0;
+
+  private setOperation(accountId: number, operation: ApplyOperation | null): void {
+    this.applyOperations.update((current) => {
+      const { [accountId]: _previous, ...rest } = current;
+      return operation ? { ...rest, [accountId]: operation } : rest;
+    });
+  }
+
+  /** Cierra la operación `id` (null = resuelta; 'UNCERTAIN' = sin resultado confiable). Si ya no es la vigente o ya terminó, no hace nada. */
+  private settleOperation(accountId: number, id: number, outcome: 'UNCERTAIN' | null, onlyIfInFlight = false): void {
+    const current = this.applyOperations()[accountId];
+
+    if (!current || current.id !== id || (onlyIfInFlight && current.status !== 'IN_FLIGHT')) {
+      return;
+    }
+
+    this.setOperation(accountId, outcome ? { ...current, status: outcome } : null);
+  }
+
+  /**
+   * Recarga estricta de la configuración: a diferencia de `ensureLoaded`, un fallo NO sustituye el estado por modo calendario.
+   * Si mientras tanto el store pasó a otra cuenta, la respuesta de esta cuenta no lo sobrescribe.
+   */
+  refreshConfig(accountId: number): Observable<boolean> {
+    return defer(() => this.api().getPeriodConfig(accountId)).pipe(
+      map((dto) => {
+        const current = this.state();
+
+        if (!current || current.accountId === accountId) {
+          this.setState(toPeriodConfigState(accountId, dto));
+        }
+
+        return true;
+      }),
+      catchError(() => of(false))
     );
   }
 
   clear(): void {
+    this.applyOperations.set({});
     this.state.set(null);
     this.remoteCache.clear();
     this.error.set(null);

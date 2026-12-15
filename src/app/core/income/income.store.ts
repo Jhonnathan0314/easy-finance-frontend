@@ -266,17 +266,14 @@ function filtersForStorage(filters: IncomeFilters): Omit<IncomeFilters, 'page' |
   };
 }
 
-function periodFields(filters: Partial<IncomeFilters>): Pick<IncomeFilters, 'periodType' | 'cycleStartDay'> | Record<string, never> {
+/**
+ * CICLOS-01: «Retrospectivo» ya no existe (un solo día de inicio por cuenta). Un filtro guardado con RETROSPECTIVE_CYCLE
+ * se lee como el ciclo de la cuenta (FINANCIAL_CYCLE) y se descarta su día propio.
+ */
+function periodFields(filters: Partial<IncomeFilters>): Pick<IncomeFilters, 'periodType'> | Record<string, never> {
   const periodType = filters.periodType;
 
-  if (periodType !== 'FINANCIAL_CYCLE' && periodType !== 'RETROSPECTIVE_CYCLE') {
-    return {};
-  }
-
-  const day = Number(filters.cycleStartDay);
-  return periodType === 'RETROSPECTIVE_CYCLE' && Number.isInteger(day) && day >= 1 && day <= 28
-    ? { periodType, cycleStartDay: day }
-    : { periodType };
+  return periodType === 'FINANCIAL_CYCLE' || periodType === 'RETROSPECTIVE_CYCLE' ? { periodType: 'FINANCIAL_CYCLE' } : {};
 }
 
 function stringOrNull(value: unknown): string | null {

@@ -1020,8 +1020,9 @@ export class IncomePageComponent implements OnInit {
       to: filters.to ?? '',
       categoryIds: filters.categoryIds ?? []
     });
-    this.periodType.set(filters.periodType ?? 'CALENDAR_MONTH');
-    this.cycleStartDay.set(filters.cycleStartDay ?? 15);
+    // «Retrospectivo» se retiró (CICLOS-01): una preferencia guardada con ese modo se lee como el ciclo de la cuenta.
+    this.periodType.set(filters.periodType === 'RETROSPECTIVE_CYCLE' ? 'FINANCIAL_CYCLE' : (filters.periodType ?? 'CALENDAR_MONTH'));
+    this.cycleStartDay.set(15);
     this.syncYearMonth();
   }
 

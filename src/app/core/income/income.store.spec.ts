@@ -190,20 +190,37 @@ describe('IncomeStore', () => {
       expect('periodType' in JSON.parse(localStorage.getItem('easyFinance.filters.income.10') ?? '{}')).toBeFalse();
 
       store
-        .loadIncomes(10, { year: 2026, month: 12, periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 15 }, { persist: true })
+        .loadIncomes(10, { year: 2026, month: 12, periodType: 'FINANCIAL_CYCLE' }, { persist: true })
         .subscribe(() => {
-          expect(service.listIncomes.calls.mostRecent().args[1]).toEqual(
-            jasmine.objectContaining({ periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 15 })
-          );
-          expect(JSON.parse(localStorage.getItem('easyFinance.filters.income.10') ?? '{}')).toEqual(
-            jasmine.objectContaining({ periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 15 })
-          );
+          expect(service.listIncomes.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ periodType: 'FINANCIAL_CYCLE' }));
+          expect(JSON.parse(localStorage.getItem('easyFinance.filters.income.10') ?? '{}')).toEqual(jasmine.objectContaining({ periodType: 'FINANCIAL_CYCLE' }));
 
           store.loadIncomes(10, { periodType: undefined, cycleStartDay: undefined }).subscribe(() => {
             expect('periodType' in store.filters()).toBeFalse();
             done();
           });
         });
+    });
+  });
+
+  it('reads a persisted RETROSPECTIVE_CYCLE filter as the account cycle and drops its own start day (CICLOS-01 F3)', (done) => {
+    localStorage.setItem('easyFinance.filters.income.10', JSON.stringify({ year: 2026, month: 12, periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 20 }));
+
+    const restored = store.loadPersistedFilters(10);
+
+    expect(restored.periodType).toBe('FINANCIAL_CYCLE');
+    expect('cycleStartDay' in restored).toBeFalse();
+    expect(restored.year).toBe(2026);
+    expect(restored.month).toBe(12);
+    // y lo que se envía al backend y se vuelve a guardar ya no lleva el modo retirado ni su día
+    store.loadIncomes(10, restored, { persist: true }).subscribe(() => {
+      const sent = service.listIncomes.calls.mostRecent().args[1] as Record<string, unknown>;
+      expect(sent['periodType']).toBe('FINANCIAL_CYCLE');
+      expect('cycleStartDay' in sent).toBeFalse();
+      const saved = JSON.parse(localStorage.getItem('easyFinance.filters.income.10') ?? '{}');
+      expect(saved.periodType).toBe('FINANCIAL_CYCLE');
+      expect('cycleStartDay' in saved).toBeFalse();
+      done();
     });
   });
 

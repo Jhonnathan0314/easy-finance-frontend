@@ -1,16 +1,18 @@
+import { HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 
 import {
-  BudgetAdaptationProposalItem,
-  BudgetAdaptationProposalParams,
+  ApplyUniformCycleRequest,
   PeriodConfigResponseDto,
   PeriodType,
   PeriodsListParams,
-  PutPeriodConfigRequest,
-  ResolvedPeriodDto
+  ResolvedPeriodDto,
+  UniformPreviewDto
 } from '../../shared/models';
+import { isDefinitiveRejection } from './period-errors';
 import { ApiClient } from '../http/api-client';
+import { IdempotencyKeyService } from '../http/idempotency-key.service';
 
 export interface ResolvePeriodParams {
   year?: number;
@@ -23,13 +25,33 @@ export interface ResolvePeriodParams {
 @Injectable({ providedIn: 'root' })
 export class PeriodsApiService {
   private readonly api = inject(ApiClient);
+  private readonly keys = inject(IdempotencyKeyService);
 
   getPeriodConfig(accountId: number): Observable<PeriodConfigResponseDto> {
     return this.api.get<PeriodConfigResponseDto>(`/accounts/${accountId}/period-config`);
   }
 
-  putPeriodConfig(accountId: number, request: PutPeriodConfigRequest): Observable<PeriodConfigResponseDto> {
-    return this.api.put<PeriodConfigResponseDto, PutPeriodConfigRequest>(`/accounts/${accountId}/period-config`, request);
+  /** CICLOS-01 F2: efectos de cambiar el día de inicio uniforme. Solo lectura (ADMIN). */
+  previewUniformCycle(accountId: number, day: number): Observable<UniformPreviewDto> {
+    return this.api.get<UniformPreviewDto>(`/accounts/${accountId}/period-config/preview`, { day });
+  }
+
+  /**
+   * Aplica el ciclo uniforme. La `Idempotency-Key` es obligatoria y se conserva entre reintentos de la MISMA intención
+   * (cuenta, día y hash): un reintento tras un corte de red no duplica ni choca; una vista previa nueva es otra intención.
+   */
+  applyUniformCycle(accountId: number, request: ApplyUniformCycleRequest): Observable<PeriodConfigResponseDto> {
+    const identity = `period-config:apply:${accountId}`;
+    const headers = new HttpHeaders({ 'Idempotency-Key': this.keys.key(identity, request) });
+    return this.api
+      .put<PeriodConfigResponseDto, ApplyUniformCycleRequest>(`/accounts/${accountId}/period-config`, request, { headers })
+      .pipe(
+        tap({
+          next: () => this.keys.complete(identity, request),
+          // Rechazo definitivo: la intención terminó. Con resultado incierto la clave se conserva para reintentar sin duplicar.
+          error: (error: unknown) => isDefinitiveRejection(error) && this.keys.complete(identity, request)
+        })
+      );
   }
 
   resolvePeriod(accountId: number, params: ResolvePeriodParams): Observable<ResolvedPeriodDto> {
@@ -56,62 +78,4 @@ export class PeriodsApiService {
       )
       .pipe(map((body) => (Array.isArray(body) ? body : (body?.items ?? body?.periods ?? []))));
   }
-
-  /** Solo lectura: nunca escribe presupuestos. */
-  getCycleAdaptationProposal(
-    accountId: number,
-    params: BudgetAdaptationProposalParams
-  ): Observable<BudgetAdaptationProposalItem[]> {
-    return this.api
-      .get<unknown>(`/accounts/${accountId}/budgets/cycle-adaptation-proposal`, {
-        cycleStartDay: params.cycleStartDay,
-        effectiveYear: params.effectiveYear,
-        effectiveMonth: params.effectiveMonth
-      })
-      .pipe(map(normalizeProposal));
-  }
-}
-
-function normalizeProposal(body: unknown): BudgetAdaptationProposalItem[] {
-  const list = Array.isArray(body)
-    ? body
-    : Array.isArray((body as { items?: unknown[] } | null)?.items)
-      ? (body as { items: unknown[] }).items
-      : Array.isArray((body as { budgets?: unknown[] } | null)?.budgets)
-        ? (body as { budgets: unknown[] }).budgets
-        : [];
-
-  return list.map((raw) => {
-    const item = (raw ?? {}) as Record<string, unknown>;
-    const current = (item['currentPeriod'] ?? item['current'] ?? {}) as Record<string, unknown>;
-    const proposed = (item['proposedPeriod'] ?? item['proposed'] ?? {}) as Record<string, unknown>;
-
-    return {
-      budgetId: numberOrNull(item['budgetId'] ?? item['id']),
-      year: Number(item['year'] ?? item['periodYear']),
-      month: Number(item['month'] ?? item['periodMonth']),
-      currentStart: stringOrNull(item['currentStart'] ?? item['currentPeriodStart'] ?? current['start']),
-      currentEnd: stringOrNull(item['currentEnd'] ?? item['currentPeriodEnd'] ?? current['end']),
-      proposedStart: stringOrNull(item['proposedStart'] ?? item['proposedPeriodStart'] ?? proposed['start']),
-      proposedEnd: stringOrNull(item['proposedEnd'] ?? item['proposedPeriodEnd'] ?? proposed['end']),
-      hasExecution: Boolean(item['hasExecution']),
-      hasManualSubBudgets: Boolean(item['hasManualSubBudgets']),
-      plannedTotal: numberOrNull(item['plannedTotal']),
-      suggestedAction: stringOrNull(item['suggestedAction']),
-      conflicts: Array.isArray(item['conflicts'])
-        ? (item['conflicts'] as unknown[]).map((conflict) =>
-            typeof conflict === 'string' ? conflict : JSON.stringify(conflict)
-          )
-        : []
-    };
-  });
-}
-
-function numberOrNull(value: unknown): number | null {
-  const numeric = value === null || value === undefined || value === '' ? NaN : Number(value);
-  return Number.isFinite(numeric) ? numeric : null;
-}
-
-function stringOrNull(value: unknown): string | null {
-  return typeof value === 'string' && value ? value : null;
 }

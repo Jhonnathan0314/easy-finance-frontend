@@ -844,16 +844,17 @@ describe('IncomePageComponent', () => {
     });
 
     it('restores the persisted period type into the selector', () => {
+      const fixture = configure({ persistedFilters: { ...defaultFilters, year: 2026, month: 12, periodType: 'FINANCIAL_CYCLE' } });
+
+      expect(fixture.componentInstance.periodSelection()).toEqual(jasmine.objectContaining({ periodType: 'FINANCIAL_CYCLE', year: 2026, month: 12 }));
+    });
+
+    it('reads a preference persisted with the retired RETROSPECTIVE_CYCLE as the account cycle (CICLOS-01 F3)', () => {
       const fixture = configure({
         persistedFilters: { ...defaultFilters, year: 2026, month: 12, periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 18 }
       });
 
-      expect(fixture.componentInstance.periodSelection()).toEqual({
-        periodType: 'RETROSPECTIVE_CYCLE',
-        year: 2026,
-        month: 12,
-        cycleStartDay: 18
-      });
+      expect(fixture.componentInstance.periodSelection()).toEqual(jasmine.objectContaining({ periodType: 'FINANCIAL_CYCLE', year: 2026, month: 12 }));
     });
   });
   describe('financial period (CICLOS-01 F1)', () => {
