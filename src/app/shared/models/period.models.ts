@@ -103,6 +103,8 @@ export interface UniformPreviewDto {
   staleBudgetAlertsToRemove: number;
   blockers: UniformBlocker[];
   previewHash: string;
+  /** CICLOS-01 R1: false mientras la aplicación del ciclo uniforme esté deshabilitada por configuración del backend. */
+  applyEnabled?: boolean;
 }
 
 /** Selección de período de la interfaz. year/month pueden ser null cuando el selector es opcional. */

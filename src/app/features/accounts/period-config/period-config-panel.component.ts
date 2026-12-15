@@ -222,8 +222,13 @@ const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Activa', PAID: 'Pagada'
               }
 
               @if (canEdit()) {
+                @if (p.applyEnabled === false) {
+                  <p class="pc-apply-disabled" role="note" data-testid="apply-disabled">
+                    Aplicar el ciclo uniforme todavía no está habilitado en este entorno. Puedes ver sus efectos, pero no aplicarlos hasta que se active expresamente.
+                  </p>
+                }
                 <div class="pc-confirm">
-                  <button class="button btn-success" type="button" (click)="confirmApply()" [disabled]="applying() || inFlight() || uncertain() !== null || p.blockers.length > 0">
+                  <button class="button btn-success" type="button" (click)="confirmApply()" [disabled]="applying() || inFlight() || uncertain() !== null || p.blockers.length > 0 || p.applyEnabled === false">
                     {{ applying() ? 'Aplicando...' : 'Aplicar el día ' + p.targetDay }}
                   </button>
                   <button class="button secondary" type="button" (click)="discardPreview()" [disabled]="applying()">Descartar</button>
@@ -374,7 +379,7 @@ export class PeriodConfigPanelComponent implements OnInit {
     const accountId = this.accountStore.selectedAccountId();
 
     // Un envío a la vez: el botón se deshabilita, pero el guard cubre Enter/doble clic antes de que Angular repinte.
-    if (!accountId || !preview || this.applying() || this.inFlight() || this.uncertain() || preview.blockers.length > 0 || preview.alreadyApplied) {
+    if (!accountId || !preview || this.applying() || this.inFlight() || this.uncertain() || preview.blockers.length > 0 || preview.alreadyApplied || preview.applyEnabled === false) {
       return;
     }
 

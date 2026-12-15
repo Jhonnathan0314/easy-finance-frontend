@@ -9,6 +9,7 @@ export const PERIOD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   PERIOD_PREVIEW_STALE:
     'La cuenta cambió desde que viste los efectos (otro movimiento, otra persona o una operación en curso). No se aplicó nada: revisa la vista previa actualizada y confirma de nuevo.',
   PERIOD_UNIFORM_BLOCKED: 'El cambio no se puede aplicar todavía: resuelve los puntos que se indican y vuelve a consultar los efectos.',
+  PERIOD_UNIFORM_APPLY_DISABLED: 'Aplicar el ciclo uniforme todavía no está habilitado en este entorno. No se cambió nada.',
   PERIOD_MODEL_UNIFORM: 'Esta cuenta usa un único día de inicio para todo el historial. Cambia el día desde esta pantalla.',
   BUDGET_PERIOD_CLOSED: 'Hay presupuestos cerrados o archivados que cambiarían de ventana: reábrelos o restáuralos antes de continuar.',
   UNIFORM_DEBT_IMPACTS_INCONSISTENT: 'Una deuda a cuotas tiene sus cuotas descuadradas con los presupuestos: hay que revisarla antes de cambiar el ciclo.',
