@@ -115,4 +115,40 @@ describe('IncomeApiService', () => {
     expectGet('http://localhost:8080/api/v1/accounts/3/incomes?year=2026&status=ACTIVE&page=0&size=20&sort=incomeDate,desc')
       .flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
   });
+
+  it('sends basis only together with year and month (CICLOS-01 F1)', () => {
+    service.listIncomes(3, { year: 2027, month: 1, basis: 'RECEIVED' }).subscribe();
+
+    const request = httpTesting.expectOne((r) => r.url.endsWith('/accounts/3/incomes'));
+    expect(request.request.params.get('basis')).toBe('RECEIVED');
+    expect(request.request.params.get('year')).toBe('2027');
+    request.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+
+    service.listIncomes(3, { basis: 'ASSIGNED' }).subscribe();
+    const noPeriod = httpTesting.expectOne((r) => r.url.endsWith('/accounts/3/incomes'));
+    expect(noPeriod.request.params.has('basis')).toBeFalse();
+    noPeriod.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+  });
+
+  it('patches the income period with an idempotency key', () => {
+    service.updateIncomePeriod(3, 9, { mode: 'EXPLICIT', year: 2027, month: 1 }).subscribe();
+
+    const request = httpTesting.expectOne('http://localhost:8080/api/v1/accounts/3/incomes/9/period');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ financialPeriod: { mode: 'EXPLICIT', year: 2027, month: 1 } });
+    expect(request.request.headers.has('Idempotency-Key')).toBeTrue();
+    request.flush({});
+  });
+
+  it('posts bulk period assignments', () => {
+    let result: unknown;
+    service.assignPeriods(3, [1, 2], { mode: 'AUTO' }).subscribe((value) => (result = value));
+
+    const request = httpTesting.expectOne('http://localhost:8080/api/v1/accounts/3/incomes/period-assignments');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ incomeIds: [1, 2], financialPeriod: { mode: 'AUTO' } });
+    expect(request.request.headers.has('Idempotency-Key')).toBeTrue();
+    request.flush({ updated: 2, totalAmount: 10, byPeriod: [] });
+    expect(result).toEqual({ updated: 2, totalAmount: 10, byPeriod: [] });
+  });
 });

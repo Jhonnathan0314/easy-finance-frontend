@@ -2,7 +2,9 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import {
+  BulkAssignIncomePeriodResult,
   CreateIncomeRequest,
+  FinancialPeriodInput,
   DuplicateIncomeRequest,
   IncomeListFilters,
   IncomeResponseDto,
@@ -43,6 +45,18 @@ export class IncomeApiService {
     return this.withKey(`income:cancel:${accountId}:${incomeId}`, accountId, {}, (headers) => this.api.patch(`/accounts/${accountId}/incomes/${incomeId}/cancel`, {}, { headers }));
   }
 
+  /** CICLOS-01 F1: asigna (o limpia con AUTO) el período financiero de un ingreso. */
+  updateIncomePeriod(accountId: number, incomeId: number, financialPeriod: FinancialPeriodInput): Observable<IncomeResponseDto> {
+    const body = { financialPeriod };
+    return this.withKey(`income:period:${accountId}:${incomeId}`, accountId, body, (headers) => this.api.patch(`/accounts/${accountId}/incomes/${incomeId}/period`, body, { headers }));
+  }
+
+  /** CICLOS-01 F1: asignación masiva, todo o nada (1..200 ingresos). */
+  assignPeriods(accountId: number, incomeIds: number[], financialPeriod: FinancialPeriodInput): Observable<BulkAssignIncomePeriodResult> {
+    const body = { incomeIds, financialPeriod };
+    return this.withKey('income:period-assignments', accountId, body, (headers) => this.api.post(`/accounts/${accountId}/incomes/period-assignments`, body, { headers }));
+  }
+
   private withKey<T>(scope: string, accountId: number, payload: unknown, send: (headers: HttpHeaders) => Observable<T>): Observable<T> {
     const identity = `${scope}:${accountId}`;
     return send(new HttpHeaders({ 'Idempotency-Key': this.keys.key(identity, payload) })).pipe(tap({ next: () => this.keys.complete(identity, payload) }));
@@ -55,6 +69,8 @@ function normalizeFilters(filters: IncomeListFilters): Record<string, string | n
     month: filters.month,
     // Solo con año+mes: en calendario no se envía nada (petición idéntica a la anterior a EF-07).
     ...(filters.year && filters.month ? periodQueryParams(filters) : {}),
+    // CICLOS-01 F1: la base solo tiene efecto con año+mes; ASSIGNED es el valor por defecto del backend.
+    ...(filters.year && filters.month && filters.basis ? { basis: filters.basis } : {}),
     from: filters.from,
     to: filters.to,
     search: optionalText(filters.search),

@@ -3,7 +3,10 @@ import { Observable, catchError, finalize, map, switchMap, tap, throwError } fro
 
 import {
   ApiErrorResponse,
+  BulkAssignIncomePeriodResult,
   CreateIncomeRequest,
+  FinancialPeriodInput,
+  IncomePeriodBasis,
   DuplicateIncomeRequest,
   IncomeListFilters,
   IncomeResponseDto,
@@ -20,6 +23,8 @@ export interface IncomeFilters {
   /** EF-07: ausentes en modo calendario (comportamiento histórico). */
   periodType?: PeriodType;
   cycleStartDay?: number;
+  /** CICLOS-01 F1: ASSIGNED (período asignado, por defecto) o RECEIVED (fecha de recepción). */
+  basis?: IncomePeriodBasis;
   from: string | null;
   to: string | null;
   search: string | null;
@@ -41,6 +46,7 @@ interface IncomePagination {
 const DEFAULT_FILTERS: IncomeFilters = {
   year: null,
   month: null,
+  basis: 'ASSIGNED',
   from: null,
   to: null,
   search: null,
@@ -120,6 +126,24 @@ export class IncomeStore {
           map(() => income)
         )
       ),
+      catchError((error: unknown) => this.handleError(error)),
+      finalize(() => this.isSaving.set(false))
+    );
+  }
+
+  /** Cambia el período de un ingreso (AUTO limpia) y refresca el listado. */
+  assignPeriod(accountId: number, incomeId: number, financialPeriod: FinancialPeriodInput): Observable<IncomeResponseDto[]> {
+    return this.saveAndRefresh(accountId, this.incomeApi.updateIncomePeriod(accountId, incomeId, financialPeriod));
+  }
+
+  /** Asignación masiva: devuelve el resumen del backend tras refrescar el listado. */
+  assignPeriods(accountId: number, incomeIds: number[], financialPeriod: FinancialPeriodInput): Observable<BulkAssignIncomePeriodResult> {
+    this.ensureAccount(accountId);
+    this.isSaving.set(true);
+    this.error.set(null);
+
+    return this.incomeApi.assignPeriods(accountId, incomeIds, financialPeriod).pipe(
+      switchMap((result) => this.loadIncomes(accountId).pipe(map(() => result))),
       catchError((error: unknown) => this.handleError(error)),
       finalize(() => this.isSaving.set(false))
     );
@@ -209,6 +233,7 @@ function normalizeIncomeFilters(filters: Partial<IncomeFilters>): IncomeFilters 
     year: numberOrNull(filters.year),
     month: monthOrNull(filters.month),
     ...periodFields(filters),
+    basis: filters.basis === 'RECEIVED' ? 'RECEIVED' : 'ASSIGNED',
     from: stringOrNull(filters.from),
     to: stringOrNull(filters.to),
     search: stringOrNull(filters.search),
@@ -226,6 +251,7 @@ function filtersForStorage(filters: IncomeFilters): Omit<IncomeFilters, 'page' |
     year: filters.year,
     month: filters.month,
     ...periodFields(filters),
+    basis: filters.basis,
     from: filters.from,
     to: filters.to,
     search: filters.search,
