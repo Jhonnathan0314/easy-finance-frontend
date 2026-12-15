@@ -3,7 +3,10 @@ import { Observable, catchError, finalize, map, switchMap, tap, throwError } fro
 
 import {
   ApiErrorResponse,
+  BulkAssignIncomePeriodResult,
   CreateIncomeRequest,
+  FinancialPeriodInput,
+  IncomePeriodBasis,
   DuplicateIncomeRequest,
   IncomeListFilters,
   IncomeResponseDto,
@@ -12,6 +15,7 @@ import {
   UpdateIncomeRequest
 } from '../../shared/models';
 import { FeatureFilterStorageService } from '../filters/feature-filter-storage.service';
+import { GlobalErrorStore } from '../state/global-error.store';
 import { IncomeApiService } from './income-api.service';
 
 export interface IncomeFilters {
@@ -20,6 +24,8 @@ export interface IncomeFilters {
   /** EF-07: ausentes en modo calendario (comportamiento histórico). */
   periodType?: PeriodType;
   cycleStartDay?: number;
+  /** CICLOS-01 F1: ASSIGNED (período asignado, por defecto) o RECEIVED (fecha de recepción). */
+  basis?: IncomePeriodBasis;
   from: string | null;
   to: string | null;
   search: string | null;
@@ -41,6 +47,7 @@ interface IncomePagination {
 const DEFAULT_FILTERS: IncomeFilters = {
   year: null,
   month: null,
+  basis: 'ASSIGNED',
   from: null,
   to: null,
   search: null,
@@ -58,6 +65,7 @@ const INCOME_STATUSES: IncomeStatus[] = ['ACTIVE', 'CANCELLED'];
 export class IncomeStore {
   private readonly incomeApi = inject(IncomeApiService);
   private readonly filterStorage = inject(FeatureFilterStorageService);
+  private readonly globalError = inject(GlobalErrorStore);
   private readonly currentAccountId = signal<number | null>(null);
 
   readonly incomes = signal<IncomeResponseDto[]>([]);
@@ -125,6 +133,24 @@ export class IncomeStore {
     );
   }
 
+  /** Cambia el período de un ingreso (AUTO limpia) y refresca el listado. */
+  assignPeriod(accountId: number, incomeId: number, financialPeriod: FinancialPeriodInput): Observable<IncomeResponseDto[]> {
+    return this.saveAndRefresh(accountId, this.incomeApi.updateIncomePeriod(accountId, incomeId, financialPeriod), true);
+  }
+
+  /** Asignación masiva: devuelve el resumen del backend tras refrescar el listado. */
+  assignPeriods(accountId: number, incomeIds: number[], financialPeriod: FinancialPeriodInput): Observable<BulkAssignIncomePeriodResult> {
+    this.ensureAccount(accountId);
+    this.isSaving.set(true);
+    this.error.set(null);
+
+    return this.incomeApi.assignPeriods(accountId, incomeIds, financialPeriod).pipe(
+      switchMap((result) => this.loadIncomes(accountId).pipe(map(() => result))),
+      catchError((error: unknown) => this.handleError(error, true)),
+      finalize(() => this.isSaving.set(false))
+    );
+  }
+
   cancelIncome(accountId: number, incomeId: number): Observable<IncomeResponseDto[]> {
     return this.saveAndRefresh(accountId, this.incomeApi.cancelIncome(accountId, incomeId));
   }
@@ -173,14 +199,14 @@ export class IncomeStore {
     this.error.set(null);
   }
 
-  private saveAndRefresh(accountId: number, request$: Observable<unknown>): Observable<IncomeResponseDto[]> {
+  private saveAndRefresh(accountId: number, request$: Observable<unknown>, periodPanelError = false): Observable<IncomeResponseDto[]> {
     this.ensureAccount(accountId);
     this.isSaving.set(true);
     this.error.set(null);
 
     return request$.pipe(
       switchMap(() => this.loadIncomes(accountId)),
-      catchError((error: unknown) => this.handleError(error)),
+      catchError((error: unknown) => this.handleError(error, periodPanelError)),
       finalize(() => this.isSaving.set(false))
     );
   }
@@ -198,8 +224,12 @@ export class IncomeStore {
     this.error.set(null);
   }
 
-  private handleError(error: unknown): Observable<never> {
+  /** `shownInPanel`: el panel de período ya muestra el mensaje; se retira el aviso global duplicado (solo para esas operaciones). */
+  private handleError(error: unknown, shownInPanel = false): Observable<never> {
     this.error.set(toApiError(error));
+    if (shownInPanel) {
+      this.globalError.clear();
+    }
     return throwError(() => error);
   }
 }
@@ -209,6 +239,7 @@ function normalizeIncomeFilters(filters: Partial<IncomeFilters>): IncomeFilters 
     year: numberOrNull(filters.year),
     month: monthOrNull(filters.month),
     ...periodFields(filters),
+    basis: filters.basis === 'RECEIVED' ? 'RECEIVED' : 'ASSIGNED',
     from: stringOrNull(filters.from),
     to: stringOrNull(filters.to),
     search: stringOrNull(filters.search),
@@ -226,6 +257,7 @@ function filtersForStorage(filters: IncomeFilters): Omit<IncomeFilters, 'page' |
     year: filters.year,
     month: filters.month,
     ...periodFields(filters),
+    basis: filters.basis,
     from: filters.from,
     to: filters.to,
     search: filters.search,

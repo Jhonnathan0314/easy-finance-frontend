@@ -269,6 +269,88 @@
   color: var(--color-text-secondary);
 }
 
+/* CICLOS-01 F1: período financiero, selección múltiple y panel de asignación */
+.field-group {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.field-group .ef-meta,
+.period-panel .ef-meta,
+.period-line {
+  margin: 0;
+}
+
+.period-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+}
+
+.period-chip {
+  font-size: 0.75rem;
+}
+
+.income-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.income-card-title h3 {
+  overflow-wrap: anywhere;
+}
+
+.row-check,
+.bulk-bar input[type='checkbox'] {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  accent-color: var(--color-accent);
+}
+
+.income-card.selected {
+  border-color: var(--color-accent);
+  background: var(--color-info-bg);
+}
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.bulk-bar .ef-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bulk-count {
+  font-weight: 700;
+}
+
+.bulk-bar .ef-form-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.bulk-summary {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.bulk-summary ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
 button:disabled {
   cursor: not-allowed;
   opacity: 0.6;

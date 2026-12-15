@@ -10,7 +10,19 @@ import { LiquidityStore } from '../../core/liquidity/liquidity.store';
 import { LIQUIDITY_ERROR_MESSAGES } from '../../core/liquidity/liquidity-errors';
 import { IncomeFilters, IncomeStore } from '../../core/income/income.store';
 import { AccountStore } from '../../core/state/account.store';
-import { AccountMemberResponseDto, CategoryResponseDto, IncomeResponseDto, PeriodSelection, PeriodType } from '../../shared/models';
+import { PeriodStore } from '../../core/periods/period.store';
+import { AccountMemberResponseDto, BulkAssignIncomePeriodResult, CategoryResponseDto, IncomePeriodBasis, IncomeResponseDto, PeriodSelection, PeriodType } from '../../shared/models';
+import { rememberFocus, restoreFocus } from '../../shared/ui/focus.utils';
+import { IncomePeriodSelectComponent } from './income-period-select.component';
+import {
+  AUTO_PERIOD_KEY,
+  IncomePeriodKey,
+  MAX_PERIOD_BATCH,
+  keyForIncome,
+  periodShift,
+  shortPeriodLabel,
+  toFinancialPeriodInput
+} from './income-period';
 import { MultiSelectDropdownComponent, MultiSelectOption } from '../../shared/ui/multi-select-dropdown.component';
 import { PeriodSelectorComponent } from '../../shared/ui/period-selector/period-selector.component';
 import { localIsoDate } from '../../core/periods/period-dates';
@@ -30,7 +42,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
 @Component({
   selector: 'ef-income-page',
   standalone: true,
-  imports: [DateEsPipe, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MultiSelectDropdownComponent, PeriodSelectorComponent],
+  imports: [DateEsPipe, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MultiSelectDropdownComponent, PeriodSelectorComponent, IncomePeriodSelectComponent],
   styleUrl: './income-page.component.scss',
   template: `
     <section class="page-shell">
@@ -62,9 +74,25 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
       }
 
       @if (incomeStore.error(); as error) {
+        @if (!periodPanel()) {
         <div class="panel error-panel" role="alert">
           <strong>{{ error.code }}</strong>
           <span>{{ friendlyError(error.code, error.message) }}</span>
+        </div>
+        }
+      }
+
+      @if (bulkSummary(); as summary) {
+        <div class="ef-alert success bulk-summary" [efScrollIntoView]="summary" role="status" data-testid="income-bulk-summary">
+          <strong>{{ summary.updated }} {{ summary.updated === 1 ? 'ingreso actualizado' : 'ingresos actualizados' }} · {{ summary.totalAmount | money }}</strong>
+          <ul class="ef-stack">
+            @for (row of summary.byPeriod; track row.year + '-' + row.month) {
+              <li>{{ shortLabel(row) }}: {{ row.count }} {{ row.count === 1 ? 'ingreso' : 'ingresos' }} · {{ row.totalAmount | money }}</li>
+            }
+          </ul>
+          <div class="ef-actions">
+            <button type="button" (click)="bulkSummary.set(null)">Cerrar resumen</button>
+          </div>
         </div>
       }
 
@@ -83,6 +111,13 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
               [selection]="periodSelection()"
               (selectionChange)="onPeriodSelection($event)"
             />
+            <label>
+              <span>Ver por</span>
+              <select formControlName="basis" data-testid="income-basis">
+                <option value="ASSIGNED">Período asignado</option>
+                <option value="RECEIVED">Fecha de recepción</option>
+              </select>
+            </label>
             <label>
               <span>Desde</span>
               <input type="date" formControlName="from">
@@ -130,7 +165,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
       </section>
 
       @if (showForm()) {
-        <form class="panel form-grid income-form" [efScrollIntoView]="editingIncome()" [formGroup]="incomeForm" (ngSubmit)="saveIncome()">
+        <form class="panel form-grid income-form ef-form" [efScrollIntoView]="editingIncome()" [formGroup]="incomeForm" (ngSubmit)="saveIncome()">
           <h2>{{ editingIncome() ? 'Editar ingreso' : 'Crear ingreso' }}</h2>
           <label class="field">
             <span>Categoría</span>
@@ -145,10 +180,14 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
             <span>Monto</span>
             <input type="number" min="0.01" step="0.01" formControlName="amount">
           </label>
-          <label class="field">
-            <span>Fecha</span>
-            <input type="date" formControlName="incomeDate">
-          </label>
+          <div class="field-group">
+            <label class="field">
+              <span>Fecha de recepción</span>
+              <input type="date" formControlName="incomeDate">
+            </label>
+            <p class="ef-meta">Cuándo entró el dinero.</p>
+          </div>
+          <ef-income-period-select class="period-field" [date]="formDate()" [(value)]="formPeriodKey" />
           <label class="field">
             <span>Participante</span>
             <select formControlName="participantId">
@@ -258,17 +297,87 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
             </button>
           </div>
         </nav>
+        @if (selectableOnPage().length) {
+          <div class="panel bulk-bar" role="region" aria-label="Selección de ingresos" data-testid="income-bulk-bar">
+            <label class="ef-check">
+              <input
+                type="checkbox"
+                data-testid="income-select-page"
+                [checked]="allPageSelected()"
+                [indeterminate]="somePageSelected() && !allPageSelected()"
+                aria-label="Seleccionar todos los ingresos de la página"
+                (change)="togglePage()"
+              >
+              <span>Seleccionar página</span>
+            </label>
+            @if (selectedCount() > 0) {
+              <span class="bulk-count" role="status" aria-live="polite" data-testid="income-bulk-count">
+                {{ selectedCount() }} {{ selectedCount() === 1 ? 'seleccionado' : 'seleccionados' }} · {{ selectedTotal() | money }}
+              </span>
+              <div class="ef-actions">
+                <button class="button btn-success" type="button" data-testid="income-bulk-assign" [disabled]="incomeStore.isSaving()" (click)="startBulkAssign($event)">Asignar período…</button>
+                <button type="button" (click)="clearSelection()">Limpiar selección</button>
+              </div>
+            }
+            @if (limitMessage(); as message) {
+              <p class="ef-form-error" role="alert" data-testid="income-bulk-limit">{{ message }}</p>
+            }
+          </div>
+        }
+        @if (periodPanel(); as panel) {
+          <form class="panel ef-form period-panel" [efScrollIntoView]="panel" (submit)="$event.preventDefault(); submitPeriodPanel()" aria-labelledby="income-period-panel-title" data-testid="income-period-panel">
+            <h2 id="income-period-panel-title">{{ panel.kind === 'bulk' ? 'Asignar período a ' + selectedCount() + (selectedCount() === 1 ? ' ingreso' : ' ingresos') : 'Cambiar período' }}</h2>
+            @if (panel.kind === 'bulk') {
+              <p class="ef-meta">Total seleccionado: {{ selectedTotal() | money }}. Se aplica a todos o a ninguno.</p>
+            } @else {
+              <p class="ef-meta">{{ panel.income.description }} · recibido el {{ (panel.income.receivedDate ?? panel.income.incomeDate) | dateEs }} · {{ panel.income.amount | money }}</p>
+            }
+            @if (incomeStore.error(); as error) {
+              <p class="ef-form-error" role="alert" data-testid="income-period-error">{{ friendlyError(error.code, error.message) }}</p>
+            }
+            <ef-income-period-select
+              [date]="panel.kind === 'single' ? (panel.income.receivedDate ?? panel.income.incomeDate) : null"
+              [bulk]="panel.kind === 'bulk'"
+              [(value)]="panelKey"
+            />
+            <div class="ef-form-actions">
+              <button class="button btn-success" type="submit" [disabled]="incomeStore.isSaving()">Aplicar período</button>
+              <button class="btn-danger" type="button" (click)="closePeriodPanel()">Cancelar</button>
+            </div>
+          </form>
+        }
         <div class="income-list">
           @for (income of incomeStore.incomes(); track income.id) {
-            <article class="income-card">
+            <article class="income-card" [class.selected]="isSelected(income.id)">
               <div>
-                <h3>{{ income.description }}</h3>
-                <p>{{ income.incomeDate | dateEs }} - {{ categoryName(income.categoryId) }} - Participante {{ income.participantId }}</p>
+                <div class="income-card-title">
+                  @if (canMutateIncome(income)) {
+                    <input
+                      type="checkbox"
+                      class="row-check"
+                      [checked]="isSelected(income.id)"
+                      [attr.aria-label]="'Seleccionar ingreso ' + income.description"
+                      (change)="toggleRow(income, $any($event.target).checked)"
+                    >
+                  }
+                  <h3>{{ income.description }}</h3>
+                </div>
+                <p>{{ (income.receivedDate ?? income.incomeDate) | dateEs }} - {{ categoryName(income.categoryId) }} - Participante {{ income.participantId }}</p>
+                @if (income.financialPeriod; as period) {
+                  <p class="ef-meta period-line" data-testid="income-period-line">
+                    @if (shiftOf(income); as shift) {
+                      <span class="ef-badge warning period-chip" data-testid="income-period-chip">Período: {{ shortLabel(period) }} · {{ shift === 'ahead' ? 'adelantado' : 'atrasado' }}</span>
+                    } @else {
+                      Período: {{ shortLabel(period) }}{{ period.source === 'AUTO' ? ' (automático)' : '' }}
+                    }
+                  </p>
+                }
               </div>
               <strong>{{ income.amount | money }}</strong>
               <div class="actions">
                 @if (canMutateIncome(income)) {
                   <button class="btn-info" type="button" (click)="startEditIncome(income)">Editar</button>
+                  <button type="button" data-testid="income-change-period" (click)="startChangePeriod(income, $event)">Cambiar período</button>
                   <button type="button" (click)="startDuplicateIncome(income)">Duplicar</button>
                   <button class="btn-danger" type="button" (click)="cancelIncome(income)">Cancelar</button>
                 }
@@ -302,6 +411,7 @@ export class IncomePageComponent implements OnInit {
   private readonly catalogsApi = inject(CatalogsApiService);
   private readonly liquidityStore = inject(LiquidityStore);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly periodStore = inject(PeriodStore);
 
   readonly incomeCategories = signal<CategoryResponseDto[]>([]);
   readonly accountMembers = signal<AccountMemberResponseDto[]>([]);
@@ -313,6 +423,26 @@ export class IncomePageComponent implements OnInit {
   readonly duplicatingIncome = signal<IncomeResponseDto | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly duplicateIncomeError = signal<string | null>(null);
+  /** CICLOS-01 F1: período elegido en el formulario («AUTO» o «año-mes») y fecha de recepción para recalcular el automático. */
+  readonly formPeriodKey = signal<IncomePeriodKey>(AUTO_PERIOD_KEY);
+  readonly formDate = signal(today());
+  /** Panel «Cambiar período» (un ingreso) o «Asignar período» (selección múltiple). */
+  readonly periodPanel = signal<{ kind: 'single'; income: IncomeResponseDto } | { kind: 'bulk' } | null>(null);
+  readonly panelKey = signal<IncomePeriodKey>(AUTO_PERIOD_KEY);
+  /** Selección múltiple: id -> monto (persiste entre páginas hasta 200). */
+  readonly selection = signal<ReadonlyMap<number, number>>(new Map());
+  readonly limitMessage = signal<string | null>(null);
+  readonly bulkSummary = signal<BulkAssignIncomePeriodResult | null>(null);
+  private panelTrigger: HTMLElement | null = null;
+  readonly selectedCount = computed(() => this.selection().size);
+  readonly selectedTotal = computed(() => Array.from(this.selection().values()).reduce((sum, amount) => sum + amount, 0));
+  readonly selectableOnPage = computed(() => this.incomeStore.incomes().filter((income) => this.canMutateIncome(income)));
+  readonly allPageSelected = computed(() => {
+    const rows = this.selectableOnPage();
+
+    return rows.length > 0 && rows.every((income) => this.selection().has(income.id));
+  });
+  readonly somePageSelected = computed(() => this.selectableOnPage().some((income) => this.selection().has(income.id)));
   readonly filterValidationMessage = signal<string | null>(null);
   readonly accountId = computed(() => this.accountStore.selectedAccountId() ?? 0);
   readonly canCreate = computed(() => this.accountStore.selectedAccount()?.status === 'ACTIVE');
@@ -350,6 +480,7 @@ export class IncomePageComponent implements OnInit {
 
   readonly filterForm = this.fb.group({
     search: [''],
+    basis: ['ASSIGNED' as IncomePeriodBasis],
     year: [''],
     month: [''],
     from: [''],
@@ -382,6 +513,7 @@ export class IncomePageComponent implements OnInit {
   });
 
   constructor() {
+    this.incomeForm.controls.incomeDate.valueChanges.subscribe((value) => this.formDate.set(value));
     this.filterForm.controls.year.valueChanges.subscribe(() => this.syncYearMonth());
     this.filterForm.controls.month.valueChanges.subscribe(() => this.syncYearMonth());
   }
@@ -402,6 +534,7 @@ export class IncomePageComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.periodStore.ensureLoaded(this.accountId()).pipe(take(1)).subscribe({ error: () => undefined });
     this.loadCategories();
     this.loadMembers();
     this.loadDestinationAccounts();
@@ -420,12 +553,14 @@ export class IncomePageComponent implements OnInit {
     }
 
     this.filterValidationMessage.set(null);
+    this.clearSelection();
     this.incomeStore
       .loadIncomes(this.accountId(), {
         search: raw.search.trim() || null,
         year,
         month,
         ...this.periodFilterFields(),
+        basis: raw.basis,
         from: raw.from || null,
         to: raw.to || null,
         categoryIds: raw.categoryIds.length ? raw.categoryIds : null,
@@ -454,6 +589,7 @@ export class IncomePageComponent implements OnInit {
   clearFilters(): void {
     this.filterValidationMessage.set(null);
     const filters = this.incomeStore.clearPersistedFilters(this.accountId());
+    this.clearSelection();
 
     this.patchFilterForm(filters);
     this.incomeStore.loadIncomes(this.accountId(), visibleFilterRequest(filters)).pipe(take(1)).subscribe({ error: () => undefined });
@@ -510,6 +646,8 @@ export class IncomePageComponent implements OnInit {
       participantId: '',
       financialAccountId: ''
     });
+    this.formPeriodKey.set(AUTO_PERIOD_KEY);
+    this.formDate.set(today());
     this.showForm.set(true);
   }
 
@@ -529,6 +667,8 @@ export class IncomePageComponent implements OnInit {
       participantId: income.participantId.toString(),
       financialAccountId: income.financialAccountId ? String(income.financialAccountId) : ''
     });
+    this.formPeriodKey.set(keyForIncome(income));
+    this.formDate.set(income.incomeDate);
     this.showForm.set(true);
   }
 
@@ -589,13 +729,16 @@ export class IncomePageComponent implements OnInit {
 
     const raw = this.incomeForm.getRawValue();
     const editing = this.editingIncome();
+    const financialPeriod = toFinancialPeriodInput(this.formPeriodKey());
     const request = {
       categoryId: raw.categoryId,
       description: raw.description,
       amount: raw.amount,
       incomeDate: raw.incomeDate,
       participantId: this.selectedParticipantId(raw.participantId),
-      ...(this.lockedDestination() ? {} : { financialAccountId: raw.financialAccountId ? Number(raw.financialAccountId) : null })
+      ...(this.lockedDestination() ? {} : { financialAccountId: raw.financialAccountId ? Number(raw.financialAccountId) : null }),
+      // Crear: solo si es explícito (ausente = automático). Editar: siempre el modo elegido (AUTO limpia).
+      ...(financialPeriod && (editing || financialPeriod.mode === 'EXPLICIT') ? { financialPeriod } : {})
     };
     const request$ = editing
       ? this.incomeStore.updateIncome(this.accountId(), editing.id, request)
@@ -628,6 +771,148 @@ export class IncomePageComponent implements OnInit {
         error: () => undefined
       });
     });
+  }
+
+  shortLabel(label: { year: number; month: number }): string {
+    return shortPeriodLabel(label);
+  }
+
+  shiftOf(income: IncomeResponseDto): 'ahead' | 'behind' | null {
+    return periodShift(income);
+  }
+
+  isSelected(id: number): boolean {
+    return this.selection().has(id);
+  }
+
+  toggleRow(income: IncomeResponseDto, checked: boolean): void {
+    const next = new Map(this.selection());
+
+    if (!checked) {
+      next.delete(income.id);
+      this.limitMessage.set(null);
+    } else if (next.size >= MAX_PERIOD_BATCH && !next.has(income.id)) {
+      this.limitMessage.set(this.limitText());
+      return;
+    } else {
+      next.set(income.id, income.amount);
+      this.limitMessage.set(null);
+    }
+
+    this.selection.set(next);
+  }
+
+  togglePage(): void {
+    const next = new Map(this.selection());
+    const rows = this.selectableOnPage();
+
+    if (this.allPageSelected()) {
+      rows.forEach((income) => next.delete(income.id));
+      this.limitMessage.set(null);
+    } else {
+      let truncated = false;
+
+      for (const income of rows) {
+        if (next.has(income.id)) {
+          continue;
+        }
+
+        if (next.size >= MAX_PERIOD_BATCH) {
+          truncated = true;
+          break;
+        }
+
+        next.set(income.id, income.amount);
+      }
+
+      this.limitMessage.set(truncated ? this.limitText() : null);
+    }
+
+    this.selection.set(next);
+  }
+
+  clearSelection(): void {
+    this.selection.set(new Map());
+    this.limitMessage.set(null);
+  }
+
+  startChangePeriod(income: IncomeResponseDto, event?: Event): void {
+    if (!this.canMutateIncome(income)) {
+      return;
+    }
+
+    this.openPeriodPanel({ kind: 'single', income }, keyForIncome(income), event);
+  }
+
+  startBulkAssign(event?: Event): void {
+    if (this.selectedCount() === 0) {
+      return;
+    }
+
+    if (this.selectedCount() > MAX_PERIOD_BATCH) {
+      this.limitMessage.set(this.limitText());
+      return;
+    }
+
+    this.openPeriodPanel({ kind: 'bulk' }, AUTO_PERIOD_KEY, event);
+  }
+
+  closePeriodPanel(): void {
+    this.periodPanel.set(null);
+    restoreFocus(this.panelTrigger, '[data-testid="income-bulk-assign"], [data-testid="income-change-period"]');
+    this.panelTrigger = null;
+  }
+
+  submitPeriodPanel(): void {
+    const panel = this.periodPanel();
+    const financialPeriod = toFinancialPeriodInput(this.panelKey());
+
+    if (!panel || !financialPeriod || !this.canCreate()) {
+      return;
+    }
+
+    const accountId = this.accountId();
+
+    if (panel.kind === 'single') {
+      this.incomeStore.assignPeriod(accountId, panel.income.id, financialPeriod).pipe(take(1)).subscribe({
+        next: () => {
+          this.successMessage.set('Período del ingreso actualizado.');
+          this.closePeriodPanel();
+        },
+        error: () => undefined
+      });
+      return;
+    }
+
+    const ids = Array.from(this.selection().keys());
+
+    if (ids.length === 0 || ids.length > MAX_PERIOD_BATCH) {
+      this.limitMessage.set(this.limitText());
+      return;
+    }
+
+    this.incomeStore.assignPeriods(accountId, ids, financialPeriod).pipe(take(1)).subscribe({
+      next: (result) => {
+        this.bulkSummary.set(result);
+        this.successMessage.set(null);
+        this.clearSelection();
+        this.closePeriodPanel();
+      },
+      error: () => undefined
+    });
+  }
+
+  private openPeriodPanel(panel: { kind: 'single'; income: IncomeResponseDto } | { kind: 'bulk' }, key: IncomePeriodKey, event?: Event): void {
+    this.successMessage.set(null);
+    this.bulkSummary.set(null);
+    this.incomeStore.error.set(null);
+    this.panelTrigger = (event?.currentTarget as HTMLElement | null) ?? rememberFocus();
+    this.panelKey.set(key);
+    this.periodPanel.set(panel);
+  }
+
+  private limitText(): string {
+    return `Puedes asignar período a un máximo de ${MAX_PERIOD_BATCH} ingresos a la vez. Asigna este lote y repite con el resto.`;
   }
 
   cancelForm(): void {
@@ -671,7 +956,10 @@ export class IncomePageComponent implements OnInit {
       INCOME_CATEGORY_INACTIVE: COMMON_ERROR_TEXT.INCOME_CATEGORY_INACTIVE,
       INCOME_CATEGORY_INVALID_TYPE: COMMON_ERROR_TEXT.INCOME_CATEGORY_INVALID_TYPE,
       INCOME_AMOUNT_INVALID: COMMON_ERROR_TEXT.INCOME_AMOUNT_INVALID,
-      INCOME_NOT_ACTIVE: 'El ingreso no está activo.',
+      INCOME_NOT_ACTIVE: 'El ingreso no está activo; solo se puede cambiar el período de ingresos activos.',
+      INCOME_ALREADY_CANCELLED: 'El ingreso está cancelado; solo se puede cambiar el período de ingresos activos.',
+      INCOME_PERIOD_INVALID: 'El período elegido no es válido. Elige otro e inténtalo de nuevo.',
+      INCOME_PERIOD_BATCH_TOO_LARGE: `Puedes asignar período a un máximo de ${MAX_PERIOD_BATCH} ingresos a la vez.`,
       INCOME_DUPLICATE_NOT_ALLOWED: 'No se puede duplicar un ingreso cancelado.',
       INCOME_NOT_FOUND: 'No se encontró el ingreso origen.',
       ...INCOME_DESTINATION_MESSAGES,
@@ -725,6 +1013,7 @@ export class IncomePageComponent implements OnInit {
   private patchFilterForm(filters: IncomeFilters): void {
     this.filterForm.patchValue({
       search: filters.search ?? '',
+      basis: filters.basis ?? 'ASSIGNED',
       year: filters.year?.toString() ?? '',
       month: filters.month?.toString() ?? '',
       from: filters.from ?? '',
@@ -791,6 +1080,7 @@ function visibleFilterRequest(filters: IncomeFilters): Partial<IncomeFilters> {
     month: filters.month,
     ...(filters.periodType ? { periodType: filters.periodType, cycleStartDay: filters.cycleStartDay } : {}),
     search: filters.search,
+    ...(filters.basis ? { basis: filters.basis } : {}),
     from: filters.from,
     to: filters.to,
     categoryIds: filters.categoryIds,

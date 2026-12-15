@@ -1,5 +1,5 @@
 import { DialogService } from '../../shared/dialog/dialog.service';
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject } from 'rxjs';
@@ -12,6 +12,8 @@ import { FinancialAccountView } from '../../core/liquidity/liquidity.models';
 import { IncomeFilters, IncomeStore } from '../../core/income/income.store';
 import { AccountStore } from '../../core/state/account.store';
 import { AccountMemberResponseDto, AccountResponseDto, CategoryResponseDto, IncomeResponseDto } from '../../shared/models';
+import { PeriodConfigResponseDto } from '../../shared/models';
+import { PeriodsApiService } from '../../core/periods/periods-api.service';
 import { IncomePageComponent } from './income-page.component';
 
 describe('IncomePageComponent', () => {
@@ -80,6 +82,8 @@ describe('IncomePageComponent', () => {
       pagination?: { page: number; size: number; totalElements: number; totalPages: number };
       members?: AccountMemberResponseDto[];
       destinations?: FinancialAccountView[];
+      periodConfig?: PeriodConfigResponseDto;
+      bulkResult?: unknown;
     } = {}
   ): ComponentFixture<IncomePageComponent> {
     const account: AccountResponseDto = {
@@ -113,6 +117,7 @@ describe('IncomePageComponent', () => {
             selectedAccountArchived: signal(options.archived ?? false)
           }
         },
+        { provide: PeriodsApiService, useValue: { getPeriodConfig: () => of(options.periodConfig ?? null) } },
         {
           provide: LiquidityApiService,
           useValue: { listFinancialAccounts: jasmine.createSpy('listFinancialAccounts').and.returnValue(of(options.destinations ?? [])) }
@@ -142,6 +147,10 @@ describe('IncomePageComponent', () => {
             updateIncome: jasmine.createSpy('updateIncome').and.returnValue(of(incomes)),
             duplicateIncome: jasmine.createSpy('duplicateIncome').and.returnValue(of({ ...income, id: 2, incomeDate: '2026-06-12' })),
             cancelIncome: jasmine.createSpy('cancelIncome').and.returnValue(of([])),
+            assignPeriod: jasmine.createSpy('assignPeriod').and.returnValue(of(incomes)),
+            assignPeriods: jasmine.createSpy('assignPeriods').and.returnValue(
+              of(options.bulkResult ?? { updated: 2, totalAmount: 5000000, byPeriod: [{ year: 2027, month: 1, count: 2, totalAmount: 5000000 }] })
+            ),
             getIncome: jasmine.createSpy('getIncome').and.returnValue(of(income))
           }
         }
@@ -404,6 +413,7 @@ describe('IncomePageComponent', () => {
     expect(store.loadPersistedFilters).toHaveBeenCalledWith(1);
     expect(component.filterForm.getRawValue()).toEqual({
       search: 'salary',
+      basis: 'ASSIGNED',
       year: '2026',
       month: '5',
       from: '2026-05-01',
@@ -443,6 +453,7 @@ describe('IncomePageComponent', () => {
     expect(store.clearPersistedFilters).toHaveBeenCalledWith(1);
     expect(component.filterForm.getRawValue()).toEqual({
       search: '',
+      basis: 'ASSIGNED',
       year: '',
       month: '',
       from: '',
@@ -843,6 +854,269 @@ describe('IncomePageComponent', () => {
         month: 12,
         cycleStartDay: 18
       });
+    });
+  });
+  describe('financial period (CICLOS-01 F1)', () => {
+    const cycle = (cycleStartDay: number): PeriodConfigResponseDto => ({
+      mode: 'FINANCIAL_CYCLE',
+      configs: [{ cycleStartDay, effectiveYear: 2026, effectiveMonth: 1 }]
+    } as PeriodConfigResponseDto);
+    const withPeriod = (id: number, source: 'AUTO' | 'EXPLICIT', label: { year: number; month: number }, suggested = { year: 2026, month: 5 }, extra: Partial<IncomeResponseDto> = {}): IncomeResponseDto => ({
+      ...income,
+      id,
+      description: `Ingreso ${id}`,
+      receivedDate: '2026-05-12',
+      financialPeriod: { ...label, source, windowStart: '2026-05-01', windowEnd: '2026-05-31' },
+      suggestedPeriod: suggested,
+      ...extra
+    });
+    const optionTexts = (root: HTMLElement) =>
+      Array.from(root.querySelectorAll<HTMLOptionElement>('[data-testid="income-period-select"] option')).map((o) => o.textContent?.trim() ?? '');
+    const storeOf = () => TestBed.inject(IncomeStore) as jasmine.SpyObj<IncomeStore>;
+
+    it('labels the date as reception date and offers automatic period by default (calendar)', () => {
+      const fixture = configure();
+      fixture.componentInstance.startCreateIncome();
+      fixture.componentInstance.incomeForm.patchValue({ incomeDate: '2026-05-12' });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.textContent).toContain('Fecha de recepción');
+      expect(root.textContent).toContain('Cuándo entró el dinero.');
+      const options = optionTexts(root);
+      expect(options[0]).toBe('Automático · Mayo 2026 (1 may – 31 may)');
+      expect(options.length).toBe(8);
+      expect(options[1]).toContain('Marzo 2026');
+      expect(options[3]).toBe('Fijar · Mayo 2026 (1 may – 31 may)');
+      expect(options[6]).toContain('Agosto 2026');
+      expect(options[7]).toBe('Otro período…');
+      expect(root.querySelector('[data-testid="income-period-note"]')).toBeNull();
+    });
+
+    it('lets the suggested period be fixed as an explicit assignment and any other period be picked with the shared selector', () => {
+      const fixture = configure();
+      fixture.componentInstance.startCreateIncome();
+      fixture.componentInstance.incomeForm.patchValue({ incomeDate: '2026-05-12' });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const select = root.querySelector<HTMLSelectElement>('[data-testid="income-period-select"]') as HTMLSelectElement;
+      const choose = (text: string) => {
+        select.value = Array.from(select.options).find((o) => o.textContent?.includes(text))?.value as string;
+        select.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      };
+
+      choose('Fijar · Mayo 2026');
+      expect(fixture.componentInstance.formPeriodKey()).toBe('2026-5');
+
+      expect(root.querySelector('ef-income-period-select ef-period-selector')).toBeNull();
+      choose('Otro período');
+      expect(root.querySelector('ef-income-period-select ef-period-selector')).not.toBeNull();
+      const year = root.querySelector<HTMLSelectElement>('ef-income-period-select ef-period-selector select[id$="-year"]') as HTMLSelectElement;
+      year.value = '2028';
+      year.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      const month = root.querySelector<HTMLSelectElement>('ef-income-period-select ef-period-selector select[id$="-month"]') as HTMLSelectElement;
+      month.value = '3';
+      month.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.formPeriodKey()).toBe('2028-3');
+      expect(select.value).toBe('OTHER');
+      expect(root.querySelector('[data-testid="income-period-note"]')).not.toBeNull();
+    });
+
+    it('recalculates the automatic period when the date changes with cycle start day 15', () => {
+      const fixture = configure({ periodConfig: cycle(15) });
+      fixture.componentInstance.startCreateIncome();
+      fixture.componentInstance.incomeForm.patchValue({ incomeDate: '2026-05-10' });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(optionTexts(root)[0]).toBe('Automático · Mayo 2026 (15 abr – 14 may)');
+
+      fixture.componentInstance.incomeForm.patchValue({ incomeDate: '2026-05-20' });
+      fixture.detectChanges();
+
+      expect(optionTexts(root)[0]).toBe('Automático · Junio 2026 (15 may – 14 jun)');
+    });
+
+    it('does not send financialPeriod when creating with automatic period', () => {
+      const fixture = configure();
+      const component = fixture.componentInstance;
+      component.startCreateIncome();
+      component.incomeForm.patchValue({ categoryId: 1, description: 'Bonus', amount: 1000, incomeDate: '2026-05-12' });
+      component.saveIncome();
+
+      const request = storeOf().createIncome.calls.mostRecent().args[1] as unknown as Record<string, unknown>;
+      expect('financialPeriod' in request).toBeFalse();
+    });
+
+    it('sends an explicit period on create and shows the cash note when it differs from the automatic one', () => {
+      const fixture = configure();
+      const component = fixture.componentInstance;
+      component.startCreateIncome();
+      component.incomeForm.patchValue({ categoryId: 1, description: 'Bonus', amount: 1000, incomeDate: '2026-12-30' });
+      fixture.detectChanges();
+      const select = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="income-period-select"]') as HTMLSelectElement;
+      select.value = '2027-1';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      expect(component.formPeriodKey()).toBe('2027-1');
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="income-period-note"]')?.textContent).toContain(
+        'El dinero se registra el 30/12/2026 en caja; el período solo afecta al análisis presupuestario.'
+      );
+
+      component.saveIncome();
+
+      expect(storeOf().createIncome).toHaveBeenCalledWith(1, jasmine.objectContaining({
+        incomeDate: '2026-12-30',
+        financialPeriod: { mode: 'EXPLICIT', year: 2027, month: 1 }
+      }));
+    });
+
+    it('preloads the explicit period on edit and sends it back on update', () => {
+      const explicit = withPeriod(1, 'EXPLICIT', { year: 2026, month: 7 });
+      const fixture = configure({ incomes: [explicit] });
+      const component = fixture.componentInstance;
+      component.startEditIncome(explicit);
+      fixture.detectChanges();
+
+      expect(component.formPeriodKey()).toBe('2026-7');
+      expect(((fixture.nativeElement as HTMLElement).querySelector('[data-testid="income-period-select"]') as HTMLSelectElement).value).toBe('2026-7');
+
+      component.saveIncome();
+
+      expect(storeOf().updateIncome).toHaveBeenCalledWith(1, 1, jasmine.objectContaining({ financialPeriod: { mode: 'EXPLICIT', year: 2026, month: 7 } }));
+    });
+
+    it('clears the assignment on update with AUTO and always sends the chosen mode', () => {
+      const explicit = withPeriod(1, 'EXPLICIT', { year: 2026, month: 7 });
+      const fixture = configure({ incomes: [explicit] });
+      const component = fixture.componentInstance;
+      component.startEditIncome(explicit);
+      component.formPeriodKey.set('AUTO');
+      component.saveIncome();
+
+      expect(storeOf().updateIncome.calls.mostRecent().args[2]).toEqual(jasmine.objectContaining({ financialPeriod: { mode: 'AUTO' } }));
+
+      const auto = withPeriod(1, 'AUTO', { year: 2026, month: 5 });
+      component.startEditIncome(auto);
+      component.saveIncome();
+
+      expect(storeOf().updateIncome.calls.mostRecent().args[2]).toEqual(jasmine.objectContaining({ financialPeriod: { mode: 'AUTO' } }));
+    });
+
+    it('shows period line and chips only for explicit periods that differ from the suggested one', () => {
+      const fixture = configure({
+        incomes: [
+          withPeriod(1, 'EXPLICIT', { year: 2027, month: 1 }, { year: 2026, month: 12 }),
+          withPeriod(2, 'EXPLICIT', { year: 2026, month: 3 }, { year: 2026, month: 5 }),
+          withPeriod(3, 'AUTO', { year: 2026, month: 5 }),
+          withPeriod(4, 'EXPLICIT', { year: 2026, month: 5 }, { year: 2026, month: 5 })
+        ]
+      });
+      const chips = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="income-period-chip"]')).map((c) => c.textContent?.trim());
+      const lines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="income-period-line"]'));
+
+      expect(chips).toEqual(['Período: Ene 2027 · adelantado', 'Período: Mar 2026 · atrasado']);
+      expect(lines.length).toBe(4);
+      expect(lines[2].textContent).toContain('Período: May 2026 (automático)');
+      expect(lines[0].textContent).not.toContain('(automático)');
+    });
+
+    it('sends basis RECEIVED from the "Ver por" filter and defaults to ASSIGNED', () => {
+      const fixture = configure();
+      const component = fixture.componentInstance;
+      component.applyFilters();
+
+      expect(storeOf().loadIncomes.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ basis: 'ASSIGNED' }));
+
+      component.filterForm.patchValue({ basis: 'RECEIVED' });
+      component.applyFilters();
+
+      expect(storeOf().loadIncomes.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ basis: 'RECEIVED' }));
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ver por');
+    });
+
+    it('changes the period of one income from the row action', () => {
+      const fixture = configure({ incomes: [withPeriod(1, 'AUTO', { year: 2026, month: 5 })] });
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('[data-testid="income-change-period"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(root.querySelector('[data-testid="income-period-panel"]')).not.toBeNull();
+
+      fixture.componentInstance.panelKey.set('2026-8');
+      const apply = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-testid="income-period-panel"] button')).find((b) => b.textContent?.includes('Aplicar período'));
+      apply?.click();
+
+      expect(storeOf().assignPeriod).toHaveBeenCalledWith(1, 1, { mode: 'EXPLICIT', year: 2026, month: 8 });
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="income-period-panel"]')).toBeNull();
+    });
+
+    it('selects a page, shows count and total, and assigns the period in bulk with a per-period summary', () => {
+      const rows = [withPeriod(1, 'AUTO', { year: 2026, month: 5 }, undefined, { amount: 3000000 }), withPeriod(2, 'AUTO', { year: 2026, month: 5 }, undefined, { amount: 2000000 })];
+      const fixture = configure({ incomes: rows });
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('[data-testid="income-select-page"]') as HTMLInputElement).click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.selectedCount()).toBe(2);
+      expect(root.querySelector('[data-testid="income-bulk-count"]')?.textContent).toContain('2 seleccionados');
+      expect(root.querySelector('[data-testid="income-bulk-count"]')?.textContent).toMatch(/5\.000\.000/);
+      expect(root.querySelector('input[aria-label="Seleccionar ingreso Ingreso 1"]')).not.toBeNull();
+
+      (root.querySelector('[data-testid="income-bulk-assign"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      fixture.componentInstance.panelKey.set('2027-1');
+      fixture.componentInstance.submitPeriodPanel();
+      fixture.detectChanges();
+
+      expect(storeOf().assignPeriods).toHaveBeenCalledWith(1, [1, 2], { mode: 'EXPLICIT', year: 2027, month: 1 });
+      expect(fixture.componentInstance.selectedCount()).toBe(0);
+      expect(root.querySelector('[data-testid="income-bulk-summary"]')?.textContent).toContain('Ene 2027: 2 ingresos');
+    });
+
+    it('does not select more than 200 incomes and explains the limit', () => {
+      const rows = Array.from({ length: 201 }, (_, i) => withPeriod(i + 1, 'AUTO', { year: 2026, month: 5 }));
+      const fixture = configure({ incomes: rows });
+      const component = fixture.componentInstance;
+      component.togglePage();
+      fixture.detectChanges();
+
+      expect(component.selectedCount()).toBe(200);
+      expect(component.limitMessage()).toContain('máximo de 200');
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="income-bulk-limit"]')).not.toBeNull();
+
+      component.toggleRow(rows[200], true);
+
+      expect(component.selectedCount()).toBe(200);
+
+      component.startBulkAssign();
+      component.panelKey.set('2027-1');
+      component.submitPeriodPanel();
+
+      expect(storeOf().assignPeriods).toHaveBeenCalledTimes(1);
+      expect((storeOf().assignPeriods.calls.mostRecent().args[1] as number[]).length).toBe(200);
+    });
+
+    it('does not offer row selection for incomes the user cannot modify', () => {
+      const fixture = configure({ role: 'ACCOUNT_MEMBER', incomes: [{ ...income, participantId: 99 }] });
+
+      expect(fixture.nativeElement.querySelector('[data-testid="income-bulk-bar"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.row-check')).toBeNull();
+    });
+
+    it('shows the API error inside the period panel', () => {
+      const fixture = configure({ incomes: [withPeriod(1, 'AUTO', { year: 2026, month: 5 })] });
+      fixture.componentInstance.startChangePeriod(withPeriod(1, 'AUTO', { year: 2026, month: 5 }));
+      (storeOf().error as unknown as WritableSignal<{ code: string; message: string } | null>).set({ code: 'INCOME_PERIOD_INVALID', message: 'x' });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="income-period-error"]')?.textContent).toContain('El período elegido no es válido');
     });
   });
 });
