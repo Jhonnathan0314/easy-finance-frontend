@@ -138,7 +138,8 @@ export class AnalyticsApiService {
       categoryId: filters.incomeCategoryId,
       participantId: filters.participantId,
       status: filters.incomeStatus,
-      aggregationLevel: filters.categoryAggregationLevel
+      aggregationLevel: filters.categoryAggregationLevel,
+      incomeBasis: filters.incomeBasis ?? 'ASSIGNED'
     });
   }
 

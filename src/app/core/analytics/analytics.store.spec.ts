@@ -14,7 +14,7 @@ import {
 } from '../../shared/models';
 import { PeriodStore } from '../periods/period.store';
 import { AnalyticsApiService } from './analytics-api.service';
-import { AnalyticsStore, monthDateRange, monthPeriodFromRange } from './analytics.store';
+import { AnalyticsStore, monthDateRange, monthPeriodFromRange, normalizeFilters } from './analytics.store';
 
 describe('AnalyticsStore', () => {
   const filters: AnalyticsDashboardFilters = {
@@ -335,5 +335,11 @@ describe('AnalyticsStore', () => {
 
       expect(restored.from).not.toBe('2026-05-01');
     });
+  });
+
+  it('keeps the income basis of the dashboard: ASSIGNED by default, RECEIVED when chosen, anything else back to ASSIGNED (CICLOS-01 F4)', () => {
+    expect(normalizeFilters({ from: '2026-05-01', to: '2026-05-31', groupBy: 'MONTH' }).incomeBasis).toBe('ASSIGNED');
+    expect(normalizeFilters({ from: '2026-05-01', to: '2026-05-31', groupBy: 'MONTH', incomeBasis: 'RECEIVED' }).incomeBasis).toBe('RECEIVED');
+    expect(normalizeFilters({ from: '2026-05-01', to: '2026-05-31', groupBy: 'MONTH', incomeBasis: 'NOPE' as never }).incomeBasis).toBe('ASSIGNED');
   });
 });

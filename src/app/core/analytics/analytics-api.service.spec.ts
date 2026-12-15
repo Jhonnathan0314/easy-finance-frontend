@@ -87,7 +87,7 @@ describe('AnalyticsApiService', () => {
     cashflow.flush({});
 
     const incomes = httpTesting.expectOne(
-      'http://localhost:8080/api/v1/accounts/5/analytics/incomes-by-category?from=2026-05-01&to=2026-05-31&categoryId=8&participantId=7&status=ACTIVE'
+      'http://localhost:8080/api/v1/accounts/5/analytics/incomes-by-category?from=2026-05-01&to=2026-05-31&categoryId=8&participantId=7&status=ACTIVE&incomeBasis=ASSIGNED'
     );
     expect(incomes.request.method).toBe('GET');
     incomes.flush({});
@@ -115,8 +115,20 @@ describe('AnalyticsApiService', () => {
     expectGet('http://localhost:8080/api/v1/accounts/4/analytics/expenses-by-category?from=2026-05-01&to=2026-05-31&aggregationLevel=TREE').flush({});
 
     service.getIncomesByCategory(4, '2026-05-01', '2026-05-31', { categoryAggregationLevel: 'ROOT' }).subscribe();
-    expectGet('http://localhost:8080/api/v1/accounts/4/analytics/incomes-by-category?from=2026-05-01&to=2026-05-31&aggregationLevel=ROOT').flush({});
+    expectGet('http://localhost:8080/api/v1/accounts/4/analytics/incomes-by-category?from=2026-05-01&to=2026-05-31&aggregationLevel=ROOT&incomeBasis=ASSIGNED').flush({});
   });
+  it('asks for incomes by category on the assigned basis by default and on the received date when requested (CICLOS-01 F4)', () => {
+    service.getIncomesByCategory(4, '2026-05-01', '2026-05-31').subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/4/analytics/incomes-by-category?from=2026-05-01&to=2026-05-31&incomeBasis=ASSIGNED').flush({});
+
+    service.getIncomesByCategory(4, '2026-05-01', '2026-05-31', { incomeBasis: 'RECEIVED' }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/4/analytics/incomes-by-category?from=2026-05-01&to=2026-05-31&incomeBasis=RECEIVED').flush({});
+
+    // real cash flow takes no basis: it is always by received date
+    service.getCashflowSummary(4, '2026-05-01', '2026-05-31', { incomeBasis: 'ASSIGNED' }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/4/analytics/cashflow-summary?from=2026-05-01&to=2026-05-31').flush({});
+  });
+
   it('keeps monthly-summary and budget endpoints unchanged in calendar mode', () => {
     service.getMonthlySummary(3, 2026, 5).subscribe();
     expectGet('http://localhost:8080/api/v1/accounts/3/analytics/monthly-summary?year=2026&month=5').flush({});
