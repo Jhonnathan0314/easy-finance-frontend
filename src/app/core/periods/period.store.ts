@@ -3,11 +3,11 @@ import { Observable, catchError, defer, map, of, switchMap, tap, throwError } fr
 
 import {
   ApiErrorResponse,
+  ApplyUniformCycleRequest,
   PeriodConfigEntryDto,
   PeriodConfigResponseDto,
   PeriodLabel,
   PeriodSelection,
-  PutPeriodConfigRequest,
   ResolvedPeriod,
   ResolvedPeriodDto
 } from '../../shared/models';
@@ -145,12 +145,12 @@ export class PeriodStore {
     );
   }
 
-  /** Guarda la configuración (ADMIN) y recarga el estado; propaga el error al llamador. */
-  saveConfig(accountId: number, request: PutPeriodConfigRequest): Observable<PeriodConfigState> {
+  /** Aplica el ciclo uniforme (ADMIN) y recarga el estado; propaga el error al llamador. */
+  applyUniformCycle(accountId: number, request: ApplyUniformCycleRequest): Observable<PeriodConfigState> {
     this.loading.set(true);
     this.error.set(null);
 
-    return this.api().putPeriodConfig(accountId, request).pipe(
+    return this.api().applyUniformCycle(accountId, request).pipe(
       switchMap(() => this.ensureLoaded(accountId, true)),
       catchError((error: unknown) => {
         this.loading.set(false);

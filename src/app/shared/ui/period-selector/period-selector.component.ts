@@ -6,7 +6,6 @@ import { PeriodStore } from '../../../core/periods/period.store';
 import {
   addMonthsToLabel,
   formatPeriodLabel,
-  isValidCycleStartDay,
   resolveSelectionPeriod
 } from '../../../core/periods/period-resolver';
 
@@ -19,8 +18,8 @@ const MODE_LABELS: Record<PeriodType, string> = {
 let nextId = 0;
 
 /**
- * Selector de período compartido (EF-07). Modos: Calendario / Ciclo financiero (operativo) /
- * Retrospectivo (S uniforme, solo lectura). Con `nullable` admite «Todos» en año y mes.
+ * Selector de período compartido (EF-07). Modos: Calendario / Ciclo financiero (el día único de la cuenta, CICLOS-01).
+ * Con `nullable` admite «Todos» en año y mes.
  */
 @Component({
   selector: 'ef-period-selector',
@@ -37,20 +36,6 @@ let nextId = 0;
               <option [value]="mode" [selected]="mode === selection().periodType">{{ modeLabel(mode) }}</option>
             }
           </select>
-        </label>
-      }
-
-      @if (selection().periodType === 'RETROSPECTIVE_CYCLE') {
-        <label class="ps-field ps-day">
-          <span>Día de inicio</span>
-          <input
-            type="number"
-            min="1"
-            max="28"
-            [id]="id + '-day'"
-            [value]="selection().cycleStartDay"
-            (change)="onDay($any($event.target).value)"
-            aria-describedby="{{ id }}-hint">
         </label>
       }
 
@@ -111,9 +96,6 @@ let nextId = 0;
           Ciclo de transición: dura {{ period()?.days }} días porque cambió el día de inicio.
         </p>
       }
-      @if (selection().periodType === 'RETROSPECTIVE_CYCLE') {
-        <p class="ps-help">Consulta de solo lectura con día de inicio uniforme; no usa vigencias ni modifica presupuestos.</p>
-      }
     </div>
   `
 })
@@ -124,7 +106,7 @@ export class PeriodSelectorComponent {
   readonly monthOptions = MONTH_OPTIONS;
 
   readonly selection = model.required<PeriodSelection>();
-  readonly allowedModes = input<PeriodType[]>(['CALENDAR_MONTH', 'FINANCIAL_CYCLE', 'RETROSPECTIVE_CYCLE']);
+  readonly allowedModes = input<PeriodType[]>(['CALENDAR_MONTH', 'FINANCIAL_CYCLE']);
   /** Permite «Todos» en año y mes (filtros opcionales). */
   readonly nullable = input(false);
   readonly nullableMonthLabel = input('Todo el año');
@@ -173,14 +155,6 @@ export class PeriodSelectorComponent {
   onMode(value: string): void {
     const periodType = value as PeriodType;
     this.selection.update((current) => this.fill({ ...current, periodType }));
-  }
-
-  onDay(value: string): void {
-    const day = Number(value);
-
-    if (isValidCycleStartDay(day)) {
-      this.selection.update((current) => ({ ...current, cycleStartDay: day }));
-    }
   }
 
   onYear(value: string): void {

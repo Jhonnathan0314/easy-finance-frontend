@@ -57,22 +57,22 @@ describe('PeriodSelectorComponent', () => {
 
     expect(text()).toContain('Diciembre 2026');
     expect(text()).not.toContain('15 nov');
-    const options = Array.from(select('mode')?.options ?? []).map((option) => option.textContent?.trim());
-    expect(options).toEqual(['Calendario', 'Retrospectivo']);
+    // un solo modo posible: no hay nada que elegir, así que no se pinta el selector de tipo
+    expect(select('mode')).toBeNull();
   });
 
   it('offers the financial cycle mode when the account uses cycles', () => {
     setup(selection(), { cycles: true });
 
     const options = Array.from(select('mode')?.options ?? []).map((option) => option.textContent?.trim());
-    expect(options).toEqual(['Calendario', 'Ciclo financiero', 'Retrospectivo']);
+    expect(options).toEqual(['Calendario', 'Ciclo financiero']);
   });
 
-  it('renders the label with the range for a retrospective cycle: «Diciembre 2026 (15 nov – 14 dic)»', () => {
-    setup(selection({ periodType: 'RETROSPECTIVE_CYCLE' }));
+  it('does not offer the retired «Retrospectivo» mode nor a day input (one uniform start day per account)', () => {
+    setup(selection(), { cycles: true });
 
-    expect(text()).toContain('Diciembre 2026 (15 nov – 14 dic)');
-    expect(text()).toContain('solo lectura');
+    expect(text()).not.toContain('Retrospectivo');
+    expect((fixture.nativeElement as HTMLElement).querySelector('input[type="number"]')).toBeNull();
   });
 
   it('warns about a transition cycle', () => {
@@ -106,24 +106,14 @@ describe('PeriodSelectorComponent', () => {
     expect(root.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Selector de período');
   });
 
-  it('changes mode and validates the retrospective start day (1..28)', () => {
-    setup(selection());
+  it('changes the mode between calendar and cycle', () => {
+    setup(selection(), { cycles: true });
     const mode = select('mode') as HTMLSelectElement;
 
-    mode.value = 'RETROSPECTIVE_CYCLE';
+    mode.value = 'FINANCIAL_CYCLE';
     mode.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    expect(emitted.at(-1)?.periodType).toBe('RETROSPECTIVE_CYCLE');
-
-    const day = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[type="number"]') as HTMLInputElement;
-    day.value = '20';
-    day.dispatchEvent(new Event('change'));
-    expect(emitted.at(-1)?.cycleStartDay).toBe(20);
-
-    const count = emitted.length;
-    day.value = '31';
-    day.dispatchEvent(new Event('change'));
-    expect(emitted.length).toBe(count);
+    expect(emitted.at(-1)?.periodType).toBe('FINANCIAL_CYCLE');
   });
 
   it('supports «Todos» in nullable mode and disables navigation without a month', () => {

@@ -4,32 +4,19 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { take } from 'rxjs';
 
 import { PERIOD_ERROR_MESSAGES, periodErrorCode, periodErrorMessage } from '../../../core/periods/period-errors';
-import { MONTH_OPTIONS, formatDayMonth } from '../../../core/periods/period-dates';
+import { formatDayMonth } from '../../../core/periods/period-dates';
 import { PeriodStore } from '../../../core/periods/period.store';
-import {
-  CycleConfigEntry,
-  addMonthsToLabel,
-  formatLabelOnly,
-  formatPeriodLabel,
-  isValidCycleStartDay,
-  labelIndex,
-  listPeriods,
-  normalizeConfigs,
-  resolveOperativePeriod,
-  startDayFor
-} from '../../../core/periods/period-resolver';
+import { formatLabelOnly, formatPeriodLabel, isValidCycleStartDay, startDayFor } from '../../../core/periods/period-resolver';
 import { PeriodsApiService } from '../../../core/periods/periods-api.service';
 import { AccountStore } from '../../../core/state/account.store';
-import { BudgetAdaptationProposalItem, PeriodLabel, ResolvedPeriod } from '../../../shared/models';
 import { MoneyPipe } from '../../../shared/format/format.pipes';
+import { DialogService } from '../../../shared/dialog/dialog.service';
+import { UniformPreviewDto } from '../../../shared/models';
 
-const ACTION_LABELS: Record<string, string> = {
-  REPLACE_EMPTY: 'Reemplazar (presupuesto vacío)',
-  REVIEW_WITH_PLAN: 'Revisar con plan',
-  TRANSITION_SHORT_MANUAL: 'Ciclo de transición corto: plan manual'
-};
+/** Filas que se listan antes de «y N más»: la pantalla resume y el detalle completo vive en el backend. */
+const LIST_LIMIT = 8;
 
-/** Sección «Ciclo financiero» de los ajustes de la cuenta. Solo ADMIN edita; los miembros ven. */
+/** Sección «Ciclo financiero» de los ajustes de la cuenta. Un solo día de inicio para todo el historial. Solo ADMIN edita; los miembros ven. */
 @Component({
   selector: 'ef-period-config-panel',
   standalone: true,
@@ -40,12 +27,13 @@ const ACTION_LABELS: Record<string, string> = {
       <div class="pc-heading">
         <h2 id="period-config-title">Ciclo financiero</h2>
         <span class="pc-badge" [class.cycle]="periodStore.usesCycles()">
-          {{ periodStore.usesCycles() ? 'Ciclo financiero' : 'Mes calendario' }}
+          {{ periodStore.usesCycles() ? 'Ciclo desde el día ' + currentStartDay() : 'Mes calendario' }}
         </span>
       </div>
       <p class="pc-help">
-        El ciclo agrupa tus movimientos desde el día de inicio (inclusivo) hasta el día anterior del mes siguiente.
-        La etiqueta es el mes de cierre. Cambiar la configuración no modifica presupuestos ni movimientos existentes.
+        Tu cuenta usa <strong>un único día de inicio</strong> para todo el historial: cada ciclo va desde ese día hasta el día anterior del mes siguiente y
+        se nombra con el mes en que termina. Al cambiarlo, los presupuestos y las cuotas de deudas se reubican en los ciclos nuevos; no cambia ningún importe,
+        gasto ni ingreso, y las asignaciones de ingresos que elegiste a mano se conservan.
       </p>
 
       @if (periodStore.loading() && !periodStore.config()) {
@@ -64,47 +52,27 @@ const ACTION_LABELS: Record<string, string> = {
 
         @if (periodStore.pendingConfig(); as pending) {
           <div class="pc-pending" role="status">
-            Vigencia pendiente: día {{ pending.cycleStartDay }} desde {{ labelText(pending.effectiveYear, pending.effectiveMonth) }}.
+            Hay una vigencia futura programada con el modelo anterior (día {{ pending.cycleStartDay }} desde
+            {{ labelText(pending.effectiveYear, pending.effectiveMonth) }}). Al aplicar un día nuevo se reemplaza por el día único.
           </div>
-        }
-
-        @if (periodStore.entries().length) {
-          <h3>Historial de vigencias</h3>
-          <ul class="pc-history">
-            @for (entry of periodStore.entries(); track entry.effectiveYear * 100 + entry.effectiveMonth) {
-              <li>Día {{ entry.cycleStartDay }} desde {{ labelText(entry.effectiveYear, entry.effectiveMonth) }}</li>
-            }
-          </ul>
         }
 
         @if (!canEdit()) {
           <p class="pc-readonly">Solo lectura. Necesitas rol administrador para cambiar el ciclo financiero.</p>
         } @else {
-          <form class="ef-form pc-form" [formGroup]="form" (ngSubmit)="save()">
+          <form class="ef-form pc-form" [formGroup]="form" (ngSubmit)="loadPreview()">
             <label class="field">
-              <span>Día de inicio (1–28)</span>
-              <input type="number" min="1" max="28" formControlName="cycleStartDay" aria-describedby="pc-day-help">
-              <small id="pc-day-help">Con 1 vuelve al mes calendario.</small>
-            </label>
-            <label class="field">
-              <span>Vigente desde (mes)</span>
-              <select formControlName="effectiveMonth">
-                @for (month of monthOptions; track month.value) {
-                  <option [ngValue]="month.value">{{ month.label }}</option>
-                }
-              </select>
-            </label>
-            <label class="field">
-              <span>Año</span>
-              <input type="number" min="2000" max="2100" formControlName="effectiveYear">
+              <span>Nuevo día de inicio (1–28)</span>
+              <input type="number" min="1" max="28" formControlName="cycleStartDay" aria-describedby="pc-day-help" [attr.aria-invalid]="form.invalid">
+              <small id="pc-day-help">Con 1 el ciclo coincide con el mes calendario.</small>
             </label>
             <div class="ef-form-actions">
-              <button class="button btn-success" type="submit" [disabled]="saving() || form.invalid">
-                {{ saving() ? 'Guardando...' : 'Guardar ciclo' }}
+              <button class="button secondary" type="submit" [disabled]="previewLoading() || applying() || form.invalid">
+                {{ previewLoading() ? 'Consultando...' : 'Ver efectos del cambio' }}
               </button>
             </div>
           </form>
-          <p class="pc-help">La vigencia debe ser un ciclo posterior al que está en curso ({{ currentLabelText() }}).</p>
+          <p class="pc-help">Ver los efectos no modifica nada: primero revisas qué cambiaría y después confirmas.</p>
         }
 
         @if (formError(); as error) {
@@ -114,68 +82,98 @@ const ACTION_LABELS: Record<string, string> = {
           <div class="pc-success" role="status">{{ success }}</div>
         }
 
-        @if (preview().length) {
-          <h3>Vista previa de los próximos 3 ciclos</h3>
-          <ol class="pc-preview" aria-label="Próximos ciclos">
-            @for (item of preview(); track item.year * 100 + item.month) {
-              <li [class.transition]="item.transition">
-                <strong>{{ periodText(item) }}</strong>
-                <span>{{ item.days }} días</span>
-                @if (item.transition) {
-                  <em>Transición: duración distinta de la regular por el cambio del día de inicio.</em>
-                }
-              </li>
-            }
-          </ol>
-        }
+        @if (preview(); as p) {
+          <section class="pc-effects" aria-labelledby="pc-effects-title" aria-live="polite">
+            <h3 id="pc-effects-title">Efectos de usar el día {{ p.targetDay }}</h3>
 
-        @if (proposalParams(); as params) {
-          <div class="pc-proposal-actions">
-            <button type="button" class="button secondary" (click)="loadProposal()" [disabled]="proposalLoading()">
-              {{ proposalLoading() ? 'Consultando...' : 'Ver propuesta de adaptación de presupuestos' }}
-            </button>
-            <small>Solo lectura: no modifica presupuestos.</small>
-          </div>
-        }
-        @if (proposalError(); as error) {
-          <div class="pc-error" role="alert">{{ error }}</div>
-        }
-        @if (proposal(); as items) {
-          <h3>Propuesta de adaptación (solo lectura)</h3>
-          @if (!items.length) {
-            <p>No hay presupuestos afectados por esta vigencia.</p>
-          } @else {
-            <div class="pc-table-wrap">
-              <table class="pc-table">
-                <thead>
-                  <tr>
-                    <th>Etiqueta</th>
-                    <th>Rango actual</th>
-                    <th>Rango propuesto</th>
-                    <th>Planificado</th>
-                    <th>Ejecución</th>
-                    <th>Subpresupuestos manuales</th>
-                    <th>Acción sugerida</th>
-                    <th>Conflictos</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (item of items; track item.year * 100 + item.month) {
-                    <tr>
-                      <td>{{ labelText(item.year, item.month) }}</td>
-                      <td>{{ rangeText(item.currentStart, item.currentEnd) }}</td>
-                      <td>{{ rangeText(item.proposedStart, item.proposedEnd) }}</td>
-                      <td>{{ item.plannedTotal ?? 0 | money }}</td>
-                      <td>{{ item.hasExecution ? 'Sí' : 'No' }}</td>
-                      <td>{{ item.hasManualSubBudgets ? 'Sí' : 'No' }}</td>
-                      <td>{{ actionLabel(item.suggestedAction) }}</td>
-                      <td>{{ item.conflicts.length ? item.conflicts.join('; ') : 'Sin información' }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
+            @if (p.alreadyApplied) {
+              <p class="pc-readonly">La cuenta ya usa el día {{ p.targetDay }} en todo el historial: no hay nada que cambiar.</p>
+            } @else {
+              <ul class="pc-counts">
+                <li><strong>{{ p.budgetChanges.length }}</strong> presupuestos cambian de fechas (conservan su mes y sus montos).</li>
+                <li>
+                  <strong>{{ p.impactMoves.length }}</strong> cuotas de deudas se reubican en otro período:
+                  {{ movesByStatus('ACTIVE') }} activas, {{ movesByStatus('PAID') }} pagadas y {{ movesByStatus('CANCELLED') }} canceladas.
+                </li>
+                @if (p.normalizedImpacts) {
+                  <li class="pc-note">
+                    {{ p.normalizedImpacts }} de ellas están pagadas o canceladas y se reubican solo para que cada cuota quede en el ciclo que contiene su fecha de pago; sus importes y estados no cambian.
+                  </li>
+                }
+                @if (p.budgetsToCreate.length) {
+                  <li><strong>{{ p.budgetsToCreate.length }}</strong> presupuestos vacíos se crean para recibir cuotas: {{ p.budgetsToCreate.join(', ') }}.</li>
+                }
+                <li><strong>{{ p.explicitIncomeAssignments }}</strong> ingresos con período asignado a mano se conservan tal cual.</li>
+                <li>
+                  {{ p.cycleOccurrencesToRegenerate }} ocurrencias futuras de recurrencias por ciclo y {{ p.staleBudgetAlertsToRemove }} alertas de presupuesto
+                  desactualizadas se regeneran con las fechas nuevas. Lo ya confirmado, omitido, pospuesto o resuelto no se toca.
+                </li>
+              </ul>
+
+              @if (p.blockers.length) {
+                <div class="pc-error" role="alert">
+                  <strong>No se puede aplicar todavía:</strong>
+                  <ul>
+                    @for (blocker of p.blockers; track $index) {
+                      <li>{{ blockerText(blocker.code) }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+
+              @if (p.budgetChanges.length) {
+                <h4>Presupuestos que cambian de fechas</h4>
+                <div class="pc-table-wrap">
+                  <table class="pc-table">
+                    <thead>
+                      <tr><th>Presupuesto</th><th>Antes</th><th>Después</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (change of visibleChanges(); track change.budgetId) {
+                        <tr>
+                          <td>{{ labelText(change.year, change.month) }}</td>
+                          <td>{{ rangeText(change.fromStart, change.fromEnd) }}</td>
+                          <td>{{ rangeText(change.toStart, change.toEnd) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                @if (p.budgetChanges.length > limit) {
+                  <p class="pc-help">…y {{ p.budgetChanges.length - limit }} más.</p>
+                }
+              }
+
+              @if (visibleExecution().length) {
+                <h4>Gasto manual de cada presupuesto con las fechas nuevas</h4>
+                <div class="pc-table-wrap">
+                  <table class="pc-table">
+                    <thead>
+                      <tr><th>Presupuesto</th><th>Antes</th><th>Después</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (row of visibleExecution(); track row.year * 100 + row.month) {
+                        <tr>
+                          <td>{{ labelText(row.year, row.month) }}</td>
+                          <td>{{ row.executedBefore | money }}</td>
+                          <td>{{ row.executedAfter | money }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+
+              @if (canEdit()) {
+                <div class="pc-confirm">
+                  <button class="button btn-success" type="button" (click)="confirmApply()" [disabled]="applying() || p.blockers.length > 0">
+                    {{ applying() ? 'Aplicando...' : 'Aplicar el día ' + p.targetDay }}
+                  </button>
+                  <button class="button secondary" type="button" (click)="discardPreview()" [disabled]="applying()">Descartar</button>
+                </div>
+              }
+            }
+          </section>
         }
       }
     </section>
@@ -185,86 +183,40 @@ export class PeriodConfigPanelComponent implements OnInit {
   protected readonly periodStore = inject(PeriodStore);
   private readonly accountStore = inject(AccountStore);
   private readonly periodsApi = inject(PeriodsApiService);
+  private readonly dialogs = inject(DialogService);
   private readonly fb = inject(NonNullableFormBuilder);
 
-  readonly monthOptions = MONTH_OPTIONS;
-  readonly saving = signal(false);
+  readonly limit = LIST_LIMIT;
+  readonly previewLoading = signal(false);
+  readonly applying = signal(false);
   readonly formError = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
-  readonly proposal = signal<BudgetAdaptationProposalItem[] | null>(null);
-  readonly proposalLoading = signal(false);
-  readonly proposalError = signal<string | null>(null);
-
-  private readonly defaultEffective = addMonthsToLabel(this.periodStore.labelForToday(), 1);
+  readonly preview = signal<UniformPreviewDto | null>(null);
 
   readonly form = this.fb.group({
-    cycleStartDay: [15, [Validators.required, Validators.min(1), Validators.max(28)]],
-    effectiveYear: [this.defaultEffective.year, [Validators.required, Validators.min(2000), Validators.max(2100)]],
-    effectiveMonth: [this.defaultEffective.month, [Validators.required, Validators.min(1), Validators.max(12)]]
+    cycleStartDay: [15, [Validators.required, Validators.min(1), Validators.max(28)]]
   });
-
-  private readonly formValue = signal(this.form.getRawValue());
 
   readonly canEdit = computed(() => {
     const account = this.accountStore.selectedAccount();
     return account?.currentUserRole === 'ACCOUNT_ADMIN' && account.status !== 'ARCHIVED';
   });
 
-  readonly currentLabelText = computed(() => formatLabelOnly(this.periodStore.labelForToday()));
   readonly currentPeriodText = computed(() => formatPeriodLabel(this.periodStore.currentPeriod(), { alwaysRange: true }));
   readonly currentStartDay = computed(() => startDayFor(this.periodStore.labelForToday(), this.periodStore.entries()));
-
-  /** Entradas con la vigencia candidata (reemplaza la pendiente o cualquier vigencia de la misma etiqueta). */
-  private readonly candidate = computed<CycleConfigEntry | null>(() => {
-    if (!this.canEdit()) {
-      return null;
-    }
-
-    const value = this.formValue();
-    const label: PeriodLabel = { year: Number(value.effectiveYear), month: Number(value.effectiveMonth) };
-
-    if (!isValidCycleStartDay(Number(value.cycleStartDay)) || !label.year || !label.month) {
-      return null;
-    }
-
-    return { cycleStartDay: Number(value.cycleStartDay), effectiveYear: label.year, effectiveMonth: label.month };
-  });
-
-  /** Próximos 3 ciclos desde el ciclo de transición (etiqueta anterior a la vigencia). */
-  readonly preview = computed<ResolvedPeriod[]>(() => {
-    const candidate = this.candidate();
-    const pending = this.periodStore.pendingConfig();
-    const effective = candidate ?? pending;
-
-    if (!effective) {
-      return [];
-    }
-
-    const base = this.periodStore.entries().filter((entry) => !this.isPending(entry));
-    const entries = normalizeConfigs([...base, effective]);
-    const start = addMonthsToLabel({ year: effective.effectiveYear, month: effective.effectiveMonth }, -1);
-
-    if (labelIndex(start) < labelIndex(this.periodStore.labelForToday())) {
-      return [];
-    }
-
-    return listPeriods(start, 3, (label) => resolveOperativePeriod(label, entries));
-  });
-
-  readonly proposalParams = computed(() => {
-    const candidate = this.candidate();
-    const pending = this.periodStore.pendingConfig();
-    const source = candidate ?? pending;
-
-    return source
-      ? { cycleStartDay: source.cycleStartDay, effectiveYear: source.effectiveYear, effectiveMonth: source.effectiveMonth }
-      : null;
-  });
+  readonly visibleChanges = computed(() => (this.preview()?.budgetChanges ?? []).slice(0, LIST_LIMIT));
+  /** Solo los presupuestos donde el gasto manual cambia: lo demás no aporta a la decisión. */
+  readonly visibleExecution = computed(() =>
+    (this.preview()?.executionByLabel ?? []).filter((row) => row.executedBefore !== row.executedAfter).slice(0, LIST_LIMIT)
+  );
 
   constructor() {
-    this.form.valueChanges.subscribe(() => {
-      this.formValue.set(this.form.getRawValue());
-      this.proposal.set(null);
+    // Cambiar el día invalida la vista previa mostrada: nunca se confirma un efecto que ya no corresponde al valor del campo.
+    this.form.controls.cycleStartDay.valueChanges.subscribe(() => {
+      if (!this.applying()) {
+        this.preview.set(null);
+        this.formError.set(null);
+      }
     });
   }
 
@@ -276,96 +228,109 @@ export class PeriodConfigPanelComponent implements OnInit {
     }
   }
 
-  save(): void {
+  loadPreview(): void {
     const accountId = this.accountStore.selectedAccountId();
-    const value = this.form.getRawValue();
+    const day = this.form.getRawValue().cycleStartDay;
     this.successMessage.set(null);
 
-    if (!accountId || this.form.invalid || !isValidCycleStartDay(value.cycleStartDay)) {
+    if (!accountId || this.previewLoading() || this.applying()) {
+      return;
+    }
+
+    if (this.form.invalid || !isValidCycleStartDay(day)) {
       this.formError.set(PERIOD_ERROR_MESSAGES['PERIOD_CONFIG_INVALID_DAY']);
       return;
     }
 
-    const effective = { year: value.effectiveYear, month: value.effectiveMonth };
-
-    if (labelIndex(effective) <= labelIndex(this.periodStore.labelForToday())) {
-      this.formError.set(PERIOD_ERROR_MESSAGES['PERIOD_CONFIG_EFFECTIVE_IN_PAST']);
-      return;
-    }
-
     this.formError.set(null);
-    this.saving.set(true);
-    this.periodStore
-      .saveConfig(accountId, {
-        cycleStartDay: value.cycleStartDay,
-        effectiveYear: value.effectiveYear,
-        effectiveMonth: value.effectiveMonth
-      })
+    this.previewLoading.set(true);
+    this.periodsApi
+      .previewUniformCycle(accountId, day)
       .pipe(take(1))
       .subscribe({
-        next: () => {
-          this.saving.set(false);
-          this.successMessage.set(
-            value.cycleStartDay === 1
-              ? 'Se programó el regreso al mes calendario.'
-              : 'Ciclo financiero guardado. Los presupuestos existentes no se modificaron.'
-          );
+        next: (preview) => {
+          this.preview.set(preview);
+          this.previewLoading.set(false);
         },
         error: (error: unknown) => {
-          this.saving.set(false);
-          this.formError.set(periodErrorMessage(periodErrorCode(error), 'No se pudo guardar el ciclo financiero.'));
+          this.preview.set(null);
+          this.previewLoading.set(false);
+          this.formError.set(periodErrorMessage(periodErrorCode(error), 'No se pudieron consultar los efectos del cambio.'));
         }
       });
   }
 
-  loadProposal(): void {
-    const accountId = this.accountStore.selectedAccountId();
-    const params = this.proposalParams();
+  discardPreview(): void {
+    this.preview.set(null);
+    this.formError.set(null);
+  }
 
-    if (!accountId || !params) {
+  async confirmApply(): Promise<void> {
+    const accountId = this.accountStore.selectedAccountId();
+    const preview = this.preview();
+
+    // Un envío a la vez: el botón se deshabilita, pero el guard cubre Enter/doble clic antes de que Angular repinte.
+    if (!accountId || !preview || this.applying() || preview.blockers.length > 0 || preview.alreadyApplied) {
       return;
     }
 
-    this.proposalLoading.set(true);
-    this.proposalError.set(null);
-    this.periodsApi
-      .getCycleAdaptationProposal(accountId, params)
+    this.applying.set(true);
+    const confirmed = await this.dialogs.confirm({
+      title: `¿Aplicar el día ${preview.targetDay} a todo el historial?`,
+      message:
+        `Se reubicarán ${preview.budgetChanges.length} presupuestos y ${preview.impactMoves.length} cuotas de deudas. ` +
+        'No cambia ningún importe ni se pierden asignaciones de ingresos. Si algo cambia en la cuenta mientras tanto, no se aplica nada y se te pedirá revisar de nuevo.',
+      confirmLabel: 'Aplicar cambio',
+      cancelLabel: 'Volver'
+    });
+
+    if (!confirmed || this.preview() !== preview) {
+      this.applying.set(false);
+      return;
+    }
+
+    this.formError.set(null);
+    this.periodStore
+      .applyUniformCycle(accountId, { cycleStartDay: preview.targetDay, previewHash: preview.previewHash })
       .pipe(take(1))
       .subscribe({
-        next: (items) => {
-          this.proposal.set(items);
-          this.proposalLoading.set(false);
+        next: () => {
+          this.applying.set(false);
+          this.preview.set(null);
+          this.successMessage.set(
+            preview.targetDay === 1
+              ? 'Listo: la cuenta volvió al mes calendario en todo el historial.'
+              : `Listo: la cuenta usa el ciclo desde el día ${preview.targetDay} en todo el historial.`
+          );
         },
         error: (error: unknown) => {
-          this.proposal.set(null);
-          this.proposalLoading.set(false);
-          this.proposalError.set(
-            periodErrorMessage(periodErrorCode(error), 'No se pudo consultar la propuesta de adaptación.')
-          );
+          this.applying.set(false);
+          const code = periodErrorCode(error);
+
+          if (code === 'PERIOD_PREVIEW_STALE' || code === 'PERIOD_UNIFORM_BLOCKED') {
+            // La vista previa ya no es válida: se vuelve a consultar sola para que el usuario vea el estado actual y decida.
+            this.preview.set(null);
+            this.loadPreview();
+          }
+
+          this.formError.set(periodErrorMessage(code, 'No se pudo aplicar el ciclo financiero. No se modificó nada: puedes volver a intentarlo.'));
         }
       });
+  }
+
+  movesByStatus(status: string): number {
+    return (this.preview()?.impactMoves ?? []).filter((move) => move.status === status).length;
+  }
+
+  blockerText(code: string): string {
+    return PERIOD_ERROR_MESSAGES[code] ?? 'Hay una condición que impide aplicar el cambio. Revisa los presupuestos y las deudas de la cuenta.';
   }
 
   labelText(year: number, month: number): string {
     return formatLabelOnly({ year, month });
   }
 
-  periodText(period: ResolvedPeriod): string {
-    return formatPeriodLabel(period, { alwaysRange: true });
-  }
-
-  rangeText(start: string | null | undefined, end: string | null | undefined): string {
-    return start && end ? `${formatDayMonth(start)} – ${formatDayMonth(end)} (${start} → ${end})` : 'Sin información';
-  }
-
-  actionLabel(action: string | null | undefined): string {
-    return (action && ACTION_LABELS[action]) || action || 'Sin información';
-  }
-
-  private isPending(entry: CycleConfigEntry): boolean {
-    const pending = this.periodStore.pendingConfig();
-    return Boolean(
-      pending && pending.effectiveYear === entry.effectiveYear && pending.effectiveMonth === entry.effectiveMonth
-    );
+  rangeText(start: string, end: string): string {
+    return `${formatDayMonth(start)} – ${formatDayMonth(end)}`;
   }
 }

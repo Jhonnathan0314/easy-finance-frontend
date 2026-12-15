@@ -132,9 +132,9 @@ describe('PeriodStore', () => {
     expect(calendar[1]).toEqual(jasmine.objectContaining({ start: '2026-11-15', end: '2026-12-14' }));
   });
 
-  it('saves the configuration and reloads it; surfaces API errors', () => {
+  it('applies the uniform cycle and reloads the configuration; surfaces API errors', () => {
     let saved = false;
-    store.saveConfig(1, { cycleStartDay: 15, effectiveYear: 2027, effectiveMonth: 1 }).subscribe(() => (saved = true));
+    store.applyUniformCycle(1, { cycleStartDay: 15, previewHash: 'h' }).subscribe(() => (saved = true));
     const put = httpTesting.expectOne(`${base}/period-config`);
     expect(put.request.method).toBe('PUT');
     put.flush({});
@@ -143,12 +143,12 @@ describe('PeriodStore', () => {
     expect(store.usesCycles()).toBeTrue();
 
     let failure: unknown = null;
-    store.saveConfig(1, { cycleStartDay: 15, effectiveYear: 2026, effectiveMonth: 1 }).subscribe({ error: (e) => (failure = e) });
+    store.applyUniformCycle(1, { cycleStartDay: 15, previewHash: 'stale' }).subscribe({ error: (e) => (failure = e) });
     httpTesting
       .expectOne(`${base}/period-config`)
-      .flush({ code: 'PERIOD_CONFIG_EFFECTIVE_IN_PAST', message: 'x' }, { status: 422, statusText: 'Unprocessable' });
+      .flush({ code: 'PERIOD_PREVIEW_STALE', message: 'x' }, { status: 409, statusText: 'Conflict' });
     expect(failure).not.toBeNull();
-    expect(store.error()?.code).toBe('PERIOD_CONFIG_EFFECTIVE_IN_PAST');
+    expect(store.error()?.code).toBe('PERIOD_PREVIEW_STALE');
   });
 
   it('uses the pending vigencia for previews and signature', () => {

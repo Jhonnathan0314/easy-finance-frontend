@@ -265,4 +265,30 @@ describe('period resolver (EF-07 Anexo A.2)', () => {
       expect(periodFromRange('2026-12-01', '2026-12-14', resolve)?.transition).toBeTrue();
     });
   });
+
+  describe('CICLOS-01 F2: una sola vigencia retroactiva (S, 2000-01) para todo el historial', () => {
+    for (const day of [1, 15, 25, 28]) {
+      it(`el día ${day} resuelve el mismo rango en todas las etiquetas, sin ciclos de transición`, () => {
+        const entries: CycleConfigEntry[] = [{ cycleStartDay: day, effectiveYear: 2000, effectiveMonth: 1 }];
+
+        for (let year = 2000; year <= 2040; year += 1) {
+          for (let month = 1; month <= 12; month += 1) {
+            const label = { year, month };
+            const operative = resolveOperativePeriod(label, entries);
+            const uniform = resolveRetrospectivePeriod(label, day);
+            expect(operative.start).toBe(uniform.start);
+            expect(operative.end).toBe(uniform.end);
+            expect(operative.transition).toBeFalse();
+          }
+        }
+      });
+    }
+
+    it('cada fecha cae en una sola etiqueta y los ciclos son consecutivos (día 15)', () => {
+      const entries: CycleConfigEntry[] = [{ cycleStartDay: 15, effectiveYear: 2000, effectiveMonth: 1 }];
+      expect(labelForDateOperative('2026-12-14', entries)).toEqual({ year: 2026, month: 12 });
+      expect(labelForDateOperative('2026-12-15', entries)).toEqual({ year: 2027, month: 1 });
+      expect(resolveOperativePeriod({ year: 2027, month: 1 }, entries).start).toBe(addDaysIso(resolveOperativePeriod({ year: 2026, month: 12 }, entries).end, 1));
+    });
+  });
 });

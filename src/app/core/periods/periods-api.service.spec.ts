@@ -25,13 +25,36 @@ describe('PeriodsApiService', () => {
     request.flush({ accountId: 1, configs: [] });
   });
 
-  it('puts the configuration with the exact body', () => {
-    service.putPeriodConfig(1, { cycleStartDay: 15, effectiveYear: 2027, effectiveMonth: 1 }).subscribe();
+  it('reads the uniform preview with GET and the day as query parameter', () => {
+    service.previewUniformCycle(1, 15).subscribe();
 
-    const request = httpTesting.expectOne(`${base}/period-config`);
-    expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ cycleStartDay: 15, effectiveYear: 2027, effectiveMonth: 1 });
+    const request = httpTesting.expectOne(`${base}/period-config/preview?day=15`);
+    expect(request.request.method).toBe('GET');
     request.flush({});
+  });
+
+  it('applies with PUT, the exact body and a mandatory Idempotency-Key that survives a retry of the same intent', () => {
+    const body = { cycleStartDay: 15, previewHash: 'h1' };
+    service.applyUniformCycle(1, body).subscribe({ error: () => undefined });
+    const first = httpTesting.expectOne(`${base}/period-config`);
+    expect(first.request.method).toBe('PUT');
+    expect(first.request.body).toEqual(body);
+    const key = first.request.headers.get('Idempotency-Key');
+    expect(key).toBeTruthy();
+    first.error(new ProgressEvent('network'));
+
+    service.applyUniformCycle(1, body).subscribe();
+    const retry = httpTesting.expectOne(`${base}/period-config`);
+    expect(retry.request.headers.get('Idempotency-Key')).toBe(key);
+    retry.flush({});
+
+    // completed: the next intent (even with the same body) gets a new key; another preview hash is another intent too
+    service.applyUniformCycle(1, body).subscribe();
+    const next = httpTesting.expectOne(`${base}/period-config`);
+    expect(next.request.headers.get('Idempotency-Key')).not.toBe(key);
+    next.flush({});
+    service.applyUniformCycle(1, { cycleStartDay: 15, previewHash: 'h2' }).subscribe();
+    httpTesting.expectOne(`${base}/period-config`).flush({});
   });
 
   it('resolves by label and by date, sending cycleStartDay only for retrospective', () => {
@@ -62,43 +85,4 @@ describe('PeriodsApiService', () => {
     expect(results).toEqual([[{ year: 2026, month: 11, start: '2026-10-15', end: '2026-11-14' }], []]);
   });
 
-  it('reads the adaptation proposal (GET only) and normalizes the items', () => {
-    let items: unknown;
-    service
-      .getCycleAdaptationProposal(1, { cycleStartDay: 15, effectiveYear: 2027, effectiveMonth: 1 })
-      .subscribe((value) => (items = value));
-
-    const request = httpTesting.expectOne(
-      `${base}/budgets/cycle-adaptation-proposal?cycleStartDay=15&effectiveYear=2027&effectiveMonth=1`
-    );
-    expect(request.request.method).toBe('GET');
-    request.flush({
-      items: [
-        {
-          budgetId: 9,
-          year: 2027,
-          month: 1,
-          currentStart: '2027-01-01',
-          currentEnd: '2027-01-31',
-          proposedStart: '2026-12-15',
-          proposedEnd: '2027-01-14',
-          hasExecution: false,
-          hasManualSubBudgets: true,
-          plannedTotal: 1000,
-          suggestedAction: 'REVIEW_WITH_PLAN',
-          conflicts: ['BUDGET_PERIOD_OVERLAP']
-        }
-      ]
-    });
-
-    expect(items).toEqual([
-      jasmine.objectContaining({
-        budgetId: 9,
-        proposedStart: '2026-12-15',
-        hasManualSubBudgets: true,
-        suggestedAction: 'REVIEW_WITH_PLAN',
-        conflicts: ['BUDGET_PERIOD_OVERLAP']
-      })
-    ]);
-  });
 });
