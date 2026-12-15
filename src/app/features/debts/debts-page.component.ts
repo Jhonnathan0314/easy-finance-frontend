@@ -43,6 +43,7 @@ import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconc
 import { DateEsPipe, MoneyPipe } from '../../shared/format/format.pipes';
 import { serverMessageOrGeneric } from '../../core/errors/error-text';
 import { DialogService } from '../../shared/dialog/dialog.service';
+import { confirmGuarded } from '../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-debts-page',
@@ -1425,24 +1426,16 @@ export class DebtsPageComponent implements OnInit {
       return;
     }
 
+    const accountId = this.accountId();
     const inFlightKey = `deletePayment:${payment.id}`;
 
-    if (this.inFlight.has(inFlightKey)) {
-      return;
-    }
-
-    void this.dialog.confirm({ title: '¿Eliminar este pago?', message: payment.hasAssociatedExpense ? 'El saldo de la deuda se restaurará y su gasto asociado se cancelará.' : 'El saldo de la deuda se restaurará.', confirmLabel: 'Eliminar pago', destructive: true }).then((confirmed) => {
-      if (!confirmed) {
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Eliminar este pago?', message: payment.hasAssociatedExpense ? 'El saldo de la deuda se restaurará y su gasto asociado se cancelará.' : 'El saldo de la deuda se restaurará.', confirmLabel: 'Eliminar pago', destructive: true }), () => this.accountId() === accountId && this.selectedDebt()?.id === debt.id && this.canAdjustPayment(debt, payment)).then((proceed) => {
+      if (!proceed) {
         return;
       }
 
-      if (this.inFlight.has(inFlightKey)) {
-        return;
-      }
-
-      this.inFlight.add(inFlightKey);
       this.debtsStore
-        .cancelPayment(this.accountId(), debt.id, payment.id)
+        .cancelPayment(accountId, debt.id, payment.id)
         .pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey)))
         .subscribe({
           next: () => {
@@ -1604,31 +1597,23 @@ export class DebtsPageComponent implements OnInit {
       return;
     }
 
+    const accountId = this.accountId();
     const inFlightKey = `cancelDebt:${debt.id}`;
 
-    if (this.inFlight.has(inFlightKey)) {
-      return;
-    }
-
-    void this.dialog.confirm({ title: '¿Cancelar esta deuda?', message: this.cancelDebtConfirmationMessage(debt), confirmLabel: 'Cancelar deuda', cancelLabel: 'Volver', destructive: true }).then((confirmed) => {
-      if (!confirmed) {
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Cancelar esta deuda?', message: this.cancelDebtConfirmationMessage(debt), confirmLabel: 'Cancelar deuda', cancelLabel: 'Volver', destructive: true }), () => this.accountId() === accountId && this.canCancelDebt(debt)).then((proceed) => {
+      if (!proceed) {
         return;
       }
 
-      if (this.inFlight.has(inFlightKey)) {
-        return;
-      }
-
-      this.inFlight.add(inFlightKey);
       const shouldRefreshSelectedDebt = this.selectedDebt()?.id === debt.id;
 
       this.debtsStore
-        .cancelDebt(this.accountId(), debt.id)
+        .cancelDebt(accountId, debt.id)
         .pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey)))
         .subscribe({
           next: () => {
             if (shouldRefreshSelectedDebt) {
-              this.debtsStore.getDebt(this.accountId(), debt.id).pipe(take(1)).subscribe({ error: () => undefined });
+              this.debtsStore.getDebt(accountId, debt.id).pipe(take(1)).subscribe({ error: () => undefined });
             }
 
             this.successMessage.set('Deuda cancelada.');

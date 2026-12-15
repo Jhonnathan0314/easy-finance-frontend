@@ -25,6 +25,7 @@ import { DateEsPipe, MoneyPipe } from '../../shared/format/format.pipes';
 import { serverMessageOrGeneric } from '../../core/errors/error-text';
 import { DialogService } from '../../shared/dialog/dialog.service';
 import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
+import { confirmGuarded } from '../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-income-page',
@@ -614,23 +615,15 @@ export class IncomePageComponent implements OnInit {
       return;
     }
 
+    const accountId = this.accountId();
     const inFlightKey = `cancelIncome:${income.id}`;
 
-    if (this.inFlight.has(inFlightKey)) {
-      return;
-    }
-
-    void this.dialog.confirm({ title: '¿Cancelar este ingreso?', message: income.description, confirmLabel: 'Cancelar ingreso', cancelLabel: 'Volver', destructive: true }).then((confirmed) => {
-      if (!confirmed) {
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Cancelar este ingreso?', message: income.description, confirmLabel: 'Cancelar ingreso', cancelLabel: 'Volver', destructive: true }), () => this.accountId() === accountId && this.canMutateIncome(income)).then((proceed) => {
+      if (!proceed) {
         return;
       }
 
-      if (this.inFlight.has(inFlightKey)) {
-        return;
-      }
-
-      this.inFlight.add(inFlightKey);
-      this.incomeStore.cancelIncome(this.accountId(), income.id).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({
+      this.incomeStore.cancelIncome(accountId, income.id).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({
         next: () => this.successMessage.set('Ingreso cancelado.'),
         error: () => undefined
       });

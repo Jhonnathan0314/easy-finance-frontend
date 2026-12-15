@@ -48,6 +48,9 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], select
           } @else {
             <div class="dialog-actions">
               <button class="button secondary" type="button" (click)="cancel(request)" data-testid="app-dialog-cancel">{{ request.options.cancelLabel ?? 'Cancelar' }}</button>
+              @if (request.options.alternateLabel) {
+                <button class="button secondary" type="button" (click)="alternate(request)" data-testid="app-dialog-alternate">{{ request.options.alternateLabel }}</button>
+              }
               <button
                 class="button"
                 [class.btn-danger]="request.options.destructive"
@@ -177,6 +180,10 @@ export class DialogHostComponent {
 
   protected accept(request: DialogRequest): void {
     this.dialog.settle(request, true);
+  }
+
+  protected alternate(request: DialogRequest): void {
+    this.dialog.settle(request, 'alternate');
   }
 
   protected cancel(request: DialogRequest): void {

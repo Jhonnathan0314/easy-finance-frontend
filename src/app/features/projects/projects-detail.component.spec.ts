@@ -143,3 +143,84 @@ describe('ProjectsDetailComponent EF-13 review controls', () => {
     });
   });
 });
+
+describe('ProjectsDetailComponent guarded confirmations', () => {
+  let component: ProjectsDetailComponent;
+  let api: jasmine.SpyObj<ProjectsApiService>;
+  let route: { parent: { snapshot: { paramMap: Map<string, string> } }; snapshot: { paramMap: Map<string, string> } };
+
+  beforeEach(async () => {
+    api = jasmine.createSpyObj<ProjectsApiService>('ProjectsApiService', ['stages', 'budgetLines', 'allocations', 'commitments', 'financing', 'assets', 'deviations', 'cancelAllocation', 'close', 'reviseBudgetLine']);
+    ['stages', 'budgetLines', 'allocations', 'commitments', 'financing', 'assets', 'deviations'].forEach((key) => (api as unknown as Record<string, jasmine.Spy>)[key].and.returnValue(of([])));
+    api.cancelAllocation.and.returnValue(of(undefined));
+    (api.close as jasmine.Spy).and.returnValue(of({}));
+    api.reviseBudgetLine.and.returnValue(of(undefined));
+    route = { parent: { snapshot: { paramMap: new Map([['accountId', '1']]) } }, snapshot: { paramMap: new Map([['projectId', '3']]) } };
+    await TestBed.configureTestingModule({
+      imports: [ProjectsDetailComponent],
+      providers: [
+        { provide: ActivatedRoute, useValue: route },
+        { provide: ProjectsApiService, useValue: api },
+        { provide: ProjectsStore, useValue: jasmine.createSpyObj('ProjectsStore', { open: of({}) }, { selected: signal(null) }) },
+        { provide: ExpensesStore, useValue: jasmine.createSpyObj('ExpensesStore', { loadExpenses: of([]) }, { expenses: signal([]), filters: signal({}), pagination: signal({ page: 0, size: 20, totalElements: 0, totalPages: 0 }) }) },
+        { provide: FundsApiService, useValue: jasmine.createSpyObj('FundsApiService', { list: of([]) }) },
+        { provide: AssetsApiService, useValue: jasmine.createSpyObj('AssetsApiService', { list: of([]) }) },
+        { provide: DebtsApiService, useValue: jasmine.createSpyObj('DebtsApiService', { listDebts: of({ content: [] }) }) }
+      ]
+    }).compileComponents();
+    component = TestBed.createComponent(ProjectsDetailComponent).componentInstance;
+  });
+
+  const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+  it('opens one dialog and sends one request when the same action is triggered twice', async () => {
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
+
+    void component.cancelAllocation(7);
+    void component.cancelAllocation(7);
+    await tick();
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(api.cancelAllocation).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows the action again after the dialog is dismissed', async () => {
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(false);
+
+    await component.close();
+    expect(api.close).not.toHaveBeenCalled();
+
+    confirm.and.resolveTo(true);
+    await component.close();
+    expect(api.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts when the project changes while the dialog is open', async () => {
+    let accept!: (value: boolean) => void;
+    spyOn(TestBed.inject(DialogService), 'confirm').and.returnValue(new Promise<boolean>((resolve) => (accept = resolve)));
+
+    const pending = component.cancelAllocation(7);
+    route.snapshot = { paramMap: new Map([['projectId', '4']]) };
+    accept(true);
+    await pending;
+
+    expect(api.cancelAllocation).not.toHaveBeenCalled();
+  });
+
+  it('sends the original account and project ids even if the route changes after confirming', async () => {
+    spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
+
+    await component.close();
+
+    expect(api.close.calls.mostRecent().args.slice(0, 2)).toEqual([1, 3]);
+  });
+
+  it('aborts a two-step revision when either prompt is cancelled', async () => {
+    const prompt = spyOn(TestBed.inject(DialogService), 'prompt').and.returnValues(Promise.resolve('150'), Promise.resolve(null));
+
+    await component.reviseBudgetLine(5, 100);
+
+    expect(prompt).toHaveBeenCalledTimes(2);
+    expect(api.reviseBudgetLine).not.toHaveBeenCalled();
+  });
+});

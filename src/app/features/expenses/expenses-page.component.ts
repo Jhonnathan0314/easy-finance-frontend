@@ -36,6 +36,7 @@ import { DateEsPipe, MoneyPipe } from '../../shared/format/format.pipes';
 import { serverMessageOrGeneric } from '../../core/errors/error-text';
 import { DialogService } from '../../shared/dialog/dialog.service';
 import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
+import { confirmGuarded } from '../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-expenses-page',
@@ -931,24 +932,16 @@ export class ExpensesPageComponent implements OnInit {
       return;
     }
 
+    const accountId = this.accountId();
     const inFlightKey = `cancelExpense:${expense.id}`;
 
-    if (this.inFlight.has(inFlightKey)) {
-      return;
-    }
-
-    void this.dialog.confirm({ title: '¿Cancelar este gasto?', message: expense.description, confirmLabel: 'Cancelar gasto', cancelLabel: 'Volver', destructive: true }).then((confirmed) => {
-      if (!confirmed) {
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Cancelar este gasto?', message: expense.description, confirmLabel: 'Cancelar gasto', cancelLabel: 'Volver', destructive: true }), () => this.accountId() === accountId && this.canMutateExpense(expense)).then((proceed) => {
+      if (!proceed) {
         return;
       }
 
-      if (this.inFlight.has(inFlightKey)) {
-        return;
-      }
-
-      this.inFlight.add(inFlightKey);
       this.blockedActionMessage.set(null);
-      this.expensesStore.cancelExpense(this.accountId(), expense.id).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
+      this.expensesStore.cancelExpense(accountId, expense.id).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
     });
   }
 

@@ -46,6 +46,7 @@ import { MoneyPipe } from '../../shared/format/format.pipes';
 import { serverMessageOrGeneric } from '../../core/errors/error-text';
 import { DialogService } from '../../shared/dialog/dialog.service';
 import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
+import { confirmGuarded } from '../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-budgets-page',
@@ -306,15 +307,15 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
 
               <dl class="summary-grid">
                 <div>
-                  <dt>Expected</dt>
+                  <dt>Esperado</dt>
                   <dd>{{ impactTotals().expected | money }}</dd>
                 </div>
                 <div>
-                  <dt>Paid</dt>
+                  <dt>Pagado</dt>
                   <dd>{{ impactTotals().paid | money }}</dd>
                 </div>
                 <div>
-                  <dt>Pending</dt>
+                  <dt>Pendiente</dt>
                   <dd [class.form-error]="impactTotals().pending < 0">
                     {{ impactTotals().pending | money }}
                   </dd>
@@ -327,7 +328,7 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
 
               <div class="progress">
                 <div class="progress-label">
-                  <span>Paid / expected total</span>
+                  <span>Pagado / total esperado</span>
                   <span>{{ impactProgress() }}%</span>
                 </div>
                 <div class="progress-track"><span [style.width.%]="impactProgress()"></span></div>
@@ -579,7 +580,7 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
 
               <section class="panel impacts-section">
                 <div class="section-heading">
-                  <h2>Impacts presupuestarios</h2>
+                  <h2>Impactos presupuestarios</h2>
                   <span>{{ detail.impacts.length }} registros</span>
                 </div>
                 <p class="muted">Estos impacts corresponden a cuotas/deudas asociadas al presupuesto mensual.</p>
@@ -592,18 +593,18 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
                       <article class="impact-row">
                         <div>
                           <strong>{{ impact.periodYear }}-{{ twoDigits(impact.periodMonth) }}</strong>
-                          <span>Debt {{ impact.debtId }} @if (impact.expenseId) { - Expense {{ impact.expenseId }} }</span>
+                          <span>Deuda {{ impact.debtId }} @if (impact.expenseId) { - Gasto {{ impact.expenseId }} }</span>
                         </div>
                         <div>
-                          <span>Expected</span>
+                          <span>Esperado</span>
                           <strong>{{ impact.expectedAmount | money }}</strong>
                         </div>
                         <div>
-                          <span>Paid</span>
+                          <span>Pagado</span>
                           <strong>{{ impact.paidAmount | money }}</strong>
                         </div>
                         <div>
-                          <span>Pending</span>
+                          <span>Pendiente</span>
                           <strong>{{ impactPending(impact) | money }}</strong>
                         </div>
                         <div class="badges">
@@ -964,20 +965,29 @@ export class BudgetsPageComponent implements OnInit {
       return;
     }
 
-        void this.dialog.confirm({ title: '¿Duplicar este presupuesto?', message: 'Se copiarán solo los subpresupuestos manuales activos. No se copiarán impactos ni ejecución.', confirmLabel: 'Duplicar presupuesto' }).then((confirmed) => {
-      if (!confirmed) {
+    const accountId = this.accountId();
+    const inFlightKey = `duplicateBudget:${source.id}`;
+
+    void confirmGuarded(
+      this.inFlight,
+      inFlightKey,
+      () => this.dialog.confirm({ title: '¿Duplicar este presupuesto?', message: 'Se copiarán solo los subpresupuestos manuales activos. No se copiarán impactos ni ejecución.', confirmLabel: 'Duplicar presupuesto' }),
+      () => this.accountId() === accountId && this.canWrite() && this.budgetsStore.selectedBudgetDetail()?.budget.id === source.id
+    ).then((proceed) => {
+      if (!proceed) {
         return;
       }
+
       this.successMessage.set(null);
       this.duplicateBudgetError.set(null);
 
       this.budgetsStore
-        .duplicateBudget(this.accountId(), source.year, source.month, {
+        .duplicateBudget(accountId, source.year, source.month, {
           targetYear: raw.targetYear,
           targetMonth: raw.targetMonth,
           name: raw.name || null
         })
-        .pipe(take(1))
+        .pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey)))
         .subscribe({
           next: () => {
             this.periodForm.patchValue({ year: raw.targetYear, month: raw.targetMonth });
@@ -1205,24 +1215,16 @@ export class BudgetsPageComponent implements OnInit {
       return;
     }
 
+    const accountId = this.accountId();
     const inFlightKey = `deactivateSubBudget:${subBudget.id}`;
 
-    if (this.inFlight.has(inFlightKey)) {
-      return;
-    }
-
-    void this.dialog.confirm({ title: '¿Desactivar este subpresupuesto?', message: subBudget.name, confirmLabel: 'Desactivar', destructive: true }).then((confirmed) => {
-      if (!confirmed) {
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Desactivar este subpresupuesto?', message: subBudget.name, confirmLabel: 'Desactivar', destructive: true }), () => this.accountId() === accountId && this.budgetsStore.selectedBudgetDetail()?.budget.id === detail.budget.id && this.canMutateSubBudget(subBudget)).then((proceed) => {
+      if (!proceed) {
         return;
       }
 
-      if (this.inFlight.has(inFlightKey)) {
-        return;
-      }
-
-      this.inFlight.add(inFlightKey);
       this.budgetsStore
-        .deactivateSubBudget(this.accountId(), detail.budget.id, subBudget.id)
+        .deactivateSubBudget(accountId, detail.budget.id, subBudget.id)
         .pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey)))
         .subscribe({
           next: () => this.successMessage.set('Subpresupuesto desactivado.'),

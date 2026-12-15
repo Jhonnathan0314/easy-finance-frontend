@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { take } from 'rxjs';
+import { finalize, take } from 'rxjs';
 import { AccountStore } from '../../core/state/account.store';
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AccountMemberResponseDto } from '../../shared/models';
@@ -41,6 +41,7 @@ import { DialogService } from '../../shared/dialog/dialog.service';
 })
 export class SavingsGoalsPageComponent {
   private readonly dialog = inject(DialogService);
+  private readonly inFlight = new Set<string>();
   protected readonly labelFor = labelFor;
   protected readonly store = inject(SavingsGoalsStore);
   private readonly accountStore = inject(AccountStore);
@@ -64,15 +65,36 @@ export class SavingsGoalsPageComponent {
   saveEdit(event: Event, goal: SavingsGoalView): void { event.preventDefault(); const data = new FormData(event.target as HTMLFormElement); const date = String(data.get('targetDate') || ''); const amount = Number(data.get('targetAmount')); this.store.update(this.accountId(), goal.id, { version: goal.version, fundVersion: goal.fund.version, purpose: String(data.get('purpose') || '') || null, priority: String(data.get('priority') || 'MEDIUM') as never, targetAmount: amount > 0 ? amount : null, targetDate: date || null, targetDatePrecision: date ? 'EXACT' : 'NONE', reason: 'Edición desde Metas de ahorro', idempotencyKey: this.key('update') }).pipe(take(1)).subscribe({ next: () => { this.message.set('Meta actualizada y registrada en historial.'); this.editing.set(null); }, error: () => this.message.set('No se pudo actualizar la meta.') }); }
   toggleHistory(goal: SavingsGoalView): void { const open = this.selected()?.id === goal.id; this.selected.set(open ? null : goal); if (!open) this.store.loadHistory(this.accountId(), goal.id).pipe(take(1)).subscribe(); }
   async transition(goal: SavingsGoalView, action: 'pause'|'resume'|'achieve'|'close'|'reopen'): Promise<void> {
+    const accountId = this.accountId();
+    const inFlightKey = `goalTransition:${goal.id}`;
+
+    if (this.inFlight.has(inFlightKey)) {
+      return;
+    }
+
+    this.inFlight.add(inFlightKey);
+    let started = false;
     let reason: string | undefined;
     let release = false;
-    if (action === 'close') {
-      const answer = await this.dialog.prompt({ title: 'Cerrar meta de ahorro', label: 'Motivo del cierre', confirmLabel: 'Continuar' });
-      if (answer === null) return;
-      reason = answer;
-      release = await this.dialog.confirm({ title: '¿Liberar la reserva del fondo?', message: 'Puedes liberar la reserva explícitamente o conservarla en el fondo.', confirmLabel: 'Liberar reserva', cancelLabel: 'Conservar reserva' });
+
+    try {
+      if (action === 'close') {
+        const answer = await this.dialog.prompt({ title: 'Cerrar meta de ahorro', label: 'Motivo del cierre', confirmLabel: 'Continuar' });
+        if (answer === null) return;
+        reason = answer;
+        const choice = await this.dialog.choose({ title: '¿Qué hacer con la reserva del fondo?', message: 'Puedes liberar la reserva o conservarla en el fondo. Si cierras este cuadro sin elegir (Escape o «Volver»), la meta no se cierra.', confirmLabel: 'Liberar reserva', alternateLabel: 'Conservar reserva', cancelLabel: 'Volver' });
+        if (choice === 'dismiss') return;
+        release = choice === 'confirm';
+      }
+
+      const current = this.store.goals().find((item) => item.id === goal.id);
+      if (this.accountId() !== accountId || !current || current.goalState !== goal.goalState) return;
+      started = true;
+    } finally {
+      if (!started) this.inFlight.delete(inFlightKey);
     }
-    this.store.transition(this.accountId(), goal.id, action, reason, release).pipe(take(1)).subscribe({ next: () => this.message.set(release ? 'Meta cerrada y reserva liberada desde el fondo.' : 'Operación completada; la reserva se conserva.'), error: () => this.message.set('La operación no pudo completarse.') });
+
+    this.store.transition(accountId, goal.id, action, reason, release).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ next: () => this.message.set(release ? 'Meta cerrada y reserva liberada desde el fondo.' : 'Operación completada; la reserva se conserva.'), error: () => this.message.set('La operación no pudo completarse.') });
   }
   private key(action: string): string { return `goal-${action}-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
 }

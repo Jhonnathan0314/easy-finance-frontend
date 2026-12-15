@@ -377,4 +377,47 @@ describe('AccountMembersPageComponent', () => {
     await new Promise((resolve) => setTimeout(resolve));
     expect(fixture.componentInstance.errorMessage()).toBe('La cuenta debe conservar al menos un administrador activo.');
   });
+
+  it('opens one demotion dialog and one request when the save is triggered twice', async () => {
+    const admin = { ...member, role: 'ACCOUNT_ADMIN' as const };
+    const { fixture, api } = configure({ members: [admin] });
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
+    fixture.componentInstance.stageRoleChange(admin, { target: { value: 'ACCOUNT_MEMBER' } } as unknown as Event);
+
+    fixture.componentInstance.saveRoleChange(admin);
+    fixture.componentInstance.saveRoleChange(admin);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(api.changeMemberRole).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts the demotion when the staged change is discarded while the dialog is open', async () => {
+    const admin = { ...member, role: 'ACCOUNT_ADMIN' as const };
+    const { fixture, api } = configure({ members: [admin] });
+    let accept!: (value: boolean) => void;
+    spyOn(TestBed.inject(DialogService), 'confirm').and.returnValue(new Promise<boolean>((resolve) => (accept = resolve)));
+    fixture.componentInstance.stageRoleChange(admin, { target: { value: 'ACCOUNT_MEMBER' } } as unknown as Event);
+
+    fixture.componentInstance.saveRoleChange(admin);
+    fixture.componentInstance.stageRoleChange(admin, { target: { value: 'ACCOUNT_ADMIN' } } as unknown as Event);
+    accept(true);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(api.changeMemberRole).not.toHaveBeenCalled();
+  });
+
+  it('does not send a second removal request while the first dialog is still open', async () => {
+    const { fixture, api } = configure();
+    let accept!: (value: boolean) => void;
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.returnValue(new Promise<boolean>((resolve) => (accept = resolve)));
+
+    fixture.componentInstance.removeMember(member);
+    fixture.componentInstance.removeMember(member);
+    accept(true);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(api.removeMember).toHaveBeenCalledTimes(1);
+  });
 });

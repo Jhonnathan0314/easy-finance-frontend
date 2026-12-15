@@ -11,6 +11,7 @@ import { PeriodConfigPanelComponent } from '../period-config/period-config-panel
 import { formatInstantDate } from '../../../shared/format/format';
 import { DialogService } from '../../../shared/dialog/dialog.service';
 import { COMMON_ERROR_TEXT } from '../../../core/errors/common-messages';
+import { confirmGuarded } from '../../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-account-members-page',
@@ -402,15 +403,20 @@ export class AccountMembersPageComponent implements OnInit {
     }
 
     const demotesAdmin = member.role === 'ACCOUNT_ADMIN' && nextRole === 'ACCOUNT_MEMBER';
+    const accountId = this.accountId();
+    const inFlightKey = `changeRole:${member.participantId}`;
 
     const proceed = (): void => {
       this.savingParticipantId.set(member.participantId);
       this.errorMessage.set(null);
       this.accountsApi
-        .changeMemberRole(this.accountId(), member.participantId, { role: nextRole })
+        .changeMemberRole(accountId, member.participantId, { role: nextRole })
         .pipe(
           take(1),
-          finalize(() => this.savingParticipantId.set(null))
+          finalize(() => {
+            this.savingParticipantId.set(null);
+            this.inFlight.delete(inFlightKey);
+          })
         )
         .subscribe({
           next: () => {
@@ -429,11 +435,21 @@ export class AccountMembersPageComponent implements OnInit {
     };
 
     if (!demotesAdmin) {
+      if (this.inFlight.has(inFlightKey)) {
+        return;
+      }
+
+      this.inFlight.add(inFlightKey);
       proceed();
       return;
     }
 
-    void this.dialog.confirm({ title: '¿Cambiar este administrador a miembro?', message: 'Perderá los permisos de administración de la cuenta.', confirmLabel: 'Cambiar rol', cancelLabel: 'Volver' }).then((confirmed) => {
+    void confirmGuarded(
+      this.inFlight,
+      inFlightKey,
+      () => this.dialog.confirm({ title: '¿Cambiar este administrador a miembro?', message: 'Perderá los permisos de administración de la cuenta.', confirmLabel: 'Cambiar rol', cancelLabel: 'Volver' }),
+      () => this.accountId() === accountId && this.canWrite() && member.status === 'ACTIVE' && this.pendingRoleChanges()[member.participantId] === nextRole
+    ).then((confirmed) => {
       if (confirmed) {
         proceed();
       }
@@ -445,26 +461,18 @@ export class AccountMembersPageComponent implements OnInit {
       return;
     }
 
+    const accountId = this.accountId();
     const inFlightKey = `removeMember:${member.participantId}`;
 
-    if (this.inFlight.has(inFlightKey)) {
-      return;
-    }
-
-    void this.dialog.confirm({ title: '¿Remover a este miembro?', message: `${member.displayName || member.email} dejará de tener acceso a la cuenta.`, confirmLabel: 'Remover miembro', destructive: true }).then((confirmed) => {
-      if (!confirmed) {
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Remover a este miembro?', message: `${member.displayName || member.email} dejará de tener acceso a la cuenta.`, confirmLabel: 'Remover miembro', destructive: true }), () => this.accountId() === accountId && this.canWrite() && member.status === 'ACTIVE').then((proceed) => {
+      if (!proceed) {
         return;
       }
 
-      if (this.inFlight.has(inFlightKey)) {
-        return;
-      }
-
-      this.inFlight.add(inFlightKey);
       this.savingParticipantId.set(member.participantId);
       this.errorMessage.set(null);
       this.accountsApi
-        .removeMember(this.accountId(), member.participantId)
+        .removeMember(accountId, member.participantId)
         .pipe(
           take(1),
           finalize(() => {

@@ -13,6 +13,7 @@ import { DateEsPipe, MoneyPipe } from '../../../shared/format/format.pipes';
 import { serverMessageOrGeneric } from '../../../core/errors/error-text';
 import { DialogService } from '../../../shared/dialog/dialog.service';
 import { COMMON_ERROR_TEXT } from '../../../core/errors/common-messages';
+import { confirmGuarded } from '../../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-credit-card-closing-page',
@@ -276,23 +277,15 @@ export class CreditCardClosingPageComponent implements OnInit {
       return;
     }
 
+    const accountId = this.accountId();
     const inFlightKey = 'confirmClosing';
 
-    if (this.inFlight.has(inFlightKey)) {
-      return;
-    }
-
-    void this.dialog.confirm({ title: this.appliedTargetState() === 'IN_POCKET' ? '¿Pasar los gastos a en bolsillo?' : '¿Marcar los gastos como pagados?', message: `Se actualizarán ${this.selectedExpenses().length} gastos por ${this.selectedTotal()}.`, confirmLabel: 'Confirmar cierre' }).then((confirmed) => {
-      if (!confirmed) {
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: this.appliedTargetState() === 'IN_POCKET' ? '¿Pasar los gastos a en bolsillo?' : '¿Marcar los gastos como pagados?', message: `Se actualizarán ${this.selectedExpenses().length} gastos por ${this.selectedTotal()}.`, confirmLabel: 'Confirmar cierre' }), () => this.accountId() === accountId && this.store.preview() === preview).then((proceed) => {
+      if (!proceed) {
         return;
       }
 
-      if (this.inFlight.has(inFlightKey)) {
-        return;
-      }
-
-      this.inFlight.add(inFlightKey);
-      this.store.confirm(this.accountId(), paymentMethodId, from, to, this.appliedCategoryIds, this.appliedTargetState(), this.selectedExpenses().map((expense) => expense.id)).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
+      this.store.confirm(accountId, paymentMethodId, from, to, this.appliedCategoryIds, this.appliedTargetState(), this.selectedExpenses().map((expense) => expense.id)).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
     });
   }
 

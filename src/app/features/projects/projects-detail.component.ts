@@ -1,6 +1,6 @@
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin, take } from 'rxjs';
+import { Observable, finalize, forkJoin, take } from 'rxjs';
 import { ProjectsStore } from '../../core/projects/projects.store';
 import { ProjectsApiService } from '../../core/projects/projects-api.service';
 import { ExpensesStore } from '../../core/expenses/expenses.store';
@@ -15,6 +15,7 @@ import { enumLabel } from '../../shared/ui/enum-labels';
 import { DateEsPipe } from '../../shared/format/format.pipes';
 import { serverMessageOrGeneric } from '../../core/errors/error-text';
 import { DialogService } from '../../shared/dialog/dialog.service';
+import { confirmGuarded } from '../../shared/dialog/guarded-action';
 
 /** Validación del importe pedido en los diálogos: número finito y no negativo. */
 function validateAmount(value: string): string | null {
@@ -44,6 +45,14 @@ function validateAmount(value: string): string | null {
 ` })
 export class ProjectsDetailComponent {
   private readonly dialog = inject(DialogService);
+  private readonly inFlight = new Set<string>();
+  /** Captura cuenta y proyecto antes de esperar el diálogo; aborta si cambian o si ya hay una operación igual en curso. */
+  private async guarded(key: string, ask: () => Promise<boolean>, run: (ids: { accountId: number; projectId: number }) => Observable<unknown>): Promise<void> {
+    const ids = this.ids();
+    const proceed = await confirmGuarded(this.inFlight, key, ask, () => { const now = this.ids(); return !!ids.accountId && !!ids.projectId && now.accountId === ids.accountId && now.projectId === ids.projectId; });
+    if (!proceed) return;
+    run(ids).pipe(take(1), finalize(() => this.inFlight.delete(key))).subscribe({ next: () => this.reload(), error: (e) => this.fail(e) });
+  }
   protected readonly labelFor = labelFor;
   protected readonly enumLabel = enumLabel;
   protected readonly store = inject(ProjectsStore); protected readonly expensesStore = inject(ExpensesStore); private readonly route = inject(ActivatedRoute); private readonly api = inject(ProjectsApiService); private readonly fundsApi = inject(FundsApiService); private readonly assetsApi = inject(AssetsApiService); private readonly debtsApi = inject(DebtsApiService);
@@ -63,47 +72,44 @@ export class ProjectsDetailComponent {
   addAllocation(event: Event): void { event.preventDefault(); const form=event.target as HTMLFormElement, data=new FormData(form), ids=this.ids(); this.api.allocateExpense(ids.accountId,ids.projectId,{ expenseId:Number(data.get('expenseId')),amount:Number(data.get('amount')),stageId:data.get('stageId')?Number(data.get('stageId')):null,budgetLineId:data.get('budgetLineId')?Number(data.get('budgetLineId')):null,idempotencyKey:this.key('allocation') }).pipe(take(1)).subscribe({ next:()=>{form.reset();this.reload();},error:e=>this.fail(e) }); }
   addCommitment(event: Event): void { event.preventDefault(); const form=event.target as HTMLFormElement, data=new FormData(form), ids=this.ids(); this.api.addCommitment(ids.accountId,ids.projectId,{ description:String(data.get('description')),expectedAmount:Number(data.get('expectedAmount')),stageId:data.get('stageId')?Number(data.get('stageId')):null,budgetLineId:data.get('budgetLineId')?Number(data.get('budgetLineId')):null,idempotencyKey:this.key('commitment') }).pipe(take(1)).subscribe({ next:()=>{form.reset();this.reload();},error:e=>this.fail(e) }); }
   realizeCommitment(event: Event, commitmentId: number): void { event.preventDefault(); const form=event.target as HTMLFormElement, data=new FormData(form), ids=this.ids(); this.api.realizeCommitment(ids.accountId,ids.projectId,commitmentId,{ expenseId:Number(data.get('expenseId')),amount:Number(data.get('amount')),idempotencyKey:this.key('realize') }).pipe(take(1)).subscribe({ next:()=>this.reload(),error:e=>this.fail(e) }); }
-  async cancelAllocation(id: number): Promise<void> {
-    if (!(await this.dialog.confirm({ title: '¿Anular esta asociación?', message: 'El gasto dejará de estar asociado a esta línea del proyecto.', confirmLabel: 'Anular asociación', cancelLabel: 'Volver', destructive: true }))) return;
-    const ids = this.ids();
-    this.api.cancelAllocation(ids.accountId, ids.projectId, id, { reason: 'Corrección de asociación' }).pipe(take(1)).subscribe({ next: () => this.reload(), error: (e) => this.fail(e) });
+  cancelAllocation(id: number): Promise<void> {
+    return this.guarded(`cancelAllocation:${id}`, () => this.dialog.confirm({ title: '¿Anular esta asociación?', message: 'El gasto dejará de estar asociado a esta línea del proyecto.', confirmLabel: 'Anular asociación', cancelLabel: 'Volver', destructive: true }), (ids) => this.api.cancelAllocation(ids.accountId, ids.projectId, id, { reason: 'Corrección de asociación' }));
   }
-  async replaceAllocation(id: number, expenseId: number, currentAmount: number): Promise<void> {
-    const raw = await this.dialog.prompt({ title: 'Reemplazar asociación', label: 'Nuevo importe de la asociación', initialValue: String(currentAmount), inputType: 'number', confirmLabel: 'Reemplazar', validate: validateAmount });
-    if (raw === null) return;
-    const amount = Number(raw);
-    const ids = this.ids();
-    this.api.replaceAllocation(ids.accountId, ids.projectId, id, { expenseId, amount, reason: 'Corrección de asociación', idempotencyKey: this.key('replace') }).pipe(take(1)).subscribe({ next: () => this.reload(), error: (e) => this.fail(e) });
+  replaceAllocation(id: number, expenseId: number, currentAmount: number): Promise<void> {
+    let amount = 0;
+    return this.guarded(`replaceAllocation:${id}`, async () => {
+      const raw = await this.dialog.prompt({ title: 'Reemplazar asociación', label: 'Nuevo importe de la asociación', initialValue: String(currentAmount), inputType: 'number', confirmLabel: 'Reemplazar', validate: validateAmount });
+      if (raw === null) return false;
+      amount = Number(raw);
+      return true;
+    }, (ids) => this.api.replaceAllocation(ids.accountId, ids.projectId, id, { expenseId, amount, reason: 'Corrección de asociación', idempotencyKey: this.key('replace') }));
   }
-  async reverseCommitment(id: number): Promise<void> {
-    if (!(await this.dialog.confirm({ title: '¿Revertir la realización?', message: 'Se restaurará el saldo pendiente del compromiso.', confirmLabel: 'Revertir', cancelLabel: 'Volver', destructive: true }))) return;
-    const ids = this.ids();
-    this.api.reverseCommitmentRealization(ids.accountId, ids.projectId, id, { reason: 'Reversión de realización', idempotencyKey: this.key('reverse') }).pipe(take(1)).subscribe({ next: () => this.reload(), error: (e) => this.fail(e) });
+  reverseCommitment(id: number): Promise<void> {
+    return this.guarded(`reverseCommitment:${id}`, () => this.dialog.confirm({ title: '¿Revertir la realización?', message: 'Se restaurará el saldo pendiente del compromiso.', confirmLabel: 'Revertir', cancelLabel: 'Volver', destructive: true }), (ids) => this.api.reverseCommitmentRealization(ids.accountId, ids.projectId, id, { reason: 'Reversión de realización', idempotencyKey: this.key('reverse') }));
   }
   addFinancing(event: Event): void { event.preventDefault(); const form=event.target as HTMLFormElement,data=new FormData(form),ids=this.ids(),sourceKind=String(data.get('sourceKind')) as 'OWN_FUNDS'|'FUND'|'DEBT'; this.api.addFinancing(ids.accountId,ids.projectId,{sourceKind,fundId:data.get('fundId')?Number(data.get('fundId')):null,debtId:data.get('debtId')?Number(data.get('debtId')):null,plannedAmount:Number(data.get('plannedAmount')),idempotencyKey:this.key('financing')}).pipe(take(1)).subscribe({next:()=>{form.reset();this.reload();},error:e=>this.fail(e)}); }
-  async releaseFinancing(id: number): Promise<void> {
-    if (!(await this.dialog.confirm({ title: '¿Liberar esta reserva?', message: 'No se crearán movimientos financieros.', confirmLabel: 'Liberar reserva', cancelLabel: 'Volver', destructive: true }))) return;
-    const ids = this.ids();
-    this.api.adjustFinancing(ids.accountId, ids.projectId, id, { plannedAmount: 0, reason: 'Liberación de reserva', idempotencyKey: this.key('release') }).pipe(take(1)).subscribe({ next: () => this.reload(), error: (e) => this.fail(e) });
+  releaseFinancing(id: number): Promise<void> {
+    return this.guarded(`releaseFinancing:${id}`, () => this.dialog.confirm({ title: '¿Liberar esta reserva?', message: 'No se crearán movimientos financieros.', confirmLabel: 'Liberar reserva', cancelLabel: 'Volver', destructive: true }), (ids) => this.api.adjustFinancing(ids.accountId, ids.projectId, id, { plannedAmount: 0, reason: 'Liberación de reserva', idempotencyKey: this.key('release') }));
   }
   linkAsset(event: Event): void { event.preventDefault(); const form=event.target as HTMLFormElement,data=new FormData(form),ids=this.ids(); this.api.linkAsset(ids.accountId,ids.projectId,{assetId:Number(data.get('assetId')),role:String(data.get('role')) as 'TARGET'|'RELATED'|'IMPROVEMENT',idempotencyKey:this.key('asset')}).pipe(take(1)).subscribe({next:()=>{form.reset();this.reload();},error:e=>this.fail(e)}); }
-  async close(): Promise<void> {
-    if (!(await this.dialog.confirm({ title: '¿Cerrar el proyecto?', message: 'Se solicitará confirmación si hay compromisos o desviaciones.', confirmLabel: 'Cerrar proyecto', cancelLabel: 'Volver', destructive: true }))) return;
-    const ids = this.ids();
-    this.api.close(ids.accountId, ids.projectId, 'Cierre revisado', true).pipe(take(1)).subscribe({ next: () => this.reload(), error: (e) => this.fail(e) });
+  close(): Promise<void> {
+    return this.guarded('closeProject', () => this.dialog.confirm({ title: '¿Cerrar el proyecto?', message: 'Se solicitará confirmación si hay compromisos o desviaciones.', confirmLabel: 'Cerrar proyecto', cancelLabel: 'Volver', destructive: true }), (ids) => this.api.close(ids.accountId, ids.projectId, 'Cierre revisado', true));
   }
-  async reopen(): Promise<void> {
-    if (!(await this.dialog.confirm({ title: '¿Reabrir el proyecto?', confirmLabel: 'Reabrir proyecto', cancelLabel: 'Volver' }))) return;
-    const ids = this.ids();
-    this.api.reopen(ids.accountId, ids.projectId, 'Reapertura revisada').pipe(take(1)).subscribe({ next: () => this.reload(), error: (e) => this.fail(e) });
+  reopen(): Promise<void> {
+    return this.guarded('reopenProject', () => this.dialog.confirm({ title: '¿Reabrir el proyecto?', confirmLabel: 'Reabrir proyecto', cancelLabel: 'Volver' }), (ids) => this.api.reopen(ids.accountId, ids.projectId, 'Reapertura revisada'));
   }
   loadRevisions(lineId: number): void { const ids=this.ids(); this.api.revisions(ids.accountId,ids.projectId,lineId).pipe(take(1)).subscribe({next:(revisions)=>this.rows.update(value=>({...value,budgetLines:value.budgetLines.map(line=>line['id']===lineId?{...line,revisions}:line)})),error:e=>this.fail(e)}); }
-  async reviseBudgetLine(lineId: number, currentAmount: number): Promise<void> {
-    const raw = await this.dialog.prompt({ title: 'Revisar presupuesto', label: 'Nuevo presupuesto vigente', initialValue: String(currentAmount), inputType: 'number', confirmLabel: 'Continuar', validate: validateAmount });
-    if (raw === null) return;
-    const reason = await this.dialog.prompt({ title: 'Revisar presupuesto', label: 'Motivo de la revisión', confirmLabel: 'Guardar revisión' });
-    if (reason === null) return;
-    const ids = this.ids();
-    this.api.reviseBudgetLine(ids.accountId, ids.projectId, lineId, { plannedAmount: Number(raw), reason, idempotencyKey: this.key('revision') }).pipe(take(1)).subscribe({ next: () => this.reload(), error: (e) => this.fail(e) });
+  reviseBudgetLine(lineId: number, currentAmount: number): Promise<void> {
+    let amount = 0;
+    let reason = '';
+    return this.guarded(`reviseBudgetLine:${lineId}`, async () => {
+      const raw = await this.dialog.prompt({ title: 'Revisar presupuesto', label: 'Nuevo presupuesto vigente', initialValue: String(currentAmount), inputType: 'number', confirmLabel: 'Continuar', validate: validateAmount });
+      if (raw === null) return false;
+      const answer = await this.dialog.prompt({ title: 'Revisar presupuesto', label: 'Motivo de la revisión', confirmLabel: 'Guardar revisión' });
+      if (answer === null) return false;
+      amount = Number(raw);
+      reason = answer;
+      return true;
+    }, (ids) => this.api.reviseBudgetLine(ids.accountId, ids.projectId, lineId, { plannedAmount: amount, reason, idempotencyKey: this.key('revision') }));
   }
 }

@@ -148,4 +148,32 @@ describe('DialogService + DialogHostComponent', () => {
     q<HTMLButtonElement>('[data-testid="app-dialog-cancel"]')!.click();
     expect(await result).toBeNull();
   });
+
+  it('choose distinguishes the two affirmative options from Escape, which always dismisses', async () => {
+    const options = { title: '¿Qué hacer con la reserva?', confirmLabel: 'Liberar reserva', alternateLabel: 'Conservar reserva', cancelLabel: 'Volver' };
+
+    let result = service.choose(options);
+    await flush();
+    expect(q('[data-testid="app-dialog-alternate"]')!.textContent).toContain('Conservar reserva');
+    q<HTMLButtonElement>('[data-testid="app-dialog-confirm"]')!.click();
+    expect(await result).toBe('confirm');
+    await flush();
+
+    result = service.choose(options);
+    await flush();
+    q<HTMLButtonElement>('[data-testid="app-dialog-alternate"]')!.click();
+    expect(await result).toBe('alternate');
+    await flush();
+
+    result = service.choose(options);
+    await flush();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(await result).toBe('dismiss');
+    await flush();
+
+    result = service.choose(options);
+    await flush();
+    q<HTMLButtonElement>('[data-testid="app-dialog-cancel"]')!.click();
+    expect(await result).toBe('dismiss');
+  });
 });

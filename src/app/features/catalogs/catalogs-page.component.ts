@@ -18,6 +18,7 @@ import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.direct
 import { serverMessageOrGeneric } from '../../core/errors/error-text';
 import { DialogService } from '../../shared/dialog/dialog.service';
 import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
+import { confirmGuarded } from '../../shared/dialog/guarded-action';
 
 @Component({
   selector: 'ef-catalogs-page',
@@ -450,23 +451,15 @@ export class CatalogsPageComponent implements OnInit {
       return;
     }
 
+    const accountId = this.accountId();
     const inFlightKey = `deactivateCategory:${category.id}`;
 
-    if (this.inFlight.has(inFlightKey)) {
-      return;
-    }
-
-    void this.dialog.confirm({ title: '¿Desactivar esta categoría?', message: category.name, confirmLabel: 'Desactivar', destructive: true }).then((confirmed) => {
-      if (!confirmed) {
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Desactivar esta categoría?', message: category.name, confirmLabel: 'Desactivar', destructive: true }), () => this.accountId() === accountId && this.canWrite()).then((proceed) => {
+      if (!proceed) {
         return;
       }
 
-      if (this.inFlight.has(inFlightKey)) {
-        return;
-      }
-
-      this.inFlight.add(inFlightKey);
-      this.catalogStore.deactivateCategory(this.accountId(), category.id).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
+      this.catalogStore.deactivateCategory(accountId, category.id).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
     });
   }
 
@@ -528,24 +521,16 @@ export class CatalogsPageComponent implements OnInit {
       return;
     }
 
+    const accountId = this.accountId();
     const inFlightKey = `deactivatePaymentMethod:${paymentMethod.id}`;
 
-    if (this.inFlight.has(inFlightKey)) {
-      return;
-    }
-
-    void this.dialog.confirm({ title: '¿Desactivar este medio de pago?', message: paymentMethod.name, confirmLabel: 'Desactivar', destructive: true }).then((confirmed) => {
-      if (!confirmed) {
+    void confirmGuarded(this.inFlight, inFlightKey, () => this.dialog.confirm({ title: '¿Desactivar este medio de pago?', message: paymentMethod.name, confirmLabel: 'Desactivar', destructive: true }), () => this.accountId() === accountId && this.canWrite()).then((proceed) => {
+      if (!proceed) {
         return;
       }
 
-      if (this.inFlight.has(inFlightKey)) {
-        return;
-      }
-
-      this.inFlight.add(inFlightKey);
       this.catalogStore
-        .deactivatePaymentMethod(this.accountId(), paymentMethod.id)
+        .deactivatePaymentMethod(accountId, paymentMethod.id)
         .pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey)))
         .subscribe({ error: () => undefined });
     });

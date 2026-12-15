@@ -7,7 +7,11 @@ export interface ConfirmOptions {
   cancelLabel?: string;
   /** Acción destructiva o irreversible: botón rojo y foco inicial en «Cancelar». */
   destructive?: boolean;
+  /** Tercera opción explícita (solo con `choose`): Escape, el fondo y el botón de cancelar abortan siempre. */
+  alternateLabel?: string;
 }
+
+export type ChoiceResult = 'confirm' | 'alternate' | 'dismiss';
 
 export interface PromptOptions {
   title: string;
@@ -40,6 +44,15 @@ export class DialogService {
 
   confirm(options: ConfirmOptions): Promise<boolean> {
     return this.enqueue('confirm', options) as Promise<boolean>;
+  }
+
+  /**
+   * Como `confirm`, pero con una segunda opción afirmativa (`alternateLabel`). Cerrar con Escape, pulsar fuera
+   * o «cancelar» devuelve `'dismiss'`, que nunca debe interpretarse como ninguna de las dos opciones.
+   */
+  async choose(options: ConfirmOptions & { alternateLabel: string }): Promise<ChoiceResult> {
+    const value = await this.enqueue('confirm', options);
+    return value === true ? 'confirm' : value === 'alternate' ? 'alternate' : 'dismiss';
   }
 
   prompt(options: PromptOptions): Promise<string | null> {

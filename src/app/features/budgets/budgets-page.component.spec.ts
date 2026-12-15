@@ -1,7 +1,7 @@
 import { DialogService } from '../../shared/dialog/dialog.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -821,7 +821,7 @@ describe('BudgetsPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('$\u00a0800.000');
     expect(fixture.nativeElement.textContent).toContain('$\u00a0370.000');
     expect(fixture.nativeElement.textContent).toContain('$\u00a0430.000');
-    expect(fixture.nativeElement.textContent).toContain('Paid / expected total');
+    expect(fixture.nativeElement.textContent).toContain('Pagado / total esperado');
     expect(fixture.nativeElement.querySelector('.detail-panel .progress-track')).not.toBeNull();
   });
 
@@ -1169,5 +1169,52 @@ describe('BudgetsPageComponent', () => {
       expect(fixture.componentInstance.friendlyError('BUDGET_PERIOD_TYPE_CONFLICT', 'x')).toContain('otro tipo');
       expect(fixture.componentInstance.friendlyError('BUDGET_PERIOD_OVERLAP', 'x')).toContain('se solapa');
     });
+  });
+
+  it('shows the impact totals with Spanish labels only', () => {
+    const fixture = configure();
+    fixture.componentInstance.viewMode.set('monthlyDetail');
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Esperado');
+    expect(text).toContain('Pagado');
+    expect(text).toContain('Pendiente');
+    expect(text).not.toMatch(/\b(Paid|Pending|Expected)\b/);
+  });
+
+  it('opens a single duplicate-budget dialog and sends one request when invoked twice', async () => {
+    const fixture = configure();
+    const component = fixture.componentInstance;
+    const store = TestBed.inject(BudgetsStore) as jasmine.SpyObj<BudgetsStore>;
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(true);
+    store.duplicateBudget.and.returnValue(new Subject<never>());
+
+    component.startDuplicateBudget();
+    component.duplicateBudgetForm.patchValue({ targetYear: 2026, targetMonth: 6, name: 'Casa' });
+    component.saveDuplicateBudget();
+    component.saveDuplicateBudget();
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(store.duplicateBudget).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases the duplicate-budget guard after a dismissed dialog so it can be retried', async () => {
+    const fixture = configure();
+    const component = fixture.componentInstance;
+    const store = TestBed.inject(BudgetsStore) as jasmine.SpyObj<BudgetsStore>;
+    const confirm = spyOn(TestBed.inject(DialogService), 'confirm').and.resolveTo(false);
+
+    component.startDuplicateBudget();
+    component.duplicateBudgetForm.patchValue({ targetYear: 2026, targetMonth: 6, name: 'Casa' });
+    component.saveDuplicateBudget();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.duplicateBudget).not.toHaveBeenCalled();
+
+    confirm.and.resolveTo(true);
+    component.saveDuplicateBudget();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.duplicateBudget).toHaveBeenCalledTimes(1);
   });
 });
