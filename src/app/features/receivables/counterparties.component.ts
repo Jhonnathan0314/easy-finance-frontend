@@ -27,14 +27,12 @@ import { RELATIONSHIP_LABELS } from '../../shared/labels/domains/receivables.lab
     .badge.inactive { background: var(--color-border); color: var(--color-text-secondary); }
     .cp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.85rem; }
     .cp-form .wide { grid-column: 1 / -1; }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: start; }
-    .form-error { color: var(--color-error-text); margin: 0; }
     .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
   `,
   template: `
     <section class="page-shell" aria-labelledby="cp-title">
       <header>
-        <p class="meta"><a routerLink="..">Volver a Cuentas por cobrar</a></p>
+        <p class="ef-meta"><a routerLink="..">Volver a Cuentas por cobrar</a></p>
         <h1 id="cp-title" class="page-title">Terceros</h1>
         <p class="page-subtitle">Personas a quienes les prestas o de quienes esperas un cobro.</p>
       </header>
@@ -47,7 +45,7 @@ import { RELATIONSHIP_LABELS } from '../../shared/labels/domains/receivables.lab
       }
 
       @if (canWrite() && !showForm()) {
-        <div class="actions"><button id="cp-new" class="button btn-success" type="button" (click)="openCreate()">Nuevo tercero</button></div>
+        <div class="ef-actions"><button id="cp-new" class="button btn-success" type="button" (click)="openCreate()">Nuevo tercero</button></div>
       }
 
       @if (showForm()) {
@@ -71,12 +69,12 @@ import { RELATIONSHIP_LABELS } from '../../shared/labels/domains/receivables.lab
             <textarea rows="2" maxlength="1000" formControlName="notes"></textarea>
           </label>
           @if (showNameError()) {
-            <p id="cp-name-error" class="form-error wide" role="alert">Escribe el nombre del tercero (máximo 150 caracteres).</p>
+            <p id="cp-name-error" class="ef-form-error wide" role="alert">Escribe el nombre del tercero (máximo 150 caracteres).</p>
           }
           @if (formError(); as text) {
-            <p class="form-error wide" role="alert">{{ text }}</p>
+            <p class="ef-form-error wide" role="alert">{{ text }}</p>
           }
-          <div class="actions wide">
+          <div class="ef-actions wide">
             <button class="button btn-success cp-save" type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Guardando…' : 'Guardar' }}</button>
             <button class="button secondary cp-cancel" type="button" [disabled]="submitting()" (click)="closeForm()">Cancelar</button>
           </div>
@@ -95,25 +93,25 @@ import { RELATIONSHIP_LABELS } from '../../shared/labels/domains/receivables.lab
       </div>
 
       @if (loading()) {
-        <p class="meta" role="status" aria-live="polite">Cargando terceros…</p>
+        <p class="ef-meta" role="status" aria-live="polite">Cargando terceros…</p>
       } @else if (loadError(); as text) {
         <div class="panel ef-alert error" role="alert">{{ text }} <button class="button secondary" type="button" (click)="reload()">Reintentar</button></div>
       } @else if (!store.counterparties().length) {
-        <p class="meta cp-empty">Aún no hay terceros {{ status() === 'INACTIVE' ? 'inactivos' : status() === 'ACTIVE' ? 'activos' : '' }}. Crea uno para registrar una cuenta por cobrar.</p>
+        <p class="ef-meta cp-empty">Aún no hay terceros {{ status() === 'INACTIVE' ? 'inactivos' : status() === 'ACTIVE' ? 'activos' : '' }}. Crea uno para registrar una cuenta por cobrar.</p>
       } @else {
         <ul class="cp-list">
           @for (item of store.counterparties(); track item.id) {
             <li class="cp-item" [class.inactive]="item.status === 'INACTIVE'">
               <div class="cp-main">
                 <strong>{{ item.name }}</strong>
-                <span class="meta">{{ relationshipLabel(item) }}</span>
+                <span class="ef-meta">{{ relationshipLabel(item) }}</span>
                 @if (item.notes) {
-                  <span class="meta">{{ item.notes }}</span>
+                  <span class="ef-meta">{{ item.notes }}</span>
                 }
                 <span><span class="badge" [class.inactive]="item.status === 'INACTIVE'">{{ item.status === 'ACTIVE' ? 'Activo' : 'Inactivo' }}</span></span>
               </div>
               @if (canWrite()) {
-                <div class="actions">
+                <div class="ef-actions">
                   <button class="button secondary cp-edit" type="button" [attr.aria-label]="'Editar ' + item.name" [disabled]="submitting()" (click)="openEdit(item)">Editar</button>
                   @if (item.status === 'ACTIVE') {
                     <button class="btn-warning cp-toggle" type="button" [attr.aria-label]="'Desactivar ' + item.name" [disabled]="submitting()" (click)="toggle(item)">Desactivar</button>

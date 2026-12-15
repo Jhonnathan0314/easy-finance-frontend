@@ -15,8 +15,6 @@ let nextId = 0;
     :host { display: block; }
     .box { display: grid; gap: 0.5rem; border: 1px solid var(--color-warning-border); border-radius: 8px; background: var(--color-warning-bg); color: var(--color-warning-text); padding: 0.75rem; }
     .box p { margin: 0; }
-    .form-error { color: var(--color-error-text); }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   `,
   template: `
     <div class="box" role="alertdialog" [attr.aria-labelledby]="uid + '-title'" [attr.aria-describedby]="uid + '-desc'" (keydown.escape)="dismiss()">
@@ -27,12 +25,12 @@ let nextId = 0;
         <input class="reason-input" type="text" maxlength="500" [formControl]="reason" [attr.aria-invalid]="invalid" [attr.aria-describedby]="uid + '-err'">
       </label>
       @if (localError) {
-        <p class="form-error" role="alert" [attr.id]="uid + '-err'">{{ localError }}</p>
+        <p class="ef-form-error" role="alert" [attr.id]="uid + '-err'">{{ localError }}</p>
       }
       @if (error(); as text) {
-        <p class="form-error" role="alert">{{ text }}</p>
+        <p class="ef-form-error" role="alert">{{ text }}</p>
       }
-      <div class="actions">
+      <div class="ef-actions">
         <button class="btn-danger reason-confirm" type="button" [disabled]="submitting()" (click)="confirm()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Procesando…' : confirmLabel() }}</button>
         <button class="button secondary reason-back" type="button" [disabled]="submitting()" (click)="dismiss()">Volver</button>
       </div>

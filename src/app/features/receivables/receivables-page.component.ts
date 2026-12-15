@@ -30,7 +30,6 @@ export function isModuleUnavailable(error: unknown): boolean {
     .figure dd { margin: 0.15rem 0 0; font-weight: 700; overflow-wrap: anywhere; }
     .figure.main { grid-column: 1 / -1; border-color: var(--color-accent); }
     .figure.main dd { font-size: 1.8rem; }
-    .meta, .hint { color: var(--color-text-secondary); font-size: 0.85rem; margin: 0; }
     .notice { border: 1px solid var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning-text); border-radius: 8px; padding: 0.6rem 0.75rem; margin: 0; }
     .toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.85rem; margin: 0; padding: 0; list-style: none; }
@@ -40,7 +39,6 @@ export function isModuleUnavailable(error: unknown): boolean {
     .card .outstanding { font-size: 1.35rem; font-weight: 700; }
     .badge { display: inline-block; border-radius: 999px; background: var(--color-info-bg); color: var(--color-info-text); padding: 0.1rem 0.55rem; font-size: 0.8rem; font-weight: 700; }
     .badge.inactive { background: var(--color-border); color: var(--color-text-secondary); }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
     th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--color-border); }
     .table-wrap { overflow-x: auto; }
@@ -61,7 +59,7 @@ export function isModuleUnavailable(error: unknown): boolean {
           <div class="panel ef-alert warning" role="status">La cuenta no está activa: solo puedes consultar la información.</div>
         }
 
-        <div class="actions">
+        <div class="ef-actions">
           @if (canWrite()) {
             <a class="button btn-success rp-new" routerLink="new">Nueva cuenta por cobrar</a>
           }
@@ -71,7 +69,7 @@ export function isModuleUnavailable(error: unknown): boolean {
         <section aria-labelledby="rp-summary-title" class="page-shell">
           <h2 id="rp-summary-title">Resumen de saldos registrados</h2>
           @if (store.isLoadingSummary()) {
-            <p class="meta" role="status" aria-live="polite">Cargando resumen…</p>
+            <p class="ef-meta" role="status" aria-live="polite">Cargando resumen…</p>
           } @else if (summaryError(); as text) {
             <p class="panel ef-alert error" role="alert">{{ text }}</p>
           } @else if (store.summary(); as summary) {
@@ -83,14 +81,14 @@ export function isModuleUnavailable(error: unknown): boolean {
               <div class="figure"><dt>Desembolsos registrados</dt><dd>{{ copText(summary.current.totals.disbursedPrincipalRegistered) }}</dd></div>
               <div class="figure"><dt>Cuentas</dt><dd>{{ summary.current.totals.receivablesCount.active }} activas · {{ summary.current.totals.receivablesCount.paid }} saldadas · {{ summary.current.totals.receivablesCount.cancelled }} anuladas</dd></div>
             </dl>
-            <p class="hint">Son saldos registrados: no son liquidez ni saldo bancario. Las anuladas se cuentan pero no suman a los saldos.</p>
+            <p class="ef-meta">Son saldos registrados: no son liquidez ni saldo bancario. Las anuladas se cuentan pero no suman a los saldos.</p>
             <details class="rp-period">
               <summary>Movimientos del período ({{ summary.periodMovements.from }} a {{ summary.periodMovements.to }})</summary>
-              <p class="hint">{{ cashNotice }}</p>
+              <p class="ef-meta">{{ cashNotice }}</p>
               @if (summary.periodMovements.months.length) {
                 <div class="table-wrap">
                   <table>
-                    <caption class="hint">Capital desembolsado, capital recuperado e intereses cobrados por mes. «Aprox.» indica meses con fechas solo de mes.</caption>
+                    <caption class="ef-meta">Capital desembolsado, capital recuperado e intereses cobrados por mes. «Aprox.» indica meses con fechas solo de mes.</caption>
                     <thead><tr><th scope="col">Mes</th><th scope="col">Desembolsos</th><th scope="col">Capital recuperado</th><th scope="col">Intereses cobrados</th></tr></thead>
                     <tbody>
                       @for (row of summary.periodMovements.months; track row.period) {
@@ -105,9 +103,9 @@ export function isModuleUnavailable(error: unknown): boolean {
                   </table>
                 </div>
               } @else {
-                <p class="meta">Sin movimientos con fecha en el período.</p>
+                <p class="ef-meta">Sin movimientos con fecha en el período.</p>
               }
-              <p class="hint">Aparte, sin mes asignado: solo año {{ summary.periodMovements.yearOnlyWithinRange.movementsCount }} · fechas parciales {{ summary.periodMovements.partialOverlapWithRange.movementsCount }} · sin fecha {{ summary.periodMovements.undated.movementsCount }} movimientos.</p>
+              <p class="ef-meta">Aparte, sin mes asignado: solo año {{ summary.periodMovements.yearOnlyWithinRange.movementsCount }} · fechas parciales {{ summary.periodMovements.partialOverlapWithRange.movementsCount }} · sin fecha {{ summary.periodMovements.undated.movementsCount }} movimientos.</p>
             </details>
           }
         </section>
@@ -134,28 +132,28 @@ export function isModuleUnavailable(error: unknown): boolean {
           </div>
 
           @if (store.isLoading()) {
-            <p class="meta rp-loading" role="status" aria-live="polite">Cargando cuentas por cobrar…</p>
+            <p class="ef-meta rp-loading" role="status" aria-live="polite">Cargando cuentas por cobrar…</p>
           } @else if (listError(); as text) {
             <div class="panel ef-alert error" role="alert">{{ text }} <button class="button secondary rp-retry" type="button" (click)="reload()">Reintentar</button></div>
           } @else if (!store.receivables().length) {
-            <p class="meta rp-empty">No hay cuentas por cobrar{{ stateValue() ? ' con este estado' : '' }}. @if (canWrite()) { Crea la primera con «Nueva cuenta por cobrar». }</p>
+            <p class="ef-meta rp-empty">No hay cuentas por cobrar{{ stateValue() ? ' con este estado' : '' }}. @if (canWrite()) { Crea la primera con «Nueva cuenta por cobrar». }</p>
           } @else {
             <ul class="cards">
               @for (item of store.receivables(); track item.id) {
                 <li class="card" [class.inactive]="item.state !== 'ACTIVE'">
                   <h3><a [routerLink]="[item.id]">{{ item.name }}</a></h3>
-                  <span class="meta">{{ item.counterpartyName }} · <span class="badge" [class.inactive]="item.state !== 'ACTIVE'">{{ stateLabel(item.state) }}</span></span>
-                  <span class="meta">Capital pendiente actual</span>
+                  <span class="ef-meta">{{ item.counterpartyName }} · <span class="badge" [class.inactive]="item.state !== 'ACTIVE'">{{ stateLabel(item.state) }}</span></span>
+                  <span class="ef-meta">Capital pendiente actual</span>
                   <span class="outstanding">{{ copText(item.amounts.outstandingPrincipal) }}</span>
-                  <span class="meta">Recuperado desde el registro: {{ copText(item.amounts.recoveredPrincipalRegistered) }}</span>
-                  <span class="meta">Intereses cobrados (registrados): {{ copText(item.amounts.interestCollectedRegistered) }}</span>
+                  <span class="ef-meta">Recuperado desde el registro: {{ copText(item.amounts.recoveredPrincipalRegistered) }}</span>
+                  <span class="ef-meta">Intereses cobrados (registrados): {{ copText(item.amounts.interestCollectedRegistered) }}</span>
                 </li>
               }
             </ul>
             @if (store.pagination().totalPages > 1) {
-              <nav class="actions" aria-label="Paginación">
+              <nav class="ef-actions" aria-label="Paginación">
                 <button class="button secondary rp-prev" type="button" [disabled]="store.pagination().page <= 0" (click)="goTo(store.pagination().page - 1)">Anterior</button>
-                <span class="meta">Página {{ store.pagination().page + 1 }} de {{ store.pagination().totalPages }}</span>
+                <span class="ef-meta">Página {{ store.pagination().page + 1 }} de {{ store.pagination().totalPages }}</span>
                 <button class="button secondary rp-next" type="button" [disabled]="store.pagination().page + 1 >= store.pagination().totalPages" (click)="goTo(store.pagination().page + 1)">Siguiente</button>
               </nav>
             }

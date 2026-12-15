@@ -22,12 +22,9 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
   imports: [ReactiveFormsModule, RouterLink, MovementFieldsComponent, TermsFieldsComponent],
   styles: `
     .rc { display: grid; gap: 1rem; }
-    .rc-section { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.85rem; border: 1px solid var(--color-border); border-radius: 8px; padding: 0.85rem; background: var(--color-bg-panel); }
+    .rc-section { border: 1px solid var(--color-border); border-radius: 8px; padding: 0.85rem; background: var(--color-bg-panel); }
     .rc-section > * { min-width: 0; }
     .wide { grid-column: 1 / -1; }
-    .meta, .hint { color: var(--color-text-secondary); font-size: 0.85rem; margin: 0; }
-    .form-error { color: var(--color-error-text); margin: 0; }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     legend { font-weight: 700; padding: 0 0.35rem; }
     fieldset.rc-section { margin: 0; }
     .check { display: flex; gap: 0.5rem; align-items: center; }
@@ -35,7 +32,7 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
   template: `
     <section class="page-shell" aria-labelledby="rc-title">
       <header>
-        <p class="meta"><a routerLink="..">Volver a Cuentas por cobrar</a></p>
+        <p class="ef-meta"><a routerLink="..">Volver a Cuentas por cobrar</a></p>
         <h1 id="rc-title" class="page-title">Nueva cuenta por cobrar</h1>
         <p class="page-subtitle">{{ notLiquidity }}</p>
       </header>
@@ -44,7 +41,7 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
         <div class="panel ef-alert warning" role="status">La cuenta no está activa: no se pueden crear cuentas por cobrar.</div>
       } @else {
         <form class="rc" [formGroup]="form" [attr.aria-busy]="submitting()" novalidate (ngSubmit)="save()">
-          <fieldset class="rc-section">
+          <fieldset class="ef-form rc-section">
             <legend>Tercero y datos generales</legend>
             <label class="field">
               <span>Tercero</span>
@@ -55,7 +52,7 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
                 }
               </select>
               @if (!activeCounterparties().length) {
-                <small class="hint">No hay terceros activos. <a routerLink="../counterparties">Crear un tercero</a></small>
+                <small class="ef-meta">No hay terceros activos. <a routerLink="../counterparties">Crear un tercero</a></small>
               }
             </label>
             <label class="field">
@@ -81,7 +78,7 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
             </label>
           </fieldset>
 
-          <fieldset class="rc-section">
+          <fieldset class="ef-form rc-section">
             <legend>Origen</legend>
             <label class="field wide">
               <span>¿Cómo empieza esta cuenta por cobrar?</span>
@@ -89,7 +86,7 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
                 <option value="OPENING_BALANCE">Ya existía (saldo pendiente)</option>
                 <option value="DISBURSEMENT">Nuevo préstamo</option>
               </select>
-              <small class="hint">{{ originType() === 'OPENING_BALANCE' ? 'Registra el capital que aún te deben. No tiene efecto de caja.' : 'Registra el dinero que entregas ahora, con su efecto de caja.' }}</small>
+              <small class="ef-meta">{{ originType() === 'OPENING_BALANCE' ? 'Registra el capital que aún te deben. No tiene efecto de caja.' : 'Registra el dinero que entregas ahora, con su efecto de caja.' }}</small>
             </label>
             @if (originType() === 'OPENING_BALANCE') {
               <ef-movement-fields class="wide" [group]="openingGroup" type="OPENING_BALANCE" prefix="rco" />
@@ -98,12 +95,12 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
             }
           </fieldset>
 
-          <fieldset class="rc-section">
+          <fieldset class="ef-form rc-section">
             <legend>Datos históricos (opcionales)</legend>
             <label class="field">
               <span>Capital original reportado (COP)</span>
               <input id="rc-reported" type="text" inputmode="decimal" formControlName="reportedOriginalPrincipal">
-              <small class="hint">Informativo. No altera ningún saldo.</small>
+              <small class="ef-meta">Informativo. No altera ningún saldo.</small>
             </label>
             @if (hasReported()) {
               <label class="field">
@@ -137,7 +134,7 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
             }
           </fieldset>
 
-          <fieldset class="rc-section">
+          <fieldset class="ef-form rc-section">
             <legend>Condiciones originales (opcionales)</legend>
             <label class="check wide"><input type="checkbox" formControlName="withTerms"> Registrar las condiciones originales pactadas</label>
             @if (withTerms()) {
@@ -146,16 +143,16 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
           </fieldset>
 
           @if (showErrors() && errors().length) {
-            <ul class="form-error" role="alert">
+            <ul class="ef-form-error" role="alert">
               @for (message of errors(); track message) {
                 <li>{{ message }}</li>
               }
             </ul>
           }
           @if (formError(); as text) {
-            <p class="form-error" role="alert">{{ text }}</p>
+            <p class="ef-form-error" role="alert">{{ text }}</p>
           }
-          <div class="actions">
+          <div class="ef-actions">
             <button class="button btn-success rc-save" type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Creando…' : 'Crear cuenta por cobrar' }}</button>
             <a class="button secondary" routerLink="..">Cancelar</a>
           </div>

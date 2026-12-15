@@ -31,7 +31,6 @@ type DetailTab = 'movements' | 'terms';
     .figure.main { grid-column: 1 / -1; border-color: var(--color-accent); }
     .figure.main dd { font-size: 1.7rem; }
     .figure.info dd { font-weight: 500; }
-    .meta, .hint { color: var(--color-text-secondary); font-size: 0.85rem; margin: 0; }
     .notice { border: 1px solid var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning-text); border-radius: 8px; padding: 0.6rem 0.75rem; margin: 0; }
     .progress { display: grid; gap: 0.3rem; }
     .bar { height: 0.6rem; border-radius: 999px; background: var(--color-border); overflow: hidden; }
@@ -43,24 +42,23 @@ type DetailTab = 'movements' | 'terms';
     .mv-item.inactive { opacity: 0.7; }
     .badge { display: inline-block; border-radius: 999px; background: var(--color-info-bg); color: var(--color-info-text); padding: 0.1rem 0.55rem; font-size: 0.8rem; font-weight: 700; }
     .badge.inactive { background: var(--color-border); color: var(--color-text-secondary); }
-    .form-error { color: var(--color-error-text); margin: 0; }
     h2, h3 { margin: 0; }
   `,
   template: `
     <section class="page-shell" aria-labelledby="rd-title">
-      <p class="meta"><a routerLink="..">Volver a Cuentas por cobrar</a></p>
+      <p class="ef-meta"><a routerLink="..">Volver a Cuentas por cobrar</a></p>
 
       @if (loading() && !receivable()) {
-        <p class="meta" role="status" aria-live="polite">Cargando cuenta por cobrar…</p>
+        <p class="ef-meta" role="status" aria-live="polite">Cargando cuenta por cobrar…</p>
       } @else if (loadError(); as text) {
         <div class="panel ef-alert error" role="alert">{{ text }} <button class="button secondary rd-retry" type="button" (click)="load()">Reintentar</button></div>
       } @else if (receivable(); as item) {
         <header>
           <h1 id="rd-title" class="page-title">{{ item.name }}</h1>
           <p class="page-subtitle">{{ item.counterpartyName }} · <span class="badge" [class.inactive]="item.state !== 'ACTIVE'">{{ stateLabel(item.state) }}</span></p>
-          <p class="meta">Origen: {{ partialDateText(item.originated) }}</p>
+          <p class="ef-meta">Origen: {{ partialDateText(item.originated) }}</p>
           @if (item.state === 'CANCELLED') {
-            <p class="meta">Anulada: {{ item.cancelReason }}</p>
+            <p class="ef-meta">Anulada: {{ item.cancelReason }}</p>
           }
         </header>
         <p class="notice" role="note">{{ notLiquidity }}</p>
@@ -84,15 +82,15 @@ type DetailTab = 'movements' | 'terms';
           <div class="figure"><dt>Intereses cobrados (registrados)</dt><dd class="fig-interest">{{ copText(item.amounts.interestCollectedRegistered) }}</dd></div>
           <div class="figure info"><dt>Capital original reportado (informativo)</dt><dd>{{ copText(item.amounts.reportedOriginalPrincipal) }}</dd></div>
           @if (item.amounts.priorRecoveryInferred; as prior) {
-            <div class="figure info"><dt>Diferencia histórica inferida — no confirmada</dt><dd>{{ copText(prior.amount) }}</dd><dd class="meta">Solo informativa: no es un cobro registrado ni se suma al saldo.</dd></div>
+            <div class="figure info"><dt>Diferencia histórica inferida — no confirmada</dt><dd>{{ copText(prior.amount) }}</dd><dd class="ef-meta">Solo informativa: no es un cobro registrado ni se suma al saldo.</dd></div>
           }
         </dl>
 
         <div class="progress">
           @if (progress() === null) {
-            <p class="meta rd-no-progress">Aún sin cobros registrados</p>
+            <p class="ef-meta rd-no-progress">Aún sin cobros registrados</p>
           } @else {
-            <span class="meta">Recuperado desde el registro: {{ progressText() }}</span>
+            <span class="ef-meta">Recuperado desde el registro: {{ progressText() }}</span>
             <div class="bar" role="progressbar" aria-label="Recuperado desde el registro" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progress()"><span [style.width.%]="progress()"></span></div>
           }
         </div>
@@ -102,7 +100,7 @@ type DetailTab = 'movements' | 'terms';
         }
 
         @if (canWrite() && item.state !== 'CANCELLED' && !form()) {
-          <div class="actions">
+          <div class="ef-actions">
             @if (item.state === 'ACTIVE') {
               <button id="rd-collect" class="button btn-success" type="button" (click)="openForm('COLLECTION')">Registrar cobro</button>
               <button id="rd-disburse" class="button btn-info" type="button" (click)="openForm('DISBURSEMENT')">Registrar desembolso</button>
@@ -145,11 +143,11 @@ type DetailTab = 'movements' | 'terms';
           @if (tab() === 'movements') {
             <h2>Movimientos</h2>
             @if (movementsLoading()) {
-              <p class="meta" role="status" aria-live="polite">Cargando movimientos…</p>
+              <p class="ef-meta" role="status" aria-live="polite">Cargando movimientos…</p>
             } @else if (movementsError(); as text) {
-              <p class="form-error" role="alert">{{ text }}</p>
+              <p class="ef-form-error" role="alert">{{ text }}</p>
             } @else if (!store.movements().length) {
-              <p class="meta rd-empty">Aún no hay movimientos registrados.</p>
+              <p class="ef-meta rd-empty">Aún no hay movimientos registrados.</p>
             } @else {
               <ul class="mv-list">
                 @for (movement of store.movements(); track movement.id) {
@@ -159,24 +157,24 @@ type DetailTab = 'movements' | 'terms';
                       <span class="badge" [class.inactive]="movement.status === 'CANCELLED'">{{ statusText(movement) }}</span>
                     </span>
                     <span>Capital {{ copText(movement.capitalAmount) }}@if (movement.type === 'COLLECTION') { · Interés {{ copText(movement.interestAmount ?? 0) }} }</span>
-                    <span class="meta">{{ cashText(movement) }}</span>
+                    <span class="ef-meta">{{ cashText(movement) }}</span>
                     @if (referenceText(movement); as ref) {
-                      <span class="meta mv-reference">{{ ref }}</span>
+                      <span class="ef-meta mv-reference">{{ ref }}</span>
                     }
                     @if (movement.notes) {
-                      <span class="meta">Notas: {{ movement.notes }}</span>
+                      <span class="ef-meta">Notas: {{ movement.notes }}</span>
                     }
                     @if (movement.replacesMovementId) {
-                      <span class="meta">Reemplaza el movimiento {{ movement.replacesMovementId }}.</span>
+                      <span class="ef-meta">Reemplaza el movimiento {{ movement.replacesMovementId }}.</span>
                     }
                     @if (movement.status === 'CANCELLED' && movement.cancelReason) {
-                      <span class="meta">Motivo: {{ movement.cancelReason }}</span>
+                      <span class="ef-meta">Motivo: {{ movement.cancelReason }}</span>
                     }
                     @if (canWrite() && item.state !== 'CANCELLED' && movement.status === 'ACTIVE' && !form()) {
                       @if (movementForeign(movement)) {
-                        <span class="form-error" role="note" data-testid="movement-foreign-note">Este movimiento usó una cuenta financiera ajena: solo su titular puede reemplazarlo o anularlo.</span>
+                        <span class="ef-form-error" role="note" data-testid="movement-foreign-note">Este movimiento usó una cuenta financiera ajena: solo su titular puede reemplazarlo o anularlo.</span>
                       }
-                      <div class="actions">
+                      <div class="ef-actions">
                         <button class="button secondary mv-replace" type="button" [disabled]="movementForeign(movement)" [attr.aria-label]="'Reemplazar ' + typeLabel(movement.type) + ' ' + movement.id" (click)="openReplace(movement)">Reemplazar</button>
                         @if (movement.type !== 'OPENING_BALANCE') {
                           <button class="btn-danger mv-cancel" type="button" [disabled]="movementForeign(movement)" [attr.aria-label]="'Anular ' + typeLabel(movement.type) + ' ' + movement.id" (click)="askCancelMovement(movement)">Anular</button>

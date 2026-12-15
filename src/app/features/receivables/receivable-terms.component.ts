@@ -39,10 +39,8 @@ export function termsSummaryText(terms: TermsView): string {
     .tm-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
     .tm-item { display: grid; gap: 0.25rem; border: 1px solid var(--color-border); border-radius: 8px; padding: 0.65rem 0.75rem; background: var(--color-bg-panel); }
     .tm-item.voided { opacity: 0.7; }
-    .tm-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.85rem; border: 1px solid var(--color-border); border-radius: 8px; padding: 0.85rem; background: var(--color-bg); }
+    .tm-form { border: 1px solid var(--color-border); border-radius: 8px; padding: 0.85rem; background: var(--color-bg); }
     .tm-form .wide { grid-column: 1 / -1; }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .form-error { color: var(--color-error-text); margin: 0; }
     .badge { display: inline-block; border-radius: 999px; background: var(--color-info-bg); color: var(--color-info-text); padding: 0.1rem 0.55rem; font-size: 0.8rem; font-weight: 700; }
     .badge.voided { background: var(--color-border); color: var(--color-text-secondary); }
     .confirm-box { display: grid; gap: 0.5rem; border: 1px solid var(--color-warning-border); border-radius: 8px; background: var(--color-warning-bg); color: var(--color-warning-text); padding: 0.75rem; }
@@ -50,15 +48,15 @@ export function termsSummaryText(terms: TermsView): string {
   template: `
     <section class="tm" aria-labelledby="tm-title">
       <h3 id="tm-title">Condiciones</h3>
-      <p class="meta">Las condiciones son informativas: no generan calendario de cuotas ni calculan intereses.</p>
+      <p class="ef-meta">Las condiciones son informativas: no generan calendario de cuotas ni calculan intereses.</p>
 
       @if (successMessage(); as text) {
-        <p class="meta" role="status" aria-live="polite">{{ text }}</p>
+        <p class="ef-meta" role="status" aria-live="polite">{{ text }}</p>
       }
       @if (loading()) {
-        <p class="meta" role="status" aria-live="polite">Cargando condiciones…</p>
+        <p class="ef-meta" role="status" aria-live="polite">Cargando condiciones…</p>
       } @else if (loadError(); as text) {
-        <p class="form-error" role="alert">{{ text }}</p>
+        <p class="ef-form-error" role="alert">{{ text }}</p>
       }
 
       <div class="tm-summary">
@@ -74,15 +72,15 @@ export function termsSummaryText(terms: TermsView): string {
               <span><strong>Versión {{ item.versionNumber }}</strong> · {{ item.scope === 'ORIGINAL' ? 'Original' : 'Enmienda' }}
                 <span class="badge" [class.voided]="item.status === 'VOIDED'">{{ item.status === 'VOIDED' ? 'Anulada' : 'Registrada' }}</span></span>
               <span>{{ termsSummaryText(item) }}</span>
-              <span class="meta">Vigente desde: {{ dateText(item) }} · Razón: {{ item.reason }}</span>
+              <span class="ef-meta">Vigente desde: {{ dateText(item) }} · Razón: {{ item.reason }}</span>
               @if (item.replacesVersionId) {
-                <span class="meta">Corrige la versión {{ item.replacesVersionId }}.</span>
+                <span class="ef-meta">Corrige la versión {{ item.replacesVersionId }}.</span>
               }
               @if (item.status === 'VOIDED') {
-                <span class="meta">Anulada: {{ item.voidReason }}</span>
+                <span class="ef-meta">Anulada: {{ item.voidReason }}</span>
               }
               @if (canWrite() && item.status === 'ACTIVE') {
-                <div class="actions">
+                <div class="ef-actions">
                   <button class="button secondary tm-correct" type="button" [attr.aria-label]="'Corregir versión ' + item.versionNumber" [disabled]="busy()" (click)="openForm(item.scope, item)">Corregir</button>
                   <button class="btn-danger tm-void" type="button" [attr.aria-label]="'Anular versión ' + item.versionNumber" [disabled]="busy()" (click)="askVoid(item)">Anular</button>
                 </div>
@@ -95,9 +93,9 @@ export function termsSummaryText(terms: TermsView): string {
                     <input class="tm-void-reason" type="text" maxlength="500" [formControl]="voidReason">
                   </label>
                   @if (voidError(); as text) {
-                    <p class="form-error" role="alert">{{ text }}</p>
+                    <p class="ef-form-error" role="alert">{{ text }}</p>
                   }
-                  <div class="actions">
+                  <div class="ef-actions">
                     <button class="btn-danger tm-void-confirm" type="button" [disabled]="busy()" (click)="confirmVoid()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Anulando…' : 'Confirmar anulación' }}</button>
                     <button class="button secondary" type="button" [disabled]="busy()" (click)="voiding.set(null)">Volver</button>
                   </div>
@@ -107,11 +105,11 @@ export function termsSummaryText(terms: TermsView): string {
           }
         </ul>
       } @else if (!loading() && !loadError()) {
-        <p class="meta tm-empty">Aún no hay versiones de condiciones.</p>
+        <p class="ef-meta tm-empty">Aún no hay versiones de condiciones.</p>
       }
 
       @if (canWrite() && !formScope()) {
-        <div class="actions">
+        <div class="ef-actions">
           @if (!receivable().originalTerms) {
             <button id="tm-new-original" class="button btn-info" type="button" (click)="openForm('ORIGINAL', null)">Registrar condiciones originales</button>
           }
@@ -120,20 +118,20 @@ export function termsSummaryText(terms: TermsView): string {
       }
 
       @if (formScope(); as scope) {
-        <form class="tm-form" aria-labelledby="tm-form-title" [attr.aria-busy]="submitting()" novalidate (submit)="$event.preventDefault(); save()" (keydown.escape)="closeForm()">
+        <form class="ef-form tm-form" aria-labelledby="tm-form-title" [attr.aria-busy]="submitting()" novalidate (submit)="$event.preventDefault(); save()" (keydown.escape)="closeForm()">
           <strong id="tm-form-title" class="wide">{{ correcting() ? 'Corregir versión ' + correcting()!.versionNumber : scope === 'ORIGINAL' ? 'Condiciones originales' : 'Nueva enmienda' }}</strong>
           <ef-terms-fields class="wide" [group]="group" prefix="tmf" />
           @if (showErrors() && errors().length) {
-            <ul class="form-error wide" role="alert">
+            <ul class="ef-form-error wide" role="alert">
               @for (message of errors(); track message) {
                 <li>{{ message }}</li>
               }
             </ul>
           }
           @if (formError(); as text) {
-            <p class="form-error wide" role="alert">{{ text }}</p>
+            <p class="ef-form-error wide" role="alert">{{ text }}</p>
           }
-          <div class="actions wide">
+          <div class="ef-actions wide">
             <button class="button btn-success tm-save" type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Guardando…' : 'Guardar condiciones' }}</button>
             <button class="button secondary tm-cancel" type="button" [disabled]="submitting()" (click)="closeForm()">Cancelar</button>
           </div>

@@ -80,7 +80,7 @@ const ACTION_LABELS: Record<string, string> = {
         @if (!canEdit()) {
           <p class="pc-readonly">Solo lectura. Necesitas rol administrador para cambiar el ciclo financiero.</p>
         } @else {
-          <form class="pc-form" [formGroup]="form" (ngSubmit)="save()">
+          <form class="ef-form pc-form" [formGroup]="form" (ngSubmit)="save()">
             <label class="field">
               <span>Día de inicio (1–28)</span>
               <input type="number" min="1" max="28" formControlName="cycleStartDay" aria-describedby="pc-day-help">
@@ -98,7 +98,7 @@ const ACTION_LABELS: Record<string, string> = {
               <span>Año</span>
               <input type="number" min="2000" max="2100" formControlName="effectiveYear">
             </label>
-            <div class="pc-actions">
+            <div class="ef-form-actions">
               <button class="button btn-success" type="submit" [disabled]="saving() || form.invalid">
                 {{ saving() ? 'Guardando...' : 'Guardar ciclo' }}
               </button>

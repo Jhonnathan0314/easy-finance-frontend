@@ -87,9 +87,8 @@ export function buildMovementBody(group: MovementGroup, type: RecMovementType): 
   styles: `
     :host { display: contents; }
     .wide { grid-column: 1 / -1; }
-    .hint { color: var(--color-text-secondary); font-size: 0.85rem; }
     .notice { border: 1px solid var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning-text); border-radius: 8px; padding: 0.6rem 0.75rem; }
-    fieldset { border: 1px solid var(--color-border); border-radius: 8px; padding: 0.75rem; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.85rem; }
+    fieldset { border: 1px solid var(--color-border); border-radius: 8px; padding: 0.75rem; min-width: 0; }
     legend { font-weight: 700; padding: 0 0.35rem; }
   `,
   template: `
@@ -97,13 +96,13 @@ export function buildMovementBody(group: MovementGroup, type: RecMovementType): 
       <label class="field">
         <span>{{ type() === 'COLLECTION' ? 'Capital cobrado (COP)' : type() === 'OPENING_BALANCE' ? 'Capital pendiente de apertura (COP)' : 'Capital desembolsado (COP)' }}</span>
         <input type="text" inputmode="decimal" formControlName="capitalAmount" [attr.id]="prefix() + '-capital'" autocomplete="off" [attr.aria-describedby]="prefix() + '-amount-hint'">
-        <small class="hint" [attr.id]="prefix() + '-amount-hint'">Hasta 2 decimales. No se redondea.</small>
+        <small class="ef-meta" [attr.id]="prefix() + '-amount-hint'">Hasta 2 decimales. No se redondea.</small>
       </label>
       @if (type() === 'COLLECTION') {
         <label class="field">
           <span>Interés cobrado (COP)</span>
           <input type="text" inputmode="decimal" formControlName="interestAmount" [attr.id]="prefix() + '-interest'" autocomplete="off">
-          <small class="hint">Interés efectivamente recibido; escribe 0 si no hubo.</small>
+          <small class="ef-meta">Interés efectivamente recibido; escribe 0 si no hubo.</small>
         </label>
       }
       <label class="field">
@@ -126,23 +125,23 @@ export function buildMovementBody(group: MovementGroup, type: RecMovementType): 
           <label class="field">
             <span>Mes</span>
             <input type="month" formControlName="date" [attr.max]="maxDate.slice(0, 7)" [attr.id]="prefix() + '-date'">
-            <small class="hint">Se guarda como mes aproximado; no se asume un día.</small>
+            <small class="ef-meta">Se guarda como mes aproximado; no se asume un día.</small>
           </label>
         }
         @case ('YEAR') {
           <label class="field">
             <span>Año</span>
             <input type="number" min="1900" [attr.max]="maxDate.slice(0, 4)" step="1" formControlName="date" [attr.id]="prefix() + '-date'">
-            <small class="hint">Se guarda como año aproximado; no se asume un mes ni un día.</small>
+            <small class="ef-meta">Se guarda como año aproximado; no se asume un mes ni un día.</small>
           </label>
         }
         @default {
-          <p class="hint">Sin fecha: no se inventa ninguna fecha.</p>
+          <p class="ef-meta">Sin fecha: no se inventa ninguna fecha.</p>
         }
       }
 
       @if (type() !== 'OPENING_BALANCE') {
-        <fieldset class="wide">
+        <fieldset class="ef-form wide">
           <legend>Efecto de caja</legend>
           <label class="field">
             <span>Efecto</span>
@@ -162,7 +161,7 @@ export function buildMovementBody(group: MovementGroup, type: RecMovementType): 
                 }
               </select>
               @if (hasForeign()) {
-                <small class="hint" role="note" data-testid="foreign-method-note">Solo puedes mover cuentas financieras de las que eres titular: los medios vinculados a cuentas ajenas o sin titular no están disponibles. Un medio sin cuenta vinculada sí se puede usar.</small>
+                <small class="ef-meta" role="note" data-testid="foreign-method-note">Solo puedes mover cuentas financieras de las que eres titular: los medios vinculados a cuentas ajenas o sin titular no están disponibles. Un medio sin cuenta vinculada sí se puede usar.</small>
               }
             </label>
             <label class="field">
@@ -174,7 +173,7 @@ export function buildMovementBody(group: MovementGroup, type: RecMovementType): 
                 }
               </select>
             </label>
-            <p class="hint wide">Con efecto de caja la fecha debe ser exacta.</p>
+            <p class="ef-meta wide">Con efecto de caja la fecha debe ser exacta.</p>
           } @else {
             <label class="field">
               <span>Motivo de «sin efecto de caja»</span>
@@ -184,7 +183,7 @@ export function buildMovementBody(group: MovementGroup, type: RecMovementType): 
                   <option [value]="reason">{{ noneReasonLabel(reason) }}</option>
                 }
               </select>
-              <small class="hint">«Sin efecto de caja» no significa «dato desconocido».</small>
+              <small class="ef-meta">«Sin efecto de caja» no significa «dato desconocido».</small>
             </label>
             @if (noneReason() === 'ALREADY_RECORDED_ELSEWHERE') {
               <label class="field">
@@ -200,13 +199,13 @@ export function buildMovementBody(group: MovementGroup, type: RecMovementType): 
                 <label class="field">
                   <span>Descripción del documento (5 a 200 caracteres)</span>
                   <input type="text" maxlength="200" formControlName="referenceText" [attr.id]="prefix() + '-ref-text'">
-                  <small class="hint">Referencia declarada, no verificada por Easy Finance.</small>
+                  <small class="ef-meta">Referencia declarada, no verificada por Easy Finance.</small>
                 </label>
               } @else if (referenceKind()) {
                 <label class="field">
                   <span>{{ referenceKind() === 'EF_EXPENSE' ? 'Número del gasto' : 'Número del ingreso' }}</span>
                   <input type="text" inputmode="numeric" formControlName="referenceId" [attr.id]="prefix() + '-ref-id'">
-                  <small class="hint">Debe existir en esta cuenta. No hay conciliación automática.</small>
+                  <small class="ef-meta">Debe existir en esta cuenta. No hay conciliación automática.</small>
                 </label>
               }
             }

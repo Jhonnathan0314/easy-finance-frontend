@@ -121,11 +121,10 @@ export function patchTermsGroup(group: TermsGroup, terms: TermsView): void {
   styles: `
     :host { display: contents; }
     .wide { grid-column: 1 / -1; }
-    .hint { color: var(--color-text-secondary); font-size: 0.85rem; }
   `,
   template: `
     <ng-container [formGroup]="group()">
-      <p class="hint wide">Las condiciones son informativas: no generan calendario de cuotas ni calculan intereses.</p>
+      <p class="ef-meta wide">Las condiciones son informativas: no generan calendario de cuotas ni calculan intereses.</p>
       <label class="field">
         <span>Plan de pagos pactado</span>
         <select formControlName="scheduleKind" [attr.id]="prefix() + '-schedule'">
@@ -167,7 +166,7 @@ export function patchTermsGroup(group: TermsGroup, terms: TermsView): void {
         <label class="field">
           <span>Tasa mensual pactada (%)</span>
           <input type="text" inputmode="decimal" formControlName="ratePercent" [attr.id]="prefix() + '-rate'">
-          <small class="hint">Escríbela como porcentaje (1 = 1 %). Es solo informativa.</small>
+          <small class="ef-meta">Escríbela como porcentaje (1 = 1 %). Es solo informativa.</small>
         </label>
       }
       <label class="field">

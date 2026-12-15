@@ -43,21 +43,18 @@ export function patchMovementGroup(group: MovementGroup, movement: RecMovementVi
   imports: [ReactiveFormsModule, MovementFieldsComponent],
   styles: `
     :host { display: block; }
-    .mf { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.85rem; border: 1px solid var(--color-border); border-radius: 8px; padding: 0.85rem; background: var(--color-bg); }
+    .mf { border: 1px solid var(--color-border); border-radius: 8px; padding: 0.85rem; background: var(--color-bg); }
     .mf > * { min-width: 0; }
     .wide { grid-column: 1 / -1; }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .form-error { color: var(--color-error-text); margin: 0; }
-    .hint { color: var(--color-text-secondary); font-size: 0.85rem; margin: 0; }
     .preview { display: grid; gap: 0.4rem; border: 1px solid var(--color-info-border, var(--color-border)); background: var(--color-info-bg); color: var(--color-info-text); border-radius: 8px; padding: 0.75rem; }
     .preview p, .preview ul { margin: 0; }
     .notice { border: 1px solid var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning-text); border-radius: 8px; padding: 0.6rem 0.75rem; margin: 0; }
   `,
   template: `
-    <form class="mf" [attr.aria-labelledby]="'mf-title-' + uid" [attr.aria-busy]="busy()" novalidate (submit)="$event.preventDefault(); runPreview()" (keydown.escape)="onEscape()">
+    <form class="ef-form mf" [attr.aria-labelledby]="'mf-title-' + uid" [attr.aria-busy]="busy()" novalidate (submit)="$event.preventDefault(); runPreview()" (keydown.escape)="onEscape()">
       <h3 class="wide" [attr.id]="'mf-title-' + uid" style="margin: 0">{{ title() }}</h3>
       @if (mode() === 'replace') {
-        <p class="hint wide">El movimiento original queda como «reemplazado» (no se borra) y el nuevo lo sustituye en los saldos.</p>
+        <p class="ef-meta wide">El movimiento original queda como «reemplazado» (no se borra) y el nuevo lo sustituye en los saldos.</p>
       }
       <ef-movement-fields class="wide" [group]="group" [type]="movementType()" [paymentMethods]="paymentMethods()" [participants]="participants()" [prefix]="'mf' + uid" />
       @if (mode() === 'replace') {
@@ -67,14 +64,14 @@ export function patchMovementGroup(group: MovementGroup, movement: RecMovementVi
         </label>
       }
       @if (showErrors() && validationErrors().length) {
-        <ul class="form-error wide" role="alert">
+        <ul class="ef-form-error wide" role="alert">
           @for (message of validationErrors(); track message) {
             <li>{{ message }}</li>
           }
         </ul>
       }
       @if (formError(); as message) {
-        <p class="form-error wide" role="alert">{{ message }}</p>
+        <p class="ef-form-error wide" role="alert">{{ message }}</p>
       }
       @if (staleNotice()) {
         <p class="notice wide" role="status">{{ staleNotice() }}</p>
@@ -96,7 +93,7 @@ export function patchMovementGroup(group: MovementGroup, movement: RecMovementVi
           }
         </section>
       }
-      <div class="actions wide">
+      <div class="ef-actions wide">
         <button class="button btn-info mf-preview" type="submit" [disabled]="busy()" [attr.aria-busy]="previewing() ? 'true' : null">{{ previewing() ? 'Calculando…' : 'Calcular vista previa' }}</button>
         <button class="button btn-success mf-confirm" type="button" [disabled]="!preview() || busy()" (click)="confirm()" [attr.aria-busy]="submitting() ? 'true' : null">{{ submitting() ? 'Guardando…' : confirmLabel() }}</button>
         <button class="button secondary mf-cancel" type="button" [disabled]="submitting()" (click)="cancelled.emit()">Cancelar</button>

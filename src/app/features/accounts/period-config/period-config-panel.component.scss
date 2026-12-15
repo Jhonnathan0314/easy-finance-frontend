@@ -79,29 +79,6 @@
   margin: 0.75rem 0;
 }
 
-.pc-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
-  margin: 1rem 0 0.5rem;
-
-  .field {
-    display: grid;
-    gap: 0.25rem;
-  }
-
-  input,
-  select {
-    height: 2.5rem;
-    padding: 0 0.6rem;
-    border: 1px solid var(--color-border-strong);
-    border-radius: 6px;
-    background: var(--color-bg-panel);
-    color: var(--color-text);
-  }
-}
-
 .pc-preview {
   display: grid;
   gap: 0.5rem;
@@ -154,12 +131,5 @@
   th {
     color: var(--color-text-secondary);
     font-size: 0.8rem;
-  }
-}
-
-@media (max-width: 600px) {
-  .pc-form {
-    flex-direction: column;
-    align-items: stretch;
   }
 }
