@@ -106,6 +106,13 @@ describe('PeriodSelectorComponent', () => {
     expect(root.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Selector de período');
   });
 
+  it('normalizes a legacy RETROSPECTIVE_CYCLE selection to the account cycle and keeps year and month', () => {
+    setup(selection({ periodType: 'RETROSPECTIVE_CYCLE', year: 2026, month: 11 }), { cycles: true });
+
+    expect(emitted.at(-1)).toEqual(jasmine.objectContaining({ periodType: 'FINANCIAL_CYCLE', year: 2026, month: 11 }));
+    expect(select('mode')?.value).toBe('FINANCIAL_CYCLE');
+  });
+
   it('changes the mode between calendar and cycle', () => {
     setup(selection(), { cycles: true });
     const mode = select('mode') as HTMLSelectElement;

@@ -1,7 +1,7 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { take } from 'rxjs';
+import { Subscription, take } from 'rxjs';
 
 import { PERIOD_ERROR_MESSAGES, periodErrorCode, periodErrorMessage } from '../../../core/periods/period-errors';
 import { formatDayMonth } from '../../../core/periods/period-dates';
@@ -13,8 +13,10 @@ import { MoneyPipe } from '../../../shared/format/format.pipes';
 import { DialogService } from '../../../shared/dialog/dialog.service';
 import { UniformPreviewDto } from '../../../shared/models';
 
-/** Filas que se listan antes de «y N más»: la pantalla resume y el detalle completo vive en el backend. */
-const LIST_LIMIT = 8;
+const INCONSISTENT_MESSAGE =
+  'La cuenta o el día cambiaron mientras confirmabas, así que no se aplicó nada. Vuelve a ver los efectos y confirma de nuevo.';
+
+const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Activa', PAID: 'Pagada', CANCELLED: 'Cancelada' };
 
 /** Sección «Ciclo financiero» de los ajustes de la cuenta. Un solo día de inicio para todo el historial. Solo ADMIN edita; los miembros ven. */
 @Component({
@@ -95,9 +97,10 @@ const LIST_LIMIT = 8;
                   <strong>{{ p.impactMoves.length }}</strong> cuotas de deudas se reubican en otro período:
                   {{ movesByStatus('ACTIVE') }} activas, {{ movesByStatus('PAID') }} pagadas y {{ movesByStatus('CANCELLED') }} canceladas.
                 </li>
-                @if (p.normalizedImpacts) {
+                @if (coherenceCount() > 0) {
                   <li class="pc-note">
-                    {{ p.normalizedImpacts }} de ellas están pagadas o canceladas y se reubican solo para que cada cuota quede en el ciclo que contiene su fecha de pago; sus importes y estados no cambian.
+                    {{ coherenceCount() }} de ellas ({{ coherenceByStatus() }}) estaban en un presupuesto cuyas fechas no incluían su fecha de vencimiento: se reubican para que cada cuota quede en el ciclo
+                    que contiene su vencimiento. Sus importes, pagos y estados no cambian.
                   </li>
                 }
                 @if (p.budgetsToCreate.length) {
@@ -122,46 +125,78 @@ const LIST_LIMIT = 8;
               }
 
               @if (p.budgetChanges.length) {
-                <h4>Presupuestos que cambian de fechas</h4>
-                <div class="pc-table-wrap">
-                  <table class="pc-table">
-                    <thead>
-                      <tr><th>Presupuesto</th><th>Antes</th><th>Después</th></tr>
-                    </thead>
-                    <tbody>
-                      @for (change of visibleChanges(); track change.budgetId) {
-                        <tr>
-                          <td>{{ labelText(change.year, change.month) }}</td>
-                          <td>{{ rangeText(change.fromStart, change.fromEnd) }}</td>
-                          <td>{{ rangeText(change.toStart, change.toEnd) }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-                @if (p.budgetChanges.length > limit) {
-                  <p class="pc-help">…y {{ p.budgetChanges.length - limit }} más.</p>
-                }
+                <details class="pc-detail" (toggle)="onToggle('budgets', $event)">
+                  <summary>Ver los {{ p.budgetChanges.length }} presupuestos que cambian de fechas</summary>
+                  @if (open().has('budgets')) {
+                    <div class="pc-table-wrap">
+                      <table class="pc-table">
+                        <thead>
+                          <tr><th>Presupuesto</th><th>Antes</th><th>Después</th></tr>
+                        </thead>
+                        <tbody>
+                          @for (change of p.budgetChanges; track change.budgetId) {
+                            <tr>
+                              <td>{{ labelText(change.year, change.month) }}</td>
+                              <td>{{ rangeText(change.fromStart, change.fromEnd) }}</td>
+                              <td>{{ rangeText(change.toStart, change.toEnd) }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  }
+                </details>
               }
 
-              @if (visibleExecution().length) {
-                <h4>Gasto manual de cada presupuesto con las fechas nuevas</h4>
-                <div class="pc-table-wrap">
-                  <table class="pc-table">
-                    <thead>
-                      <tr><th>Presupuesto</th><th>Antes</th><th>Después</th></tr>
-                    </thead>
-                    <tbody>
-                      @for (row of visibleExecution(); track row.year * 100 + row.month) {
-                        <tr>
-                          <td>{{ labelText(row.year, row.month) }}</td>
-                          <td>{{ row.executedBefore | money }}</td>
-                          <td>{{ row.executedAfter | money }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
+              @if (p.executionByLabel.length) {
+                <details class="pc-detail" (toggle)="onToggle('execution', $event)">
+                  <summary>Ver el gasto manual de {{ p.executionByLabel.length }} presupuestos con las fechas nuevas</summary>
+                  @if (open().has('execution')) {
+                    <div class="pc-table-wrap">
+                      <table class="pc-table">
+                        <thead>
+                          <tr><th>Presupuesto</th><th>Antes</th><th>Después</th></tr>
+                        </thead>
+                        <tbody>
+                          @for (row of p.executionByLabel; track row.year * 100 + row.month) {
+                            <tr>
+                              <td>{{ labelText(row.year, row.month) }}</td>
+                              <td>{{ row.executedBefore | money }}</td>
+                              <td>{{ row.executedAfter | money }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  }
+                </details>
+              }
+
+              @if (p.impactMoves.length) {
+                <details class="pc-detail" (toggle)="onToggle('installments', $event)">
+                  <summary>Ver las {{ p.impactMoves.length }} cuotas que se reubican</summary>
+                  @if (open().has('installments')) {
+                    <div class="pc-table-wrap">
+                      <table class="pc-table">
+                        <thead>
+                          <tr><th>Deuda</th><th>Vence</th><th>Estado</th><th>Período actual</th><th>Período nuevo</th><th>Motivo</th></tr>
+                        </thead>
+                        <tbody>
+                          @for (move of p.impactMoves; track move.impactId) {
+                            <tr>
+                              <td>#{{ move.debtId }}</td>
+                              <td>{{ move.installmentDate }}</td>
+                              <td>{{ statusText(move.status) }}</td>
+                              <td>{{ labelText(move.fromYear, move.fromMonth) }}</td>
+                              <td>{{ labelText(move.toYear, move.toMonth) }}{{ move.targetBudgetExists ? '' : ' (presupuesto nuevo)' }}</td>
+                              <td>{{ reasonText(move.reason) }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  }
+                </details>
               }
 
               @if (canEdit()) {
@@ -186,7 +221,8 @@ export class PeriodConfigPanelComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly fb = inject(NonNullableFormBuilder);
 
-  readonly limit = LIST_LIMIT;
+  /** Secciones de detalle abiertas: la tabla se pinta solo al abrir (puede tener miles de filas). */
+  readonly open = signal<ReadonlySet<string>>(new Set());
   readonly previewLoading = signal(false);
   readonly applying = signal(false);
   readonly formError = signal<string | null>(null);
@@ -204,19 +240,34 @@ export class PeriodConfigPanelComponent implements OnInit {
 
   readonly currentPeriodText = computed(() => formatPeriodLabel(this.periodStore.currentPeriod(), { alwaysRange: true }));
   readonly currentStartDay = computed(() => startDayFor(this.periodStore.labelForToday(), this.periodStore.entries()));
-  readonly visibleChanges = computed(() => (this.preview()?.budgetChanges ?? []).slice(0, LIST_LIMIT));
-  /** Solo los presupuestos donde el gasto manual cambia: lo demás no aporta a la decisión. */
-  readonly visibleExecution = computed(() =>
-    (this.preview()?.executionByLabel ?? []).filter((row) => row.executedBefore !== row.executedAfter).slice(0, LIST_LIMIT)
-  );
+  /** Cuotas cuyo presupuesto actual no contenía su fecha de vencimiento (motivo COHERENCE): pueden estar en cualquier estado. */
+  readonly coherenceMoves = computed(() => (this.preview()?.impactMoves ?? []).filter((move) => move.reason === 'COHERENCE'));
+  readonly coherenceCount = computed(() => this.coherenceMoves().length);
+  readonly coherenceByStatus = computed(() => {
+    const moves = this.coherenceMoves();
+    const count = (status: string) => moves.filter((move) => move.status === status).length;
+    return `${count('ACTIVE')} activas, ${count('PAID')} pagadas y ${count('CANCELLED')} canceladas`;
+  });
+
+  private previewRequest: Subscription | null = null;
 
   constructor() {
-    // Cambiar el día invalida la vista previa mostrada: nunca se confirma un efecto que ya no corresponde al valor del campo.
+    // Cambiar el día invalida la vista previa mostrada y cancela la consulta en vuelo: nunca se muestra ni se confirma un efecto que ya no corresponde al campo.
     this.form.controls.cycleStartDay.valueChanges.subscribe(() => {
       if (!this.applying()) {
-        this.preview.set(null);
+        this.resetPreview();
         this.formError.set(null);
       }
+    });
+
+    // Cambiar de cuenta hace lo mismo con la vista previa, el mensaje de éxito y cualquier consulta en vuelo.
+    effect(() => {
+      this.accountStore.selectedAccountId();
+      untracked(() => {
+        this.resetPreview();
+        this.formError.set(null);
+        this.successMessage.set(null);
+      });
     });
   }
 
@@ -244,39 +295,55 @@ export class PeriodConfigPanelComponent implements OnInit {
 
     this.formError.set(null);
     this.previewLoading.set(true);
-    this.periodsApi
+    this.previewRequest = this.periodsApi
       .previewUniformCycle(accountId, day)
       .pipe(take(1))
       .subscribe({
         next: (preview) => {
-          this.preview.set(preview);
           this.previewLoading.set(false);
+
+          // La respuesta solo vale si sigue siendo la que se pidió: misma cuenta, mismo día en el campo y mismo día/cuenta en el cuerpo.
+          if (this.matchesIntent(accountId, day) && preview.accountId === accountId && preview.targetDay === day) {
+            this.preview.set(preview);
+          }
         },
         error: (error: unknown) => {
-          this.preview.set(null);
           this.previewLoading.set(false);
-          this.formError.set(periodErrorMessage(periodErrorCode(error), 'No se pudieron consultar los efectos del cambio.'));
+
+          if (this.matchesIntent(accountId, day)) {
+            this.preview.set(null);
+            this.formError.set(periodErrorMessage(periodErrorCode(error), 'No se pudieron consultar los efectos del cambio.'));
+          }
         }
       });
   }
 
   discardPreview(): void {
-    this.preview.set(null);
+    this.resetPreview();
     this.formError.set(null);
   }
 
   async confirmApply(): Promise<void> {
-    const accountId = this.accountStore.selectedAccountId();
     const preview = this.preview();
+    const accountId = this.accountStore.selectedAccountId();
 
     // Un envío a la vez: el botón se deshabilita, pero el guard cubre Enter/doble clic antes de que Angular repinte.
     if (!accountId || !preview || this.applying() || preview.blockers.length > 0 || preview.alreadyApplied) {
       return;
     }
 
+    // Intención original: la cuenta, el día y la vista previa que la persona vio al pulsar «Aplicar».
+    const intent = { accountId, day: preview.targetDay, hash: preview.previewHash, preview };
+
+    if (preview.accountId !== intent.accountId || !this.matchesIntent(intent.accountId, intent.day)) {
+      this.formError.set(INCONSISTENT_MESSAGE);
+      return;
+    }
+
     this.applying.set(true);
+    this.form.disable({ emitEvent: false });
     const confirmed = await this.dialogs.confirm({
-      title: `¿Aplicar el día ${preview.targetDay} a todo el historial?`,
+      title: `¿Aplicar el día ${intent.day} a todo el historial?`,
       message:
         `Se reubicarán ${preview.budgetChanges.length} presupuestos y ${preview.impactMoves.length} cuotas de deudas. ` +
         'No cambia ningún importe ni se pierden asignaciones de ingresos. Si algo cambia en la cuenta mientras tanto, no se aplica nada y se te pedirá revisar de nuevo.',
@@ -284,38 +351,93 @@ export class PeriodConfigPanelComponent implements OnInit {
       cancelLabel: 'Volver'
     });
 
-    if (!confirmed || this.preview() !== preview) {
-      this.applying.set(false);
+    // Tras el diálogo la cuenta, el día y la vista previa deben seguir siendo los de la intención original; si no, no se envía nada.
+    if (!confirmed) {
+      this.finishApplying();
+      return;
+    }
+
+    if (this.preview() !== intent.preview || !this.matchesIntent(intent.accountId, intent.day)) {
+      this.finishApplying();
+      this.formError.set(INCONSISTENT_MESSAGE);
       return;
     }
 
     this.formError.set(null);
     this.periodStore
-      .applyUniformCycle(accountId, { cycleStartDay: preview.targetDay, previewHash: preview.previewHash })
+      .applyUniformCycle(intent.accountId, { cycleStartDay: intent.day, previewHash: intent.hash })
       .pipe(take(1))
       .subscribe({
         next: () => {
-          this.applying.set(false);
-          this.preview.set(null);
-          this.successMessage.set(
-            preview.targetDay === 1
-              ? 'Listo: la cuenta volvió al mes calendario en todo el historial.'
-              : `Listo: la cuenta usa el ciclo desde el día ${preview.targetDay} en todo el historial.`
-          );
+          this.finishApplying();
+
+          // Si mientras tanto se cambió de cuenta, el resultado pertenece a otra pantalla: no se muestra aquí.
+          if (this.accountStore.selectedAccountId() === intent.accountId) {
+            this.resetPreview();
+            this.successMessage.set(
+              intent.day === 1
+                ? 'Listo: la cuenta volvió al mes calendario en todo el historial.'
+                : `Listo: la cuenta usa el ciclo desde el día ${intent.day} en todo el historial.`
+            );
+          }
         },
         error: (error: unknown) => {
-          this.applying.set(false);
+          this.finishApplying();
+
+          if (this.accountStore.selectedAccountId() !== intent.accountId) {
+            return;
+          }
+
           const code = periodErrorCode(error);
 
           if (code === 'PERIOD_PREVIEW_STALE' || code === 'PERIOD_UNIFORM_BLOCKED') {
             // La vista previa ya no es válida: se vuelve a consultar sola para que el usuario vea el estado actual y decida.
-            this.preview.set(null);
+            this.resetPreview();
             this.loadPreview();
           }
 
           this.formError.set(periodErrorMessage(code, 'No se pudo aplicar el ciclo financiero. No se modificó nada: puedes volver a intentarlo.'));
         }
       });
+  }
+
+  onToggle(section: string, event: Event): void {
+    const isOpen = (event.target as HTMLDetailsElement).open;
+    this.open.update((current) => {
+      const next = new Set(current);
+      if (isOpen) {
+        next.add(section);
+      } else {
+        next.delete(section);
+      }
+      return next;
+    });
+  }
+
+  statusText(status: string): string {
+    return STATUS_LABELS[status] ?? status;
+  }
+
+  reasonText(reason: string): string {
+    return reason === 'COHERENCE' ? 'Su vencimiento no cabía en su presupuesto' : 'Nuevo ciclo';
+  }
+
+  /** ¿Siguen siendo los de la intención la cuenta seleccionada y el día del campo? */
+  private matchesIntent(accountId: number, day: number): boolean {
+    return this.accountStore.selectedAccountId() === accountId && this.form.getRawValue().cycleStartDay === day;
+  }
+
+  private resetPreview(): void {
+    this.previewRequest?.unsubscribe();
+    this.previewRequest = null;
+    this.previewLoading.set(false);
+    this.preview.set(null);
+    this.open.set(new Set());
+  }
+
+  private finishApplying(): void {
+    this.applying.set(false);
+    this.form.enable({ emitEvent: false });
   }
 
   movesByStatus(status: string): number {

@@ -14,6 +14,8 @@ describe('PeriodConfigPanelComponent (ciclo uniforme)', () => {
   let component: PeriodConfigPanelComponent;
   let answer: boolean;
   let asked: number;
+  let onAsk: (() => void) | null;
+  let selectedAccountId: ReturnType<typeof signal<number>>;
 
   const preview = (overrides: object = {}) => ({
     accountId: 1,
@@ -45,6 +47,8 @@ describe('PeriodConfigPanelComponent (ciclo uniforme)', () => {
     jasmine.clock().mockDate(new Date(2026, 11, 10, 12, 0, 0));
     answer = true;
     asked = 0;
+    onAsk = null;
+    selectedAccountId = signal(1);
     TestBed.configureTestingModule({
       imports: [PeriodConfigPanelComponent],
       providers: [
@@ -52,9 +56,9 @@ describe('PeriodConfigPanelComponent (ciclo uniforme)', () => {
         provideHttpClientTesting(),
         {
           provide: AccountStore,
-          useValue: { selectedAccountId: signal(1), selectedAccount: signal({ id: 1, name: 'Casa', status: 'ACTIVE', currentUserRole: role }) }
+          useValue: { selectedAccountId, selectedAccount: signal({ id: 1, name: 'Casa', status: 'ACTIVE', currentUserRole: role }) }
         },
-        { provide: DialogService, useValue: { confirm: () => { asked += 1; return Promise.resolve(answer); } } }
+        { provide: DialogService, useValue: { confirm: () => { asked += 1; onAsk?.(); return Promise.resolve(answer); } } }
       ]
     });
     httpTesting = TestBed.inject(HttpTestingController);
@@ -109,15 +113,62 @@ describe('PeriodConfigPanelComponent (ciclo uniforme)', () => {
     expect(content).toContain('1 presupuestos cambian de fechas');
     expect(content).toContain('3 cuotas de deudas se reubican');
     expect(content).toContain('1 activas, 1 pagadas y 1 canceladas');
-    expect(content).toContain('2 de ellas están pagadas o canceladas');
+    expect(content).toContain('2 de ellas (0 activas, 1 pagadas y 1 canceladas)');
+    expect(content).toContain('fecha de vencimiento');
+    expect(content).not.toContain('fecha de pago');
     expect(content).toContain('2027-06');
     expect(content).toContain('4 ingresos con período asignado a mano se conservan');
     expect(content).toContain('6 ocurrencias futuras');
-    expect(content).toContain('Diciembre 2026');
-    expect(content).toContain('1 dic – 31 dic'.replace('1 dic – 31 dic', '1 dic'));
-    // only the budgets whose manual execution changes are listed
-    const executionRows = root().querySelectorAll('.pc-table')[1].querySelectorAll('tbody tr');
-    expect(executionRows.length).toBe(1);
+    // el detalle completo está en secciones expandibles, cerradas por defecto y sin tablas pintadas
+    expect(content).toContain('Ver los 1 presupuestos que cambian de fechas');
+    expect(content).toContain('Ver el gasto manual de 2 presupuestos');
+    expect(content).toContain('Ver las 3 cuotas que se reubican');
+    expect(root().querySelectorAll('.pc-table').length).toBe(0);
+  });
+
+  function open(index: number): void {
+    const detail = root().querySelectorAll('details.pc-detail')[index] as HTMLDetailsElement;
+    detail.open = true;
+    detail.dispatchEvent(new Event('toggle'));
+    fixture.detectChanges();
+  }
+
+  it('shows the complete detail from the existing response when a section is expanded (no new requests)', () => {
+    setup('ACCOUNT_ADMIN');
+    showPreview();
+
+    open(0);
+    open(1);
+    open(2);
+
+    const tables = root().querySelectorAll('.pc-table');
+    expect(tables.length).toBe(3);
+    expect(tables[0].querySelectorAll('tbody tr').length).toBe(1);
+    expect(tables[1].querySelectorAll('tbody tr').length).toBe(2); // todas las filas, también las que no cambian
+    expect(tables[2].querySelectorAll('tbody tr').length).toBe(3);
+    expect(tables[2].textContent).toContain('Vence');
+    expect(tables[2].textContent).toContain('2026-12-20');
+    expect(tables[2].textContent).toContain('Pagada');
+    expect(tables[2].textContent).toContain('Cancelada');
+    httpTesting.verify(); // sin peticiones nuevas
+  });
+
+  it('does not assume that normalized installments are paid or cancelled: counts them by their real status', () => {
+    setup('ACCOUNT_ADMIN');
+    const body = preview();
+    body.impactMoves = [
+      { ...body.impactMoves[0], impactId: 11, status: 'ACTIVE', reason: 'COHERENCE' },
+      { ...body.impactMoves[1], impactId: 12, status: 'PAID', reason: 'COHERENCE' },
+      { ...body.impactMoves[2], impactId: 13, status: 'ACTIVE', reason: 'REANCHORED' }
+    ];
+    showPreview(15, body);
+
+    expect(text()).toContain('2 de ellas (1 activas, 1 pagadas y 0 canceladas)');
+    expect(text()).not.toContain('están pagadas o canceladas');
+
+    body.impactMoves = body.impactMoves.map((move) => ({ ...move, reason: 'REANCHORED' }));
+    showPreview(15, body);
+    expect(root().querySelector('.pc-note')).toBeNull();
   });
 
   it('rejects an invalid day locally without calling the API', () => {
@@ -251,5 +302,110 @@ describe('PeriodConfigPanelComponent (ciclo uniforme)', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('No tienes permiso');
+  });
+
+  it('cancels the request and discards the response when the day changes while the preview is loading', () => {
+    setup('ACCOUNT_ADMIN');
+    component.form.setValue({ cycleStartDay: 15 });
+    component.loadPreview();
+    const request = httpTesting.expectOne(`${base}/period-config/preview?day=15`);
+
+    component.form.setValue({ cycleStartDay: 25 });
+    fixture.detectChanges();
+
+    expect(request.cancelled).toBeTrue();
+    expect(component.previewLoading()).toBeFalse();
+    expect(component.preview()).toBeNull();
+  });
+
+  it('discards a response that does not belong to the requested day or account (defensive)', () => {
+    setup('ACCOUNT_ADMIN');
+    component.form.setValue({ cycleStartDay: 15 });
+    component.loadPreview();
+    httpTesting.expectOne(`${base}/period-config/preview?day=15`).flush(preview({ targetDay: 25 }));
+    expect(component.preview()).toBeNull();
+
+    component.loadPreview();
+    httpTesting.expectOne(`${base}/period-config/preview?day=15`).flush(preview({ accountId: 2 }));
+    expect(component.preview()).toBeNull();
+  });
+
+  it('cancels the request and clears the screen when the account changes during the query and when a preview is shown', () => {
+    setup('ACCOUNT_ADMIN');
+    component.form.setValue({ cycleStartDay: 15 });
+    component.loadPreview();
+    const request = httpTesting.expectOne(`${base}/period-config/preview?day=15`);
+
+    selectedAccountId.set(2);
+    fixture.detectChanges();
+    expect(request.cancelled).toBeTrue();
+    expect(component.preview()).toBeNull();
+
+    selectedAccountId.set(1);
+    fixture.detectChanges();
+    showPreview();
+    expect(component.preview()).not.toBeNull();
+    selectedAccountId.set(2);
+    fixture.detectChanges();
+    expect(component.preview()).toBeNull();
+    expect(root().querySelector('.pc-confirm')).toBeNull();
+  });
+
+  it('blocks the submission if the account changes while the confirmation dialog is open', async () => {
+    setup('ACCOUNT_ADMIN');
+    showPreview();
+    onAsk = () => selectedAccountId.set(2);
+
+    await component.confirmApply();
+    fixture.detectChanges();
+
+    httpTesting.expectNone(`${base}/period-config`);
+    httpTesting.expectNone('http://localhost:8080/api/v1/accounts/2/period-config');
+    expect(component.applying()).toBeFalse();
+    expect(component.preview()).toBeNull();
+  });
+
+  it('blocks the submission if the day in the field changes while the dialog is open, and says why', async () => {
+    setup('ACCOUNT_ADMIN');
+    showPreview();
+    onAsk = () => component.form.controls.cycleStartDay.setValue(25);
+
+    await component.confirmApply();
+    fixture.detectChanges();
+
+    httpTesting.expectNone(`${base}/period-config`);
+    expect(text()).toContain('cambiaron mientras confirmabas, así que no se aplicó nada');
+    expect(component.applying()).toBeFalse();
+    expect(component.form.enabled).toBeTrue();
+  });
+
+  it('blocks the submission if the preview shown is replaced while the dialog is open', async () => {
+    setup('ACCOUNT_ADMIN');
+    showPreview();
+    onAsk = () => component.preview.set({ ...preview(), previewHash: 'otra' } as never);
+
+    await component.confirmApply();
+    fixture.detectChanges();
+
+    httpTesting.expectNone(`${base}/period-config`);
+    expect(text()).toContain('cambiaron mientras confirmabas');
+  });
+
+  it('keeps the day field locked while applying and sends exactly the intent of the preview', async () => {
+    setup('ACCOUNT_ADMIN');
+    showPreview();
+    let lockedDuringDialog = false;
+    onAsk = () => (lockedDuringDialog = component.form.disabled);
+
+    const done = component.confirmApply();
+    await flushMicrotasks();
+    const put = httpTesting.expectOne(`${base}/period-config`);
+    expect(put.request.body).toEqual({ cycleStartDay: 15, previewHash: 'hash-1' });
+    put.flush({});
+    httpTesting.expectOne(`${base}/period-config`).flush({ accountId: 1, configs: [] });
+    await done;
+
+    expect(lockedDuringDialog).toBeTrue();
+    expect(component.form.enabled).toBeTrue();
   });
 });

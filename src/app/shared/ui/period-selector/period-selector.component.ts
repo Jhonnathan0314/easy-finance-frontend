@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, untracked } from '@angular/core';
 
 import { PeriodSelection, PeriodType } from '../../models';
 import { MONTH_OPTIONS } from '../../../core/periods/period-dates';
@@ -120,6 +120,15 @@ export class PeriodSelectorComponent {
 
     return this.allowedModes().filter((mode) => mode !== 'FINANCIAL_CYCLE' || usesCycles || current === mode);
   });
+
+  constructor() {
+    // «Retrospectivo» se retiró: una selección heredada (preferencia guardada o llamador antiguo) se lee como el ciclo de la cuenta.
+    effect(() => {
+      if (this.selection().periodType === 'RETROSPECTIVE_CYCLE') {
+        untracked(() => this.selection.update((current) => ({ ...current, periodType: 'FINANCIAL_CYCLE' })));
+      }
+    });
+  }
 
   readonly yearOptions = computed(() => {
     const base = this.periodStore.labelForToday().year;
