@@ -15,6 +15,7 @@ import {
   UpdateIncomeRequest
 } from '../../shared/models';
 import { FeatureFilterStorageService } from '../filters/feature-filter-storage.service';
+import { GlobalErrorStore } from '../state/global-error.store';
 import { IncomeApiService } from './income-api.service';
 
 export interface IncomeFilters {
@@ -64,6 +65,7 @@ const INCOME_STATUSES: IncomeStatus[] = ['ACTIVE', 'CANCELLED'];
 export class IncomeStore {
   private readonly incomeApi = inject(IncomeApiService);
   private readonly filterStorage = inject(FeatureFilterStorageService);
+  private readonly globalError = inject(GlobalErrorStore);
   private readonly currentAccountId = signal<number | null>(null);
 
   readonly incomes = signal<IncomeResponseDto[]>([]);
@@ -133,7 +135,7 @@ export class IncomeStore {
 
   /** Cambia el período de un ingreso (AUTO limpia) y refresca el listado. */
   assignPeriod(accountId: number, incomeId: number, financialPeriod: FinancialPeriodInput): Observable<IncomeResponseDto[]> {
-    return this.saveAndRefresh(accountId, this.incomeApi.updateIncomePeriod(accountId, incomeId, financialPeriod));
+    return this.saveAndRefresh(accountId, this.incomeApi.updateIncomePeriod(accountId, incomeId, financialPeriod), true);
   }
 
   /** Asignación masiva: devuelve el resumen del backend tras refrescar el listado. */
@@ -144,7 +146,7 @@ export class IncomeStore {
 
     return this.incomeApi.assignPeriods(accountId, incomeIds, financialPeriod).pipe(
       switchMap((result) => this.loadIncomes(accountId).pipe(map(() => result))),
-      catchError((error: unknown) => this.handleError(error)),
+      catchError((error: unknown) => this.handleError(error, true)),
       finalize(() => this.isSaving.set(false))
     );
   }
@@ -197,14 +199,14 @@ export class IncomeStore {
     this.error.set(null);
   }
 
-  private saveAndRefresh(accountId: number, request$: Observable<unknown>): Observable<IncomeResponseDto[]> {
+  private saveAndRefresh(accountId: number, request$: Observable<unknown>, periodPanelError = false): Observable<IncomeResponseDto[]> {
     this.ensureAccount(accountId);
     this.isSaving.set(true);
     this.error.set(null);
 
     return request$.pipe(
       switchMap(() => this.loadIncomes(accountId)),
-      catchError((error: unknown) => this.handleError(error)),
+      catchError((error: unknown) => this.handleError(error, periodPanelError)),
       finalize(() => this.isSaving.set(false))
     );
   }
@@ -222,8 +224,12 @@ export class IncomeStore {
     this.error.set(null);
   }
 
-  private handleError(error: unknown): Observable<never> {
+  /** `shownInPanel`: el panel de período ya muestra el mensaje; se retira el aviso global duplicado (solo para esas operaciones). */
+  private handleError(error: unknown, shownInPanel = false): Observable<never> {
     this.error.set(toApiError(error));
+    if (shownInPanel) {
+      this.globalError.clear();
+    }
     return throwError(() => error);
   }
 }

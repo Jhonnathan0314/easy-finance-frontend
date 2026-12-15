@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
 import { IncomeResponseDto } from '../../shared/models';
+import { GlobalErrorStore } from '../state/global-error.store';
 import { IncomeApiService } from './income-api.service';
 import { IncomeStore } from './income.store';
 
@@ -249,6 +250,28 @@ describe('IncomeStore', () => {
       error: () => {
         expect(store.error()?.code).toBe('INCOME_UPDATE_NOT_ALLOWED');
         done();
+      }
+    });
+  });
+
+  it('period operations keep their error in the panel only (no duplicate global banner); other operations keep the global one', (done) => {
+    const global = TestBed.inject(GlobalErrorStore);
+    const apiError = { error: { code: 'INCOME_PERIOD_INVALID', message: 'bad', status: 422 } };
+    global.set({ code: 'INCOME_PERIOD_INVALID', message: 'bad', status: 422 } as never);
+    service.updateIncomePeriod.and.returnValue(throwError(() => apiError));
+    store.assignPeriod(10, 1, { mode: 'AUTO' }).subscribe({
+      error: () => {
+        expect(store.error()?.code).toBe('INCOME_PERIOD_INVALID');
+        expect(global.error()).toBeNull();
+
+        global.set({ code: 'X', message: 'x', status: 500 } as never);
+        service.updateIncome.and.returnValue(throwError(() => apiError));
+        store.updateIncome(10, 1, { categoryId: 2, description: 'a', amount: 1, incomeDate: '2026-05-12' }).subscribe({
+          error: () => {
+            expect(global.error()).not.toBeNull();
+            done();
+          }
+        });
       }
     });
   });
