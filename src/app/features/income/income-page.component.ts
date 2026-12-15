@@ -957,6 +957,7 @@ export class IncomePageComponent implements OnInit {
       INCOME_CATEGORY_INVALID_TYPE: COMMON_ERROR_TEXT.INCOME_CATEGORY_INVALID_TYPE,
       INCOME_AMOUNT_INVALID: COMMON_ERROR_TEXT.INCOME_AMOUNT_INVALID,
       INCOME_NOT_ACTIVE: 'El ingreso no está activo; solo se puede cambiar el período de ingresos activos.',
+      INCOME_ALREADY_CANCELLED: 'El ingreso está cancelado; solo se puede cambiar el período de ingresos activos.',
       INCOME_PERIOD_INVALID: 'El período elegido no es válido. Elige otro e inténtalo de nuevo.',
       INCOME_PERIOD_BATCH_TOO_LARGE: `Puedes asignar período a un máximo de ${MAX_PERIOD_BATCH} ingresos a la vez.`,
       INCOME_DUPLICATE_NOT_ALLOWED: 'No se puede duplicar un ingreso cancelado.',
