@@ -191,6 +191,83 @@ describe('PeriodStore', () => {
     expect(store.unresolvedApplies()).toEqual({});
   });
 
+  describe('una operación de aplicación por cuenta', () => {
+    const req = { cycleStartDay: 15, previewHash: 'h' };
+    const other = { cycleStartDay: 20, previewHash: 'h2' };
+    const url = (id: number) => `http://localhost:8080/api/v1/accounts/${id}/period-config`;
+    const codeOf = (error: unknown) => (error as { error?: { code?: string } }).error?.code;
+
+    it('registers the PUT as in flight from its start and rejects another application for that account without sending it', () => {
+      store.applyUniformCycle(1, req).subscribe();
+      const put = httpTesting.expectOne(url(1));
+      expect(store.applyOperations()[1]?.status).toBe('IN_FLIGHT');
+      expect(store.unresolvedApplies()).toEqual({});
+
+      let failure: unknown;
+      store.applyUniformCycle(1, other).subscribe({ error: (e) => (failure = e) });
+      store.applyUniformCycle(1, req).subscribe({ error: () => undefined });
+      httpTesting.expectNone(url(1));
+      expect(codeOf(failure)).toBe('PERIOD_APPLY_PENDING');
+      expect(store.applyOperations()[1]?.status).toBe('IN_FLIGHT'); // el rechazo no toca la operación en vuelo
+
+      put.flush({});
+      httpTesting.expectOne(url(1)).flush(configResponse);
+      expect(store.applyOperations()).toEqual({});
+    });
+
+    it('another account is independent of the one in flight', () => {
+      store.applyUniformCycle(1, req).subscribe();
+      httpTesting.expectOne(url(1));
+      store.applyUniformCycle(2, req).subscribe();
+      httpTesting.expectOne(url(2));
+      expect(Object.keys(store.applyOperations())).toEqual(['1', '2']);
+    });
+
+    it('after an uncertain result only the same request may be retried; a different one is rejected until it resolves', () => {
+      store.applyUniformCycle(1, req).subscribe({ error: () => undefined });
+      httpTesting.expectOne(url(1)).error(new ProgressEvent('error'));
+      expect(store.unresolvedApplies()).toEqual({ 1: req });
+
+      let failure: unknown;
+      store.applyUniformCycle(1, other).subscribe({ error: (e) => (failure = e) });
+      httpTesting.expectNone(url(1));
+      expect(codeOf(failure)).toBe('PERIOD_APPLY_PENDING');
+      expect(store.unresolvedApplies()).toEqual({ 1: req }); // el rechazo no borra la operación incierta
+
+      store.applyUniformCycle(1, req).subscribe({ error: () => undefined });
+      expect(store.applyOperations()[1]?.status).toBe('IN_FLIGHT');
+      httpTesting.expectOne(url(1)).flush({ code: 'PERIOD_PREVIEW_STALE' }, { status: 409, statusText: 'Conflict' });
+      expect(store.applyOperations()).toEqual({}); // rechazo definitivo: resuelta
+    });
+
+    it('the teardown of a finished operation cannot modify the record of the retry started from its own error callback (per-operation id)', () => {
+      let retry: ReturnType<typeof store.applyUniformCycle> | null = null;
+      store.applyUniformCycle(1, req).subscribe({
+        error: () => {
+          // el reintento nace dentro del error de la operación 1, antes de que ésta termine su limpieza
+          retry = store.applyUniformCycle(1, req);
+          retry.subscribe({ error: () => undefined });
+        }
+      });
+      httpTesting.expectOne(url(1)).error(new ProgressEvent('error'));
+
+      expect(retry).not.toBeNull();
+      expect(store.applyOperations()[1]?.status).toBe('IN_FLIGHT');
+      httpTesting.expectOne(url(1)).flush({});
+      httpTesting.expectOne(url(1)).flush(configResponse);
+      expect(store.applyOperations()).toEqual({});
+    });
+
+    it('cancelling the subscription while in flight leaves the outcome uncertain, never forgotten', () => {
+      const subscription = store.applyUniformCycle(1, req).subscribe();
+      httpTesting.expectOne(url(1));
+      subscription.unsubscribe();
+
+      expect(store.applyOperations()[1]?.status).toBe('UNCERTAIN');
+      expect(store.unresolvedApplies()).toEqual({ 1: req });
+    });
+  });
+
   it('the reload of account A does not overwrite the state once the store moved to account B', () => {
     store.ensureLoaded(1).subscribe();
     httpTesting.expectOne(`${base}/period-config`).flush(configResponse);

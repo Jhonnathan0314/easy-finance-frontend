@@ -1,5 +1,5 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, defer, map, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, defer, finalize, map, of, switchMap, tap, throwError } from 'rxjs';
 
 import {
   ApiErrorResponse,
@@ -27,6 +27,16 @@ import {
 } from './period-resolver';
 import { isDefinitiveRejection } from './period-errors';
 import { PeriodsApiService } from './periods-api.service';
+
+export interface ApplyOperation {
+  id: number;
+  request: ApplyUniformCycleRequest;
+  status: 'IN_FLIGHT' | 'UNCERTAIN';
+}
+
+function sameRequest(a: ApplyUniformCycleRequest, b: ApplyUniformCycleRequest): boolean {
+  return a.cycleStartDay === b.cycleStartDay && a.previewHash === b.previewHash;
+}
 
 export interface PeriodConfigState {
   accountId: number;
@@ -151,25 +161,61 @@ export class PeriodStore {
    * falla, devuelve `reloaded: false` (el cambio ya está hecho; no se trata como modo calendario).
    */
   applyUniformCycle(accountId: number, request: ApplyUniformCycleRequest): Observable<{ reloaded: boolean }> {
-    return this.api().applyUniformCycle(accountId, request).pipe(
-      // Un PUT con resultado incierto queda registrado por cuenta, fuera del componente: sobrevive a cambiar de cuenta o de pantalla
-      // y bloquea otra intención hasta resolverse (éxito o rechazo definitivo) con la misma solicitud y la misma Idempotency-Key.
-      tap({
-        next: () => this.setUnresolved(accountId, null),
-        error: (error: unknown) => this.setUnresolved(accountId, isDefinitiveRejection(error) ? null : request)
-      }),
-      switchMap(() => this.refreshConfig(accountId).pipe(map((reloaded) => ({ reloaded }))))
-    );
+    return defer(() => {
+      const existing = this.applyOperations()[accountId];
+
+      // Una sola aplicación por cuenta: no se envía otra mientras hay una en vuelo o sin resolver, salvo reintentar la misma solicitud
+      // (misma Idempotency-Key) cuando su resultado es incierto.
+      if (existing && (existing.status === 'IN_FLIGHT' || !sameRequest(existing.request, request))) {
+        return throwError(() => ({ status: 409, error: { code: 'PERIOD_APPLY_PENDING' } }));
+      }
+
+      const id = ++this.operationSeq;
+      this.setOperation(accountId, { id, request, status: 'IN_FLIGHT' });
+
+      return this.api().applyUniformCycle(accountId, request).pipe(
+        // Cada respuesta solo modifica el registro de SU operación (por id). Sin respuesta confiable queda INCIERTA; con éxito o
+        // rechazo definitivo se resuelve. Si el llamador cancela la suscripción en vuelo, el resultado también es incierto.
+        tap({
+          next: () => this.settleOperation(accountId, id, null),
+          error: (error: unknown) => this.settleOperation(accountId, id, isDefinitiveRejection(error) ? null : 'UNCERTAIN')
+        }),
+        finalize(() => this.settleOperation(accountId, id, 'UNCERTAIN', true)),
+        switchMap(() => this.refreshConfig(accountId).pipe(map((reloaded) => ({ reloaded }))))
+      );
+    });
   }
 
-  /** Solicitudes de aplicación cuyo resultado se desconoce (posiblemente confirmadas), por cuenta. */
-  readonly unresolvedApplies = signal<Readonly<Record<number, ApplyUniformCycleRequest>>>({});
+  /** Operaciones de aplicación por cuenta: en vuelo o con resultado incierto (posiblemente confirmadas). */
+  readonly applyOperations = signal<Readonly<Record<number, ApplyOperation>>>({});
 
-  private setUnresolved(accountId: number, request: ApplyUniformCycleRequest | null): void {
-    this.unresolvedApplies.update((current) => {
+  /** Solicitudes con resultado incierto, por cuenta. */
+  readonly unresolvedApplies = computed<Readonly<Record<number, ApplyUniformCycleRequest>>>(() =>
+    Object.fromEntries(
+      Object.entries(this.applyOperations())
+        .filter(([, operation]) => operation.status === 'UNCERTAIN')
+        .map(([accountId, operation]) => [accountId, operation.request])
+    )
+  );
+
+  private operationSeq = 0;
+
+  private setOperation(accountId: number, operation: ApplyOperation | null): void {
+    this.applyOperations.update((current) => {
       const { [accountId]: _previous, ...rest } = current;
-      return request ? { ...rest, [accountId]: request } : rest;
+      return operation ? { ...rest, [accountId]: operation } : rest;
     });
+  }
+
+  /** Cierra la operación `id` (null = resuelta; 'UNCERTAIN' = sin resultado confiable). Si ya no es la vigente o ya terminó, no hace nada. */
+  private settleOperation(accountId: number, id: number, outcome: 'UNCERTAIN' | null, onlyIfInFlight = false): void {
+    const current = this.applyOperations()[accountId];
+
+    if (!current || current.id !== id || (onlyIfInFlight && current.status !== 'IN_FLIGHT')) {
+      return;
+    }
+
+    this.setOperation(accountId, outcome ? { ...current, status: outcome } : null);
   }
 
   /**
@@ -192,7 +238,7 @@ export class PeriodStore {
   }
 
   clear(): void {
-    this.unresolvedApplies.set({});
+    this.applyOperations.set({});
     this.state.set(null);
     this.remoteCache.clear();
     this.error.set(null);

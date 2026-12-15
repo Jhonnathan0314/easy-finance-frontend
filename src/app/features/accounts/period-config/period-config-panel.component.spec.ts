@@ -704,4 +704,82 @@ describe('PeriodConfigPanelComponent (ciclo uniforme)', () => {
       expect(component.applying()).toBeFalse();
     });
   });
+
+  describe('cierre de F3-R04/R05: generación tras el diálogo, refresco y operación por cuenta', () => {
+    const applied = { accountId: 1, mode: 'FINANCIAL_CYCLE', configs: [{ cycleStartDay: 15, effectiveYear: 2000, effectiveMonth: 1 }] };
+    const roundTrip = () => {
+      selectedAccountId.set(2);
+      fixture.detectChanges();
+      selectedAccountId.set(1);
+      fixture.detectChanges();
+    };
+
+    it('a dialog cancelled after A → B → A does not unlock the form of the new visit operation', async () => {
+      setup('ACCOUNT_ADMIN');
+      showPreview();
+      answer = false;
+      onAsk = () => {
+        roundTrip();
+        // la visita nueva tiene su propia operación en curso
+        component.applying.set(true);
+        component.form.disable({ emitEvent: false });
+      };
+
+      await component.confirmApply();
+
+      expect(component.applying()).toBeTrue();
+      expect(component.form.disabled).toBeTrue();
+    });
+
+    it('a dialog confirmed after A → B → A touches no signal, shows no error and sends nothing', async () => {
+      setup('ACCOUNT_ADMIN');
+      showPreview();
+      onAsk = () => {
+        roundTrip();
+        component.applying.set(true);
+        component.form.disable({ emitEvent: false });
+      };
+
+      await component.confirmApply();
+
+      httpTesting.expectNone(`${base}/period-config`);
+      expect(component.applying()).toBeTrue();
+      expect(component.form.disabled).toBeTrue();
+      expect(component.formError()).toBeNull();
+    });
+
+    it('a late result of refreshAfterApply from the previous visit does not change reloadFailed of the new one', () => {
+      setup('ACCOUNT_ADMIN');
+      component.reloadFailed.set(true);
+      component.refreshAfterApply();
+      const request = httpTesting.expectOne(`${base}/period-config`);
+      roundTrip();
+      component.reloadFailed.set(true); // aviso propio de la visita nueva
+
+      request.flush(applied);
+
+      expect(component.reloadFailed()).toBeTrue();
+    });
+
+    it('while a PUT of the account is in flight (even from a previous visit) no other application can be sent for it', async () => {
+      setup('ACCOUNT_ADMIN');
+      showPreview();
+      const first = component.confirmApply();
+      await flushMicrotasks();
+      const put = httpTesting.expectOne(`${base}/period-config`);
+      roundTrip();
+      expect(component.inFlight()).toBeTrue();
+
+      showPreview(25, preview({ targetDay: 25, previewHash: 'h25' }));
+      await component.confirmApply();
+      const apply = Array.from(root().querySelectorAll('.pc-confirm button')).find((b) => b.textContent?.includes('Aplicar el día')) as HTMLButtonElement;
+      expect(apply.disabled).toBeTrue();
+      httpTesting.expectNone(`${base}/period-config`);
+
+      put.flush({});
+      httpTesting.expectOne(`${base}/period-config`).flush(applied);
+      await first;
+      expect(component.inFlight()).toBeFalse();
+    });
+  });
 });

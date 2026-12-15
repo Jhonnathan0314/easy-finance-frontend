@@ -223,7 +223,7 @@ const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Activa', PAID: 'Pagada'
 
               @if (canEdit()) {
                 <div class="pc-confirm">
-                  <button class="button btn-success" type="button" (click)="confirmApply()" [disabled]="applying() || uncertain() !== null || p.blockers.length > 0">
+                  <button class="button btn-success" type="button" (click)="confirmApply()" [disabled]="applying() || inFlight() || uncertain() !== null || p.blockers.length > 0">
                     {{ applying() ? 'Aplicando...' : 'Aplicar el día ' + p.targetDay }}
                   </button>
                   <button class="button secondary" type="button" (click)="discardPreview()" [disabled]="applying()">Descartar</button>
@@ -254,6 +254,12 @@ export class PeriodConfigPanelComponent implements OnInit {
    * Intención de la cuenta seleccionada cuyo PUT terminó sin respuesta confiable (pudo haberse aplicado). Vive en el store por cuenta:
    * no se pierde al cambiar de cuenta, de día o de pantalla, y no hay forma de descartarla: se resuelve reintentando con la misma clave.
    */
+  /** ¿Hay un PUT de esta cuenta en vuelo (también el de una visita anterior)? Bloquea otra aplicación hasta su respuesta. */
+  readonly inFlight = computed(() => {
+    const accountId = this.accountStore.selectedAccountId();
+    return accountId !== null && this.periodStore.applyOperations()[accountId]?.status === 'IN_FLIGHT';
+  });
+
   readonly uncertain = computed<Intent | null>(() => {
     const accountId = this.accountStore.selectedAccountId();
     const request = accountId ? this.periodStore.unresolvedApplies()[accountId] : undefined;
@@ -368,7 +374,7 @@ export class PeriodConfigPanelComponent implements OnInit {
     const accountId = this.accountStore.selectedAccountId();
 
     // Un envío a la vez: el botón se deshabilita, pero el guard cubre Enter/doble clic antes de que Angular repinte.
-    if (!accountId || !preview || this.applying() || this.uncertain() || preview.blockers.length > 0 || preview.alreadyApplied) {
+    if (!accountId || !preview || this.applying() || this.inFlight() || this.uncertain() || preview.blockers.length > 0 || preview.alreadyApplied) {
       return;
     }
 
@@ -392,13 +398,19 @@ export class PeriodConfigPanelComponent implements OnInit {
       cancelLabel: 'Volver'
     });
 
-    // Tras el diálogo la cuenta, el día y la vista previa deben seguir siendo los de la intención original; si no, no se envía nada.
+    // Lo primero tras el diálogo: ¿sigue siendo la misma visita? Si no, esta operación ya no es de la pantalla actual y no toca ninguna
+    // señal ni desbloquea el formulario (que puede pertenecer a otra operación).
+    if (generation !== this.generation) {
+      return;
+    }
+
+    // Después, la cuenta, el día y la vista previa deben seguir siendo los de la intención original; si no, no se envía nada.
     if (!confirmed) {
       this.finishApplying();
       return;
     }
 
-    if (generation !== this.generation || this.preview() !== preview || !this.matchesIntent(intent.accountId, intent.day)) {
+    if (this.preview() !== preview || !this.matchesIntent(intent.accountId, intent.day)) {
       this.finishApplying();
       this.formError.set(INCONSISTENT_MESSAGE);
       return;
@@ -411,7 +423,7 @@ export class PeriodConfigPanelComponent implements OnInit {
   retryUncertain(): void {
     const intent = this.uncertain();
 
-    if (!intent || this.applying()) {
+    if (!intent || this.applying() || this.inFlight()) {
       return;
     }
 
@@ -423,10 +435,11 @@ export class PeriodConfigPanelComponent implements OnInit {
   /** Reintenta solo la recarga de la configuración, cuando el cambio ya se aplicó pero la pantalla no pudo actualizarse. */
   refreshAfterApply(): void {
     const accountId = this.accountStore.selectedAccountId();
+    const generation = this.generation;
 
     if (accountId) {
       this.periodStore.refreshConfig(accountId).pipe(take(1)).subscribe((ok) => {
-        if (this.accountStore.selectedAccountId() === accountId) {
+        if (generation === this.generation && this.accountStore.selectedAccountId() === accountId) {
           this.reloadFailed.set(!ok);
         }
       });

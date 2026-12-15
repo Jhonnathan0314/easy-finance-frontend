@@ -13,6 +13,7 @@ export const PERIOD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   BUDGET_PERIOD_CLOSED: 'Hay presupuestos cerrados o archivados que cambiarían de ventana: reábrelos o restáuralos antes de continuar.',
   UNIFORM_DEBT_IMPACTS_INCONSISTENT: 'Una deuda a cuotas tiene sus cuotas descuadradas con los presupuestos: hay que revisarla antes de cambiar el ciclo.',
   UNIFORM_DEBT_LABEL_COLLISION: 'Dos cuotas de una misma deuda caerían en el mismo período con el nuevo día: elige otro día o revisa esa deuda.',
+  PERIOD_APPLY_PENDING: 'Ya hay una aplicación de esta cuenta en curso o sin confirmar: espera su resultado o pulsa «Reintentar».',
   IDEMPOTENCY_KEY_REUSED: COMMON_ERROR_TEXT.IDEMPOTENCY_KEY_REUSED,
   ACCOUNT_ADMIN_REQUIRED: 'Necesitas rol administrador para cambiar el ciclo financiero.',
   FORBIDDEN: COMMON_ERROR_TEXT.FORBIDDEN,
