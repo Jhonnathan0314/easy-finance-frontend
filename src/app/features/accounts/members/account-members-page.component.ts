@@ -57,7 +57,7 @@ import { confirmGuarded } from '../../../shared/dialog/guarded-action';
             </div>
 
             @if (isEditingAccount()) {
-              <form class="form-grid account-edit-form" [formGroup]="editAccountForm" (ngSubmit)="saveAccountChanges()">
+              <form class="ef-form account-edit-form" [formGroup]="editAccountForm" (ngSubmit)="saveAccountChanges()">
                 <label class="field">
                   <span>Nombre</span>
                   <input type="text" formControlName="name" autocomplete="off">
@@ -101,7 +101,7 @@ import { confirmGuarded } from '../../../shared/dialog/guarded-action';
       }
 
       @if (canWrite()) {
-        <form class="panel form-grid member-form" [formGroup]="addMemberForm" (ngSubmit)="addMember()">
+        <form class="panel ef-form member-form" [formGroup]="addMemberForm" (ngSubmit)="addMember()">
           <h2>Agregar miembro</h2>
           <label class="field">
             <span>Email</span>

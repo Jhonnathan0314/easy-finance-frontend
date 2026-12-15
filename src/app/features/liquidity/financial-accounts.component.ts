@@ -53,7 +53,7 @@ export function currentLink(history: LinkView[] | undefined): LinkView | null {
       }
 
       @if (formMode(); as mode) {
-        <form class="panel form-grid" [formGroup]="form" (ngSubmit)="save()" data-testid="account-form" aria-label="Formulario de cuenta financiera">
+        <form class="panel ef-form" [formGroup]="form" (ngSubmit)="save()" data-testid="account-form" aria-label="Formulario de cuenta financiera">
           <h2>{{ mode === 'create' ? 'Nueva cuenta financiera' : 'Editar cuenta financiera' }}</h2>
           <label class="field">
             <span>Nombre</span>
@@ -76,7 +76,7 @@ export function currentLink(history: LinkView[] | undefined): LinkView | null {
             </select>
           </label>
           @if (formError(); as text) { <p class="form-error" role="alert" data-testid="account-form-error">{{ text }}</p> }
-          <div class="form-actions">
+          <div class="ef-form-actions">
             <button class="button btn-success" type="submit" data-testid="account-save" [disabled]="form.invalid || store.isSaving()">Guardar</button>
             <button class="btn-danger" type="button" (click)="cancelForm()">Cancelar</button>
           </div>

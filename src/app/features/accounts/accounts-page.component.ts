@@ -32,7 +32,7 @@ import { enumLabel } from '../../shared/ui/enum-labels';
       }
 
       @if (showCreateForm()) {
-        <form class="panel form-grid account-form" [formGroup]="form" (ngSubmit)="submit()">
+        <form class="panel ef-form account-form" [formGroup]="form" (ngSubmit)="submit()">
           <label class="field">
             <span>Nombre</span>
             <input type="text" formControlName="name" autocomplete="off">

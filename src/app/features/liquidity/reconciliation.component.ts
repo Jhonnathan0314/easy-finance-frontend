@@ -33,11 +33,11 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
       @if (store.canWrite()) {
         <ol class="stack" style="list-style: none; padding: 0; margin: 0">
           <li>
-            <form [formGroup]="form" (ngSubmit)="preview()" class="form-grid" data-testid="recon-form" aria-label="Paso 1: vista previa de la conciliación">
+            <form [formGroup]="form" (ngSubmit)="preview()" class="ef-form" data-testid="recon-form" aria-label="Paso 1: vista previa de la conciliación">
               <h3 class="wide">Paso 1. Vista previa</h3>
               <label class="field"><span>Fecha (cierre del día)</span><input type="date" formControlName="asOfDate" [max]="today" data-testid="recon-date"></label>
               <label class="field"><span>Saldo declarado (COP)</span><input type="number" step="0.01" formControlName="declaredBalance" data-testid="recon-declared"></label>
-              <div class="form-actions"><button type="submit" class="button btn-info" data-testid="recon-preview" [disabled]="form.invalid || working()">Calcular diferencia</button></div>
+              <div class="ef-form-actions"><button type="submit" class="button btn-info" data-testid="recon-preview" [disabled]="form.invalid || working()">Calcular diferencia</button></div>
             </form>
           </li>
 
@@ -106,7 +106,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
                 </div>
               }
               @if (explaining()?.id === item.id) {
-                <form [formGroup]="explainForm" (ngSubmit)="explain()" class="form-grid" [attr.data-testid]="'recon-explain-form-' + item.id" aria-label="Explicar diferencia">
+                <form [formGroup]="explainForm" (ngSubmit)="explain()" class="ef-form" [attr.data-testid]="'recon-explain-form-' + item.id" aria-label="Explicar diferencia">
                   <label class="field"><span>Causa</span>
                     <select formControlName="cause" data-testid="recon-cause">
                       @for (option of causes; track option) { <option [value]="option">{{ cause(option) }}</option> }
@@ -115,17 +115,17 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
                   <label class="field wide"><span>Nota (obligatoria)</span><input type="text" formControlName="note" maxlength="1000" data-testid="recon-note"></label>
                   @if (explainForm.controls.cause.value === 'UNREGISTERED_MOVEMENT') { <p class="info wide">Registra el movimiento faltante (gasto, ingreso o transferencia) y concilia de nuevo. No se crea ningún ajuste.</p> }
                   @if (itemError(); as text) { <p class="form-error wide" role="alert" data-testid="recon-item-error">{{ text }}</p> }
-                  <div class="form-actions">
+                  <div class="ef-form-actions">
                     <button type="submit" class="button btn-success" data-testid="recon-explain-save" [disabled]="explainForm.invalid || working()">Guardar explicación</button>
                     <button type="button" class="btn-danger" (click)="explaining.set(null)">Cancelar</button>
                   </div>
                 </form>
               }
               @if (cancelling()?.id === item.id) {
-                <form [formGroup]="cancelForm" (ngSubmit)="cancel()" class="form-grid" [attr.data-testid]="'recon-cancel-form-' + item.id" aria-label="Anular conciliación">
+                <form [formGroup]="cancelForm" (ngSubmit)="cancel()" class="ef-form" [attr.data-testid]="'recon-cancel-form-' + item.id" aria-label="Anular conciliación">
                   <label class="field wide"><span>Motivo (opcional)</span><input type="text" formControlName="reason" maxlength="500" data-testid="recon-cancel-reason"></label>
                   @if (itemError(); as text) { <p class="form-error wide" role="alert" data-testid="recon-item-error">{{ text }}</p> }
-                  <div class="form-actions">
+                  <div class="ef-form-actions">
                     <button type="submit" class="btn-danger" data-testid="recon-cancel-confirm" [disabled]="working()">Confirmar anulación</button>
                     <button type="button" class="button secondary" (click)="cancelling.set(null)">Volver</button>
                   </div>

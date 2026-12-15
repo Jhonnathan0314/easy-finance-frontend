@@ -66,7 +66,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
       }
 
       @if (canWrite()) {
-        <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" data-testid="movement-form" aria-label="Registrar cargo o crédito de tarjeta">
+        <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form" data-testid="movement-form" aria-label="Registrar cargo o crédito de tarjeta">
           <label class="field"><span>Tipo</span>
             <select formControlName="kind" data-testid="movement-kind">
               <option value="">Elige…</option>
@@ -116,7 +116,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
           @for (e of formErrors(); track e) { <p class="hint wide" data-testid="movement-hint">{{ e }}</p> }
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="movement-error">{{ text }}</p> }
           @if (message(); as text) { <p class="success wide" role="status" data-testid="movement-success">{{ text }}</p> }
-          <div class="form-actions"><button class="button btn-success" type="submit" data-testid="movement-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar movimiento' }}</button></div>
+          <div class="ef-form-actions"><button class="button btn-success" type="submit" data-testid="movement-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar movimiento' }}</button></div>
         </form>
       } @else {
         <p class="hint" data-testid="movements-readonly">Solo el administrador o el titular de la tarjeta pueden registrar o anular movimientos.</p>

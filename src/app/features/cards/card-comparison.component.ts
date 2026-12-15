@@ -57,7 +57,7 @@ import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.comp
               @for (row of differing(); track row.component; let i = $index) {
                 <fieldset [formGroupName]="i" [attr.data-testid]="'cmp-cause-' + row.component">
                   <legend>{{ label(row.component) }}: diferencia {{ amount(row.difference) }}</legend>
-                  <div class="form-grid">
+                  <div class="ef-form">
                     <label class="field"><span>Causa</span>
                       <select formControlName="causeCode" [attr.data-testid]="'cmp-cause-code-' + row.component">
                         <option value="">Sin explicar</option>
@@ -73,7 +73,7 @@ import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.comp
             <label class="field"><span>Nota general (opcional)</span><input type="text" maxlength="500" formControlName="note" data-testid="cmp-note"></label>
             @if (error(); as text) { <p class="form-error" role="alert" data-testid="cmp-form-error">{{ text }}</p> }
             @if (message(); as text) { <p class="success" role="status" data-testid="cmp-success">{{ text }}</p> }
-            <div class="form-actions"><button class="button btn-success" type="submit" data-testid="cmp-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar conciliación' }}</button></div>
+            <div class="ef-form-actions"><button class="button btn-success" type="submit" data-testid="cmp-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar conciliación' }}</button></div>
           </form>
         } @else {
           <p class="hint" data-testid="cmp-readonly">Solo el administrador o el titular de la tarjeta pueden registrar conciliaciones.</p>

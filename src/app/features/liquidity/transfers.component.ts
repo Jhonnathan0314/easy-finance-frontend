@@ -48,7 +48,7 @@ export type TransferMode = 'GENERIC' | 'CASH_WITHDRAWAL' | 'CARD_PAYMENT';
             <button type="button" class="button secondary" data-testid="shortcut-generic" [attr.aria-pressed]="mode() === 'GENERIC'" (click)="setMode('GENERIC')">Entre cuentas</button>
           </div>
           <p class="hint" data-testid="mode-help">{{ modeHelp() }}</p>
-          <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" data-testid="transfer-form" aria-label="Formulario de transferencia">
+          <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form" data-testid="transfer-form" aria-label="Formulario de transferencia">
             <label class="field">
               <span>Cuenta origen</span>
               <select formControlName="from" data-testid="transfer-from">
@@ -75,7 +75,7 @@ export type TransferMode = 'GENERIC' | 'CASH_WITHDRAWAL' | 'CARD_PAYMENT';
             @if (ownOnlyWarning()) { <p class="notice wide" role="note" data-testid="own-only">Solo puedes transferir entre cuentas de las que eres titular.</p> }
             @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="transfer-error">{{ text }}</p> }
             @if (message(); as text) { <p class="success wide" role="status" data-testid="transfer-success">{{ text }}</p> }
-            <div class="form-actions"><button class="button btn-success" type="submit" data-testid="transfer-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar transferencia' }}</button></div>
+            <div class="ef-form-actions"><button class="button btn-success" type="submit" data-testid="transfer-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar transferencia' }}</button></div>
           </form>
         </section>
       }

@@ -49,13 +49,13 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
       }
 
       @if (canWrite()) {
-        <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" data-testid="opening-comp-form" aria-label="Declarar composición de apertura">
+        <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form" data-testid="opening-comp-form" aria-label="Declarar composición de apertura">
           <label class="field"><span>Total declarado por el banco (COP)</span><input type="number" step="0.01" min="0" formControlName="declaredTotal" data-testid="opening-comp-total"></label>
           <label class="field wide"><span>Nota (opcional)</span><input type="text" maxlength="500" formControlName="note" data-testid="opening-comp-note"></label>
           <p class="hint wide">El capital de cuotas se calcula con las deudas de cuotas ligadas a la tarjeta; no se digita. La apertura de la tarjeta en Cuentas financieras debe ser el saldo revolvente.</p>
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="opening-comp-form-error">{{ text }}</p> }
           @if (message(); as text) { <p class="success wide" role="status" data-testid="opening-comp-success">{{ text }}</p> }
-          <div class="form-actions"><button class="button btn-success" type="submit" data-testid="opening-comp-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Declarar composición' }}</button></div>
+          <div class="ef-form-actions"><button class="button btn-success" type="submit" data-testid="opening-comp-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Declarar composición' }}</button></div>
         </form>
       } @else {
         <p class="hint" data-testid="opening-comp-readonly">Solo el administrador o el titular de la tarjeta pueden declarar la composición.</p>

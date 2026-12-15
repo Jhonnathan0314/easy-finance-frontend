@@ -26,7 +26,7 @@ import { ASSETS_STYLES } from './assets-styles';
       @if (listError(); as text) { <p class="error" role="alert">{{ text }}</p> }
       @if (canManage() && !formOpen()) { <div class="actions"><button type="button" class="button btn-success" data-testid="ownership-new" (click)="openNew()">Ajustar participación</button></div> }
       @if (formOpen()) {
-        <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" data-testid="ownership-form" [attr.aria-label]="replacing() ? 'Reemplazar participación' : 'Ajustar participación'">
+        <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form" data-testid="ownership-form" [attr.aria-label]="replacing() ? 'Reemplazar participación' : 'Ajustar participación'">
           @if (replacing(); as old) { <p class="info wide">Reemplazas la versión del {{ old.effectiveFrom }} ({{ percent(old.percent) }}).</p> }
           <label class="field"><span>Vigente desde (exacta, no futura)</span><input type="date" [max]="today" formControlName="from" data-testid="ownership-from"></label>
           <label class="field"><span>Participación (%)</span><input type="number" min="0" max="100" step="0.01" formControlName="percent" data-testid="ownership-percent"></label>

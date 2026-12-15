@@ -20,7 +20,7 @@ import { FundTargetFieldsComponent, newTargetGroup } from './fund-target-fields.
   imports: [ReactiveFormsModule, FundTargetFieldsComponent],
   styles: [FUNDS_STYLES],
   template: `
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid panel" data-testid="fund-form" [attr.aria-label]="fund() ? 'Editar fondo' : 'Crear fondo'">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form panel" data-testid="fund-form" [attr.aria-label]="fund() ? 'Editar fondo' : 'Crear fondo'">
       <label class="field wide"><span>Nombre</span><input type="text" maxlength="120" formControlName="name" data-testid="fund-name"></label>
       @if (!fund()) {
         <label class="field">

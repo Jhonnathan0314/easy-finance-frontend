@@ -95,7 +95,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
           </form>
 
           @if (showCategoryForm()) {
-            <form class="panel form-grid catalog-form" [efScrollIntoView]="editingCategory()" [formGroup]="categoryForm" (ngSubmit)="saveCategory()">
+            <form class="panel ef-form catalog-form" [efScrollIntoView]="editingCategory()" [formGroup]="categoryForm" (ngSubmit)="saveCategory()">
               <h3>{{ editingCategory() ? 'Editar categoría' : 'Crear categoría' }}</h3>
               <label class="field">
                 <span>Nombre</span>
@@ -207,7 +207,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
           </form>
 
           @if (showPaymentMethodForm()) {
-            <form class="panel form-grid catalog-form" [efScrollIntoView]="editingPaymentMethod()" [formGroup]="paymentMethodForm" (ngSubmit)="savePaymentMethod()">
+            <form class="panel ef-form catalog-form" [efScrollIntoView]="editingPaymentMethod()" [formGroup]="paymentMethodForm" (ngSubmit)="savePaymentMethod()">
               <h3>{{ editingPaymentMethod() ? 'Editar medio de pago' : 'Crear medio de pago' }}</h3>
               <label class="field">
                 <span>Nombre</span>

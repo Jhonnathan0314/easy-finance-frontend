@@ -30,14 +30,14 @@ const COMPONENT_FIELDS = [
   imports: [ReactiveFormsModule],
   styles: [LIQUIDITY_STYLES],
   template: `
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid panel" data-testid="statement-form" [attr.aria-label]="replacing() ? 'Reemplazar extracto' : 'Declarar extracto'">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form panel" data-testid="statement-form" [attr.aria-label]="replacing() ? 'Reemplazar extracto' : 'Declarar extracto'">
       <h3 class="wide">{{ replacing() ? 'Reemplazar el extracto #' + replacing()?.id : 'Declarar un extracto del banco' }}</h3>
       <label class="field"><span>Inicio del período</span><input type="date" formControlName="periodStart" data-testid="st-period-start"></label>
       <label class="field"><span>Fecha de corte real</span><input type="date" formControlName="cutDate" [max]="today" data-testid="st-cut"></label>
       <label class="field"><span>Fecha límite de pago real (opcional)</span><input type="date" formControlName="dueDate" data-testid="st-due"></label>
       <fieldset class="wide">
         <legend>Componentes declarados (opcionales)</legend>
-        <div class="form-grid">
+        <div class="ef-form">
           @for (f of fields; track f.name) {
             <label class="field"><span>{{ f.label }}</span><input type="number" step="0.01" min="0" [formControlName]="f.name" [attr.data-testid]="'st-' + f.name"></label>
           }
@@ -61,7 +61,7 @@ const COMPONENT_FIELDS = [
       <p class="hint wide">Un extracto anterior a la apertura de la tarjeta se guarda como declarado de solo lectura y no se puede conciliar. Declarar no crea gastos, pagos ni ajustes.</p>
       @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="st-error">{{ text }}</p> }
       @for (w of warnings(); track w) { <p class="notice wide" [attr.data-testid]="'st-warning-' + w">{{ warningText(w) }}</p> }
-      <div class="form-actions">
+      <div class="ef-form-actions">
         <button class="button btn-success" type="submit" data-testid="st-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : replacing() ? 'Reemplazar extracto' : 'Declarar extracto' }}</button>
         <button class="button" type="button" data-testid="st-cancel" (click)="closed.emit()">Cerrar</button>
       </div>

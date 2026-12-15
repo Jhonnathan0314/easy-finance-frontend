@@ -49,7 +49,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
       }
 
       @if (canWrite()) {
-        <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" data-testid="terms-form" aria-label="Declarar condiciones de la tarjeta">
+        <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form" data-testid="terms-form" aria-label="Declarar condiciones de la tarjeta">
           <label class="field"><span>Vigente desde</span><input type="date" formControlName="effectiveFrom" [max]="today" data-testid="terms-from"></label>
           <label class="field"><span>Cupo (COP, opcional)</span><input type="number" step="0.01" min="0" formControlName="creditLimit" data-testid="terms-limit"></label>
           <label class="field"><span>Regla de corte</span>
@@ -79,7 +79,7 @@ import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
           <p class="hint wide">Una versión nueva cierra la anterior en su fecha de vigencia. Las tasas son solo informativas: no se calculan intereses ni mora.</p>
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="terms-form-error">{{ text }}</p> }
           @if (message(); as text) { <p class="success wide" role="status" data-testid="terms-success">{{ text }}</p> }
-          <div class="form-actions"><button class="button btn-success" type="submit" data-testid="terms-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Declarar condiciones' }}</button></div>
+          <div class="ef-form-actions"><button class="button btn-success" type="submit" data-testid="terms-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Declarar condiciones' }}</button></div>
         </form>
       } @else {
         <p class="hint" data-testid="terms-readonly">Solo el administrador o el titular de la tarjeta pueden declarar condiciones.</p>
