@@ -31,7 +31,7 @@ import { ASSETS_STYLES } from './assets-styles';
       @if (listError(); as text) { <p class="error" role="alert">{{ text }}</p> }
       @if (canManage() && !formOpen()) { <div class="actions"><button type="button" class="button btn-success" data-testid="cap-new" (click)="openNew()">Capitalizar un gasto</button></div> }
       @if (formOpen()) {
-        <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" data-testid="cap-form" [attr.aria-label]="replacing() ? 'Reemplazar capitalización' : 'Capitalizar un gasto'">
+        <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form" data-testid="cap-form" [attr.aria-label]="replacing() ? 'Reemplazar capitalización' : 'Capitalizar un gasto'">
           @if (replacing(); as old) { <p class="info wide" data-testid="cap-replace-note">Reemplazas la capitalización #{{ old.id }}: se anula y se registra la nueva en una sola operación.</p> }
           <label class="field wide">
             <span>Tratamiento</span>

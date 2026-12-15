@@ -22,7 +22,7 @@ import { COMMON_ERROR_TEXT } from '../../../core/errors/common-messages';
           <h1>Crear cuenta</h1>
         </div>
 
-        <form class="form-grid" [formGroup]="form" (ngSubmit)="submit()">
+        <form class="ef-form" [formGroup]="form" (ngSubmit)="submit()">
           <label class="field">
             <span>Nombre completo</span>
             <input type="text" autocomplete="name" formControlName="fullName">

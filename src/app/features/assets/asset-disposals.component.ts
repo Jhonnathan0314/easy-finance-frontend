@@ -32,7 +32,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
       @if (listError(); as text) { <p class="error" role="alert">{{ text }}</p> }
       @if (canManage() && asset().state === 'ACTIVE' && !formOpen()) { <div class="actions"><button type="button" class="button btn-success" data-testid="disposal-new" (click)="openForm()">Registrar venta</button></div> }
       @if (formOpen()) {
-        <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" data-testid="disposal-form" aria-label="Registrar venta">
+        <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form" data-testid="disposal-form" aria-label="Registrar venta">
           <label class="field"><span>Fecha de venta (exacta, no futura)</span><input type="date" [max]="today" formControlName="date" data-testid="disposal-date"></label>
           <label class="field"><span>Porcentaje vendido (máx. {{ percent(asset().ownershipPercent) }})</span><input type="number" min="0.01" [max]="asset().ownershipPercent ?? 100" step="0.01" formControlName="percent" data-testid="disposal-percent"></label>
           <label class="field wide"><span>Notas (opcional)</span><input type="text" maxlength="500" formControlName="notes" data-testid="disposal-notes"></label>

@@ -18,7 +18,7 @@ import { ASSETS_STYLES } from './assets-styles';
   imports: [ReactiveFormsModule],
   styles: [ASSETS_STYLES],
   template: `
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid panel" data-testid="asset-form" [attr.aria-label]="asset() ? 'Editar activo' : 'Crear activo'">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form panel" data-testid="asset-form" [attr.aria-label]="asset() ? 'Editar activo' : 'Crear activo'">
       <label class="field wide"><span>Nombre</span><input type="text" maxlength="120" formControlName="name" data-testid="asset-name"></label>
       @if (!asset()) {
         <label class="field">

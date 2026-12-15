@@ -21,7 +21,7 @@ import { DateEsPipe, DateTimeEsPipe, MoneyPipe } from '../../../shared/format/fo
           <button class="button secondary dlg-close" type="button" aria-label="Cerrar" [disabled]="debtsStore.isSaving()" (click)="requestClose()">✕</button>
         </header>
         <div class="dlg-body">
-          <p class="hint"><strong>Conciliar no elimina registros ni modifica el saldo de la deuda.</strong> Desvincular devuelve ambos registros a su comportamiento anterior.</p>
+          <p class="ef-meta"><strong>Conciliar no elimina registros ni modifica el saldo de la deuda.</strong> Desvincular devuelve ambos registros a su comportamiento anterior.</p>
 
           @if (loading()) {
             <p class="updating"><span class="spinner" aria-hidden="true"></span> Cargando conciliación...</p>
@@ -55,14 +55,14 @@ import { DateEsPipe, DateTimeEsPipe, MoneyPipe } from '../../../shared/format/fo
                   <textarea rows="3" maxlength="500" name="reason" placeholder="Ej.: Vinculé el gasto equivocado." [ngModel]="reason()" (ngModelChange)="reason.set($event)"></textarea>
                 </label>
                 @if (reason().length > 0 && !reasonValid()) {
-                  <p class="form-error">El motivo es obligatorio y debe tener entre 5 y 500 caracteres.</p>
+                  <p class="ef-form-error">El motivo es obligatorio y debe tener entre 5 y 500 caracteres.</p>
                 }
               </form>
             }
           }
 
           @if (errorMessage(); as message) {
-            <p class="form-error" role="alert">{{ message }}</p>
+            <p class="ef-form-error" role="alert">{{ message }}</p>
           }
         </div>
         <footer class="dlg-footer">

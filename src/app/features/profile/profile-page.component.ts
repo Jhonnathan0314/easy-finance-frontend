@@ -28,7 +28,7 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
         <div class="panel error-panel" role="alert">{{ message }}</div>
       }
 
-      <form class="panel form-grid" [formGroup]="form" (ngSubmit)="submit()">
+      <form class="panel ef-form" [formGroup]="form" (ngSubmit)="submit()">
         <label class="field">
           <span>Nombre completo</span>
           <input type="text" autocomplete="name" formControlName="fullName">

@@ -131,7 +131,7 @@ const ACTION_LABELS: Record<string, string> = {
 
         @if (proposalParams(); as params) {
           <div class="pc-proposal-actions">
-            <button type="button" class="secondary-button" (click)="loadProposal()" [disabled]="proposalLoading()">
+            <button type="button" class="button secondary" (click)="loadProposal()" [disabled]="proposalLoading()">
               {{ proposalLoading() ? 'Consultando...' : 'Ver propuesta de adaptación de presupuestos' }}
             </button>
             <small>Solo lectura: no modifica presupuestos.</small>

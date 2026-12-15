@@ -55,10 +55,10 @@ export function isModuleUnavailable(error: unknown): boolean {
       <p class="notice rp-not-liquidity" role="note">{{ notLiquidity }}</p>
 
       @if (unavailable()) {
-        <div class="panel warning-panel rp-unavailable" role="status">Módulo no disponible: por ahora el servidor no ofrece cuentas por cobrar. El resto de la aplicación sigue funcionando.</div>
+        <div class="panel ef-alert warning rp-unavailable" role="status">Módulo no disponible: por ahora el servidor no ofrece cuentas por cobrar. El resto de la aplicación sigue funcionando.</div>
       } @else {
         @if (!canWrite()) {
-          <div class="panel warning-panel" role="status">La cuenta no está activa: solo puedes consultar la información.</div>
+          <div class="panel ef-alert warning" role="status">La cuenta no está activa: solo puedes consultar la información.</div>
         }
 
         <div class="actions">
@@ -73,7 +73,7 @@ export function isModuleUnavailable(error: unknown): boolean {
           @if (store.isLoadingSummary()) {
             <p class="meta" role="status" aria-live="polite">Cargando resumen…</p>
           } @else if (summaryError(); as text) {
-            <p class="panel error-panel" role="alert">{{ text }}</p>
+            <p class="panel ef-alert error" role="alert">{{ text }}</p>
           } @else if (store.summary(); as summary) {
             <dl class="summary">
               <div class="figure main"><dt>Capital pendiente</dt><dd class="sum-outstanding">{{ copText(summary.current.totals.outstandingPrincipal) }}</dd></div>
@@ -136,7 +136,7 @@ export function isModuleUnavailable(error: unknown): boolean {
           @if (store.isLoading()) {
             <p class="meta rp-loading" role="status" aria-live="polite">Cargando cuentas por cobrar…</p>
           } @else if (listError(); as text) {
-            <div class="panel error-panel" role="alert">{{ text }} <button class="button secondary rp-retry" type="button" (click)="reload()">Reintentar</button></div>
+            <div class="panel ef-alert error" role="alert">{{ text }} <button class="button secondary rp-retry" type="button" (click)="reload()">Reintentar</button></div>
           } @else if (!store.receivables().length) {
             <p class="meta rp-empty">No hay cuentas por cobrar{{ stateValue() ? ' con este estado' : '' }}. @if (canWrite()) { Crea la primera con «Nueva cuenta por cobrar». }</p>
           } @else {

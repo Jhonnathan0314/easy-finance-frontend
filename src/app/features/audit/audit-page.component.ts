@@ -12,9 +12,7 @@ import { auditEntityLabel, auditEventLabel } from '../../shared/labels/labels';
   standalone: true,
   imports: [DateTimeEsPipe],
   styles: [`
-    .audit-filters { align-items: end; }
     .audit-filters .field small { color: var(--color-text-secondary); font-size: .78rem; }
-    .audit-filter-actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
     .audit-status { min-height: 1.4rem; }
     .audit-table[aria-busy='true'] { opacity: .62; transition: opacity .15s ease; }
     .audit-table code { white-space: pre-wrap; word-break: break-word; }
@@ -26,7 +24,7 @@ import { auditEntityLabel, auditEventLabel } from '../../shared/labels/labels';
         <p class="page-subtitle">Consulta administrativa de eventos financieros. Los valores sensibles se muestran redactados.</p>
       </header>
 
-      <form class="panel form-grid audit-filters" aria-label="Filtros de auditoría" (submit)="applyFilters($event)">
+      <form class="panel ef-form audit-filters" aria-label="Filtros de auditoría" (submit)="applyFilters($event)">
         <label class="field"><span>Tipo de evento</span><input name="eventType" [value]="draftEventType()" (input)="draftEventType.set(value($event))"></label>
         <label class="field"><span>Tipo de agregado</span><input name="aggregateType" [value]="draftAggregateType()" (input)="draftAggregateType.set(value($event))"></label>
         <label class="field"><span>ID del agregado</span><input name="aggregateId" inputmode="numeric" [value]="draftAggregateId()" (input)="draftAggregateId.set(value($event))"></label>
@@ -38,7 +36,7 @@ import { auditEntityLabel, auditEventLabel } from '../../shared/labels/labels';
         <label class="field"><span>Hasta · fecha</span><input name="toDate" type="text" inputmode="numeric" placeholder="dd/MM/yyyy" autocomplete="off" [value]="draftToDate()" (input)="draftToDate.set(value($event))"><small>dd/MM/yyyy</small></label>
         <label class="field"><span>Hasta · hora</span><input name="toTime" type="text" inputmode="numeric" placeholder="HH:mm" autocomplete="off" [value]="draftToTime()" (input)="draftToTime.set(value($event))"><small>HH:mm · Bogotá</small></label>
 
-        <div class="audit-filter-actions">
+        <div class="ef-form-actions">
           <button type="submit" class="button">Aplicar filtros</button>
           <button type="button" class="button secondary" (click)="clearFilters()">Limpiar filtros</button>
         </div>
@@ -55,7 +53,7 @@ import { auditEntityLabel, auditEventLabel } from '../../shared/labels/labels';
           @if (result.content.length === 0) {
             <p>No hay eventos para los filtros seleccionados.</p>
           } @else {
-            <div class="table-wrap">
+            <div class="ef-table-wrap">
               <table>
                 <thead><tr><th>Fecha</th><th>Evento</th><th>Agregado</th><th>Actor</th><th>Correlación</th><th>Antes / después</th></tr></thead>
                 <tbody>
@@ -72,7 +70,7 @@ import { auditEntityLabel, auditEventLabel } from '../../shared/labels/labels';
                 </tbody>
               </table>
             </div>
-            <nav class="actions" aria-label="Paginación">
+            <nav class="ef-actions" aria-label="Paginación">
               <button type="button" class="button secondary" [disabled]="loading() || result.page === 0" (click)="go(result.page - 1)">Anterior</button>
               <span>Página {{ result.page + 1 }} de {{ result.totalPages }} · {{ result.totalElements }} eventos</span>
               <button type="button" class="button secondary" [disabled]="loading() || result.page + 1 >= result.totalPages" (click)="go(result.page + 1)">Siguiente</button>

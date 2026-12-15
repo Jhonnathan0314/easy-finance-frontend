@@ -31,12 +31,12 @@ import { warningFallback } from '../../core/errors/error-text';
           <button class="button secondary" type="button" (click)="download()" [disabled]="loading()">Exportar XLSX</button>
         </div>
       </form>
-      @if (error()) { <div class="panel error-panel" role="alert">{{ error() }}</div> }
+      @if (error()) { <div class="panel ef-alert error" role="alert">{{ error() }}</div> }
       @if (report(); as value) {
         <section class="panel" aria-label="Resumen financiero">
           <h2>Resumen</h2>
           <p>Completitud: {{ labelFor('completeness', value.completeness) }}</p>
-          <div class="summary-grid"><div><span>Consumo</span><strong>{{ value.economic.total.consumption.total | money }}</strong></div><div><span>Posición financiera</span><strong>{{ value.position.financialNetPosition | money }}</strong></div><div><span>Total patrimonio</span><strong>{{ value.position.totalNetWorth | money }}</strong></div></div>
+          <div class="ef-card-grid"><div><span>Consumo</span><strong>{{ value.economic.total.consumption.total | money }}</strong></div><div><span>Posición financiera</span><strong>{{ value.position.financialNetPosition | money }}</strong></div><div><span>Total patrimonio</span><strong>{{ value.position.totalNetWorth | money }}</strong></div></div>
         </section>
         @if (value.warnings.length) { <section class="panel" role="status"><h2>Advertencias</h2><ul>@for (warning of value.warnings; track warning.code) { <li>{{ warningText(warning) }}</li> }</ul></section> }
         <section class="panel"><h2>Secciones</h2>@for (entry of sectionEntries(value); track entry[0]) { <p><strong>{{ labelFor('reportSection', entry[0]) }}</strong>: {{ labelFor('reportSectionStatus', entry[1].status) }}{{ entry[1].reason ? ' — ' + entry[1].reason : '' }}</p> }</section>

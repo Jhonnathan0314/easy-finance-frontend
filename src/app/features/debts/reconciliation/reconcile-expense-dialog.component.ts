@@ -55,7 +55,7 @@ import { formatMoney } from '../../../shared/format/format';
             <li [class.current]="step() === 2" [class.done]="step() > 2">2. Revisa cómo quedaría</li>
             <li [class.current]="step() === 3">3. Confirma</li>
           </ol>
-          <p class="hint reconcile-notice"><strong>Conciliar no elimina registros ni modifica el saldo de la deuda.</strong></p>
+          <p class="ef-meta reconcile-notice"><strong>Conciliar no elimina registros ni modifica el saldo de la deuda.</strong></p>
           <dl class="summary">
             <div><dt>Deuda</dt><dd>{{ debt().name }}</dd></div>
             <div><dt>Fecha del pago</dt><dd>{{ paymentInfo().paymentDate | dateEs }}</dd></div>
@@ -63,7 +63,7 @@ import { formatMoney } from '../../../shared/format/format';
           </dl>
 
           @if (!selectedCandidate()) {
-            <p class="hint">
+            <p class="ef-meta">
               Estos gastos son candidatos, no duplicados confirmados: tú decides cuál corresponde al mismo movimiento. Al elegir uno verás de inmediato cómo quedaría.
             </p>
             <form class="candidate-search" (submit)="$event.preventDefault(); search()">
@@ -76,7 +76,7 @@ import { formatMoney } from '../../../shared/format/format';
               <p class="updating"><span class="spinner" aria-hidden="true"></span> Buscando gastos...</p>
             }
             @for (reason of paymentBlockingReasons(); track reason) {
-              <p class="form-error" role="alert">{{ reasonText(reason) }}</p>
+              <p class="ef-form-error" role="alert">{{ reasonText(reason) }}</p>
             }
             @if (searched() && !loadingCandidates() && !candidates().length) {
               <p class="muted">No hay gastos en ese rango de fechas.</p>
@@ -116,7 +116,7 @@ import { formatMoney } from '../../../shared/format/format';
                   @if (!candidate.eligible) {
                     <ul class="reasons">
                       @for (reason of candidate.blockingReasons; track reason) {
-                        <li class="form-error">{{ reasonText(reason) }}</li>
+                        <li class="ef-form-error">{{ reasonText(reason) }}</li>
                       }
                     </ul>
                   }
@@ -143,7 +143,7 @@ import { formatMoney } from '../../../shared/format/format';
 
             @if (preview(); as p) {
               @for (reason of p.blockingReasons; track reason) {
-                <p class="form-error" role="alert">{{ reasonText(reason) }}</p>
+                <p class="ef-form-error" role="alert">{{ reasonText(reason) }}</p>
               }
               <section class="preview-card" aria-label="Así quedaría" [attr.aria-busy]="loadingPreview()">
                 <h3 tabindex="-1">Así quedaría</h3>
@@ -170,7 +170,7 @@ import { formatMoney } from '../../../shared/format/format';
                 }
 
                 @if (isProvisional(p)) {
-                  <p class="hint provisional-note" role="note">
+                  <p class="ef-meta provisional-note" role="note">
                     Impacto provisional: elige abajo qué representa la diferencia para ver cuánto dinero se contabiliza antes y después.
                   </p>
                 } @else {
@@ -244,7 +244,7 @@ import { formatMoney } from '../../../shared/format/format';
                     </label>
                   }
                   @if (!treatment()) {
-                    <p class="form-error">Elige una opción para ver cómo quedaría.</p>
+                    <p class="ef-form-error">Elige una opción para ver cómo quedaría.</p>
                   }
                 </fieldset>
               } @else if (p.differences.amountDifference < 0) {
@@ -268,16 +268,16 @@ import { formatMoney } from '../../../shared/format/format';
                 <textarea rows="3" maxlength="500" name="reason" placeholder="Ej.: Es la cuota de mi hipoteca; la registré dos veces." [ngModel]="reason()" (ngModelChange)="reason.set($event)"></textarea>
               </label>
               @if (reason().length > 0 && !reasonValid()) {
-                <p class="form-error">El motivo es obligatorio y debe tener entre 5 y 500 caracteres.</p>
+                <p class="ef-form-error">El motivo es obligatorio y debe tener entre 5 y 500 caracteres.</p>
               }
             }
 
             @if (errorMessage(); as message) {
-              <p class="form-error" role="alert">{{ message }}</p>
+              <p class="ef-form-error" role="alert">{{ message }}</p>
             }
           }
           @if (!selectedCandidate() && errorMessage(); as message) {
-            <p class="form-error" role="alert">{{ message }}</p>
+            <p class="ef-form-error" role="alert">{{ message }}</p>
           }
         </div>
 

@@ -41,7 +41,7 @@ import { TermsFieldsComponent, buildTermsBody, buildTermsGroup, termsErrors } fr
       </header>
 
       @if (!canWrite()) {
-        <div class="panel warning-panel" role="status">La cuenta no está activa: no se pueden crear cuentas por cobrar.</div>
+        <div class="panel ef-alert warning" role="status">La cuenta no está activa: no se pueden crear cuentas por cobrar.</div>
       } @else {
         <form class="rc" [formGroup]="form" [attr.aria-busy]="submitting()" novalidate (ngSubmit)="save()">
           <fieldset class="rc-section">

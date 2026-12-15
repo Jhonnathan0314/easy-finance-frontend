@@ -21,7 +21,7 @@ import { FundTargetFieldsComponent, newTargetGroup } from './fund-target-fields.
   imports: [ReactiveFormsModule, FundTargetFieldsComponent],
   styles: [FUNDS_STYLES],
   template: `
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid panel" data-testid="renew-form" aria-label="Renovar fondo">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form panel" data-testid="renew-form" aria-label="Renovar fondo">
       <h3 class="wide">Renovar «{{ fund().name }}»</h3>
       <p class="info wide" data-testid="renew-note">
         Renovar define un nuevo objetivo y una nueva fecha. <strong>Conserva todos los movimientos y el saldo remanente de {{ money(fund().balance) }}</strong>;

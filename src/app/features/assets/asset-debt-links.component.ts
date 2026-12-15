@@ -25,7 +25,7 @@ import { ASSETS_STYLES } from './assets-styles';
       @if (listError(); as text) { <p class="error" role="alert">{{ text }}</p> }
       @if (canManage() && !formOpen()) { <div class="actions"><button type="button" class="button btn-success" data-testid="link-new" (click)="openForm()">Vincular deuda</button></div> }
       @if (formOpen()) {
-        <form class="form-grid" (submit)="$event.preventDefault(); submit()" data-testid="link-form" aria-label="Vincular deuda">
+        <form class="ef-form" (submit)="$event.preventDefault(); submit()" data-testid="link-form" aria-label="Vincular deuda">
           <label class="field wide">
             <span>Deuda</span>
             <select [formControl]="debt" data-testid="link-debt">

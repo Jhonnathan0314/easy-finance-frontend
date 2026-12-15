@@ -40,10 +40,10 @@ import { RELATIONSHIP_LABELS } from '../../shared/labels/domains/receivables.lab
       </header>
 
       @if (message(); as text) {
-        <div class="panel success-panel" role="status" aria-live="polite">{{ text }}</div>
+        <div class="panel ef-alert success" role="status" aria-live="polite">{{ text }}</div>
       }
       @if (actionError(); as text) {
-        <div class="panel error-panel" role="alert">{{ text }}</div>
+        <div class="panel ef-alert error" role="alert">{{ text }}</div>
       }
 
       @if (canWrite() && !showForm()) {
@@ -97,7 +97,7 @@ import { RELATIONSHIP_LABELS } from '../../shared/labels/domains/receivables.lab
       @if (loading()) {
         <p class="meta" role="status" aria-live="polite">Cargando terceros…</p>
       } @else if (loadError(); as text) {
-        <div class="panel error-panel" role="alert">{{ text }} <button class="button secondary" type="button" (click)="reload()">Reintentar</button></div>
+        <div class="panel ef-alert error" role="alert">{{ text }} <button class="button secondary" type="button" (click)="reload()">Reintentar</button></div>
       } @else if (!store.counterparties().length) {
         <p class="meta cp-empty">Aún no hay terceros {{ status() === 'INACTIVE' ? 'inactivos' : status() === 'ACTIVE' ? 'activos' : '' }}. Crea uno para registrar una cuenta por cobrar.</p>
       } @else {

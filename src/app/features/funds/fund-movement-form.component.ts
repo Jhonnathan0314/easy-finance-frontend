@@ -26,7 +26,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
   imports: [DateEsPipe, ReactiveFormsModule],
   styles: [FUNDS_STYLES],
   template: `
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid panel" data-testid="movement-form" [attr.aria-label]="replacing() ? 'Reemplazar movimiento' : 'Registrar movimiento'">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form panel" data-testid="movement-form" [attr.aria-label]="replacing() ? 'Reemplazar movimiento' : 'Registrar movimiento'">
       @if (replacing(); as old) {
         <p class="info wide" data-testid="replace-note">Reemplazas el movimiento #{{ old.id }}: se anula y se registra el nuevo en una sola operación. El saldo se valida sobre todo el historial.</p>
       }

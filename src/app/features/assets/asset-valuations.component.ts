@@ -27,7 +27,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
       @if (listError(); as text) { <p class="error" role="alert" data-testid="valuation-list-error">{{ text }}</p> }
       @if (canManage() && !formOpen()) { <div class="actions"><button type="button" class="button btn-success" data-testid="valuation-new" (click)="openNew()">Registrar valoración</button></div> }
       @if (formOpen()) {
-        <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" data-testid="valuation-form" [attr.aria-label]="replacing() ? 'Reemplazar valoración' : 'Registrar valoración'">
+        <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form" data-testid="valuation-form" [attr.aria-label]="replacing() ? 'Reemplazar valoración' : 'Registrar valoración'">
           @if (replacing(); as old) { <p class="info wide" data-testid="valuation-replace-note">Reemplazas la valoración del {{ old.valuationDate | dateEs }}: se anula y se registra la nueva en una sola operación.</p> }
           <label class="field"><span>Fecha de la valoración (exacta, no futura)</span><input type="date" [max]="today" formControlName="date" data-testid="valuation-date"></label>
           <label class="field"><span>Valor comercial (COP)</span><input type="number" min="0" step="0.01" formControlName="amount" data-testid="valuation-amount"></label>

@@ -53,7 +53,7 @@ type DetailTab = 'movements' | 'terms';
       @if (loading() && !receivable()) {
         <p class="meta" role="status" aria-live="polite">Cargando cuenta por cobrar…</p>
       } @else if (loadError(); as text) {
-        <div class="panel error-panel" role="alert">{{ text }} <button class="button secondary rd-retry" type="button" (click)="load()">Reintentar</button></div>
+        <div class="panel ef-alert error" role="alert">{{ text }} <button class="button secondary rd-retry" type="button" (click)="load()">Reintentar</button></div>
       } @else if (receivable(); as item) {
         <header>
           <h1 id="rd-title" class="page-title">{{ item.name }}</h1>
@@ -66,7 +66,7 @@ type DetailTab = 'movements' | 'terms';
         <p class="notice" role="note">{{ notLiquidity }}</p>
 
         @if (successMessage(); as text) {
-          <div class="panel success-panel" role="status" aria-live="polite">{{ text }}</div>
+          <div class="panel ef-alert success" role="status" aria-live="polite">{{ text }}</div>
         }
         @if (warnings().length) {
           <ul class="notice" role="status">

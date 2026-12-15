@@ -31,7 +31,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
       }
 
       @if (store.canWrite()) {
-        <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" data-testid="opening-form" aria-label="Registrar saldo de apertura">
+        <form [formGroup]="form" (ngSubmit)="submit()" class="ef-form" data-testid="opening-form" aria-label="Registrar saldo de apertura">
           <label class="field">
             <span>Fecha (cierre del día)</span>
             <input type="date" formControlName="balanceDate" [max]="today" data-testid="opening-date">
@@ -49,7 +49,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
           }
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="opening-error">{{ text }}</p> }
           @if (message(); as text) { <p class="success wide" role="status" data-testid="opening-success">{{ text }}</p> }
-          <div class="form-actions">
+          <div class="ef-form-actions">
             <button class="button btn-success" type="submit" data-testid="opening-save" [disabled]="form.invalid || saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Registrar apertura' }}</button>
           </div>
         </form>

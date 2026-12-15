@@ -253,9 +253,9 @@ canvas {
 /* Formulario estándar: rejilla adaptable, campos con etiqueta encima y acciones en su propia fila. */
 .ef-form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   gap: 1rem;
-  align-items: end;
+  align-items: start;
 }
 
 .ef-form > * {
@@ -266,15 +266,31 @@ canvas {
 .ef-form > h3,
 .ef-form > p,
 .ef-form > .wide,
+.ef-form > fieldset,
+.ef-form > .form-note,
+.ef-form > .ef-alert,
+.ef-form > .form-error,
+.ef-form > .ef-form-error,
 .ef-form > .ef-form-actions {
   grid-column: 1 / -1;
   margin: 0;
+}
+
+.ef-form > button,
+.ef-form > .button {
+  justify-self: start;
 }
 
 .ef-form .field input:not([type='checkbox']):not([type='radio']),
 .ef-form .field select,
 .ef-form .field textarea {
   padding: 0.65rem 0.75rem;
+}
+
+.ef-form-error {
+  margin: 0;
+  color: var(--color-error-text);
+  font-size: 0.9rem;
 }
 
 .ef-form-actions,
@@ -287,6 +303,10 @@ canvas {
 
 .ef-form .field {
   min-width: 0;
+}
+
+.ef-form .field {
+  align-content: start;
 }
 
 .ef-form .field input:not([type='checkbox']):not([type='radio']),
