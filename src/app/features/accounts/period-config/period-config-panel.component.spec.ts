@@ -472,20 +472,66 @@ describe('PeriodConfigPanelComponent (ciclo uniforme)', () => {
       expect(component.applying()).toBeFalse();
     });
 
-    it('a new preview (new hash) after success of a different intent gets a different key', async () => {
+    it('an uncertain intent cannot be discarded: it blocks any other intent until the retry resolves it, and a rejected retry requires a new query', async () => {
       setup('ACCOUNT_ADMIN');
       const key = await failFirstPut((put) => put.error(new ProgressEvent('error')));
-      component.dismissUncertain();
-      component.discardPreview();
-      showPreview(15, preview({ previewHash: 'hash-9' }));
 
+      // no hay «Cerrar», «Ver efectos» y «Aplicar» están bloqueados y ni siquiera se pide otra vista previa
+      expect(Array.from(root().querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Cerrar')).toBeFalse();
+      expect((root().querySelector('button[type=submit]') as HTMLButtonElement).disabled).toBeTrue();
+      component.loadPreview();
+      await component.confirmApply();
+      httpTesting.expectNone(`${base}/period-config`);
+      httpTesting.expectNone(`${base}/period-config/preview?day=15`);
+
+      // el reintento recibe un rechazo definitivo (hash obsoleto): la intención original queda resuelta y se pide una consulta nueva
+      component.retryUncertain();
+      const retry = httpTesting.expectOne(`${base}/period-config`);
+      expect(retry.request.headers.get('Idempotency-Key')).toBe(key);
+      retry.flush({ code: 'PERIOD_PREVIEW_STALE' }, { status: 409, statusText: 'Conflict' });
+      await flushMicrotasks();
+      expect(component.uncertain()).toBeNull();
+      expect(component.preview()).toBeNull();
+      httpTesting.expectOne(`${base}/period-config/preview?day=15`).flush(preview({ previewHash: 'hash-9' }));
+      fixture.detectChanges();
+
+      // la intención nueva usa una clave distinta
       const done = component.confirmApply();
       await flushMicrotasks();
       const put = httpTesting.expectOne(`${base}/period-config`);
       expect(put.request.headers.get('Idempotency-Key')).not.toBe(key);
+      expect(put.request.body).toEqual({ cycleStartDay: 15, previewHash: 'hash-9' });
       put.flush({});
       httpTesting.expectOne(`${base}/period-config`).flush(applied);
       await done;
+    });
+
+    it('the uncertain intent survives changing the day and changing account (A → B → A) and is retried with its original key and body', async () => {
+      setup('ACCOUNT_ADMIN');
+      const key = await failFirstPut((put) => put.error(new ProgressEvent('error')));
+
+      component.form.controls.cycleStartDay.setValue(25);
+      expect(component.preview()).toBeNull(); // la vista previa antigua no se reutiliza
+      selectedAccountId.set(2);
+      fixture.detectChanges();
+      expect(component.uncertain()).toBeNull(); // la cuenta B no hereda el aviso
+      selectedAccountId.set(1);
+      fixture.detectChanges();
+
+      expect(component.uncertain()?.day).toBe(15);
+      expect(text()).toContain('No pudimos confirmar si el día 15 se aplicó');
+      expect(component.preview()).toBeNull();
+
+      component.retryUncertain();
+      const retry = httpTesting.expectOne(`${base}/period-config`);
+      expect(retry.request.headers.get('Idempotency-Key')).toBe(key);
+      expect(retry.request.body).toEqual({ cycleStartDay: 15, previewHash: 'hash-1' });
+      retry.flush({});
+      httpTesting.expectOne(`${base}/period-config`).flush(applied);
+      await flushMicrotasks();
+      fixture.detectChanges();
+      expect(component.uncertain()).toBeNull();
+      expect(text()).toContain('Listo: la cuenta usa el ciclo desde el día 15');
     });
 
     it('a failed reload after a successful PUT reports the change as applied and does not fall back to calendar mode', async () => {
@@ -554,6 +600,108 @@ describe('PeriodConfigPanelComponent (ciclo uniforme)', () => {
 
       expect(component.uncertain()).toBeNull();
       expect(component.formError()).toBeNull();
+    });
+  });
+
+  describe('generación de la operación (F3-R04: A → B → A)', () => {
+    const applied = { accountId: 1, mode: 'FINANCIAL_CYCLE', configs: [{ cycleStartDay: 15, effectiveYear: 2000, effectiveMonth: 1 }] };
+    const roundTrip = () => {
+      selectedAccountId.set(2);
+      fixture.detectChanges();
+      selectedAccountId.set(1);
+      fixture.detectChanges();
+    };
+
+    it('a late successful PUT of the previous visit to account A updates the store but shows nothing in the new visit', async () => {
+      setup('ACCOUNT_ADMIN');
+      showPreview();
+      const done = component.confirmApply();
+      await flushMicrotasks();
+      const put = httpTesting.expectOne(`${base}/period-config`);
+      roundTrip();
+
+      put.flush({});
+      httpTesting.expectOne(`${base}/period-config`).flush(applied);
+      await done;
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('Listo:');
+      expect(component.preview()).toBeNull();
+      expect(component.applying()).toBeFalse();
+      expect(component.form.enabled).toBeTrue();
+      expect(component['periodStore'].unresolvedApplies()).toEqual({});
+      expect(component.currentStartDay()).toBe(15); // el store sí quedó al día
+    });
+
+    it('a late uncertain failure of the previous visit leaves the intent tracked: the banner shows on returning to A and retry reuses the key', async () => {
+      setup('ACCOUNT_ADMIN');
+      showPreview();
+      const done = component.confirmApply();
+      await flushMicrotasks();
+      const put = httpTesting.expectOne(`${base}/period-config`);
+      const key = put.request.headers.get('Idempotency-Key');
+      roundTrip();
+
+      put.error(new ProgressEvent('error'));
+      await done;
+      fixture.detectChanges();
+
+      expect(component.uncertain()?.day).toBe(15);
+      expect(text()).toContain('No pudimos confirmar si el día 15 se aplicó');
+      component.retryUncertain();
+      const retry = httpTesting.expectOne(`${base}/period-config`);
+      expect(retry.request.headers.get('Idempotency-Key')).toBe(key);
+      retry.flush({});
+      httpTesting.expectOne(`${base}/period-config`).flush(applied);
+      await flushMicrotasks();
+      expect(component.uncertain()).toBeNull();
+    });
+
+    it('a late definitive rejection of the previous visit does not write an error into the new visit', async () => {
+      setup('ACCOUNT_ADMIN');
+      showPreview();
+      const done = component.confirmApply();
+      await flushMicrotasks();
+      const put = httpTesting.expectOne(`${base}/period-config`);
+      roundTrip();
+
+      put.flush({ code: 'PERIOD_PREVIEW_STALE' }, { status: 409, statusText: 'Conflict' });
+      await done;
+      fixture.detectChanges();
+
+      httpTesting.expectNone(`${base}/period-config/preview?day=15`);
+      expect(component.formError()).toBeNull();
+      expect(component.preview()).toBeNull();
+    });
+
+    it('a preview response of the previous visit is discarded even though account and day match again', () => {
+      setup('ACCOUNT_ADMIN');
+      component.form.setValue({ cycleStartDay: 15 });
+      component.loadPreview();
+      const request = httpTesting.expectOne(`${base}/period-config/preview?day=15`);
+      roundTrip();
+      fixture.detectChanges();
+
+      expect(request.cancelled).toBeTrue();
+      expect(component.preview()).toBeNull();
+      expect(component.previewLoading()).toBeFalse();
+    });
+
+    it('the confirmation dialog of the previous visit cannot submit, even if an identical preview is shown again after A → B → A', async () => {
+      setup('ACCOUNT_ADMIN');
+      showPreview();
+      onAsk = () => {
+        roundTrip();
+        component.form.setValue({ cycleStartDay: 15 });
+        component.loadPreview();
+        httpTesting.expectOne(`${base}/period-config/preview?day=15`).flush(preview());
+      };
+
+      await component.confirmApply();
+      fixture.detectChanges();
+
+      httpTesting.expectNone(`${base}/period-config`);
+      expect(component.applying()).toBeFalse();
     });
   });
 });

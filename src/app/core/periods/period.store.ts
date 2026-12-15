@@ -25,6 +25,7 @@ import {
   resolveSelectionPeriod,
   spanLastPeriods
 } from './period-resolver';
+import { isDefinitiveRejection } from './period-errors';
 import { PeriodsApiService } from './periods-api.service';
 
 export interface PeriodConfigState {
@@ -150,7 +151,25 @@ export class PeriodStore {
    * falla, devuelve `reloaded: false` (el cambio ya está hecho; no se trata como modo calendario).
    */
   applyUniformCycle(accountId: number, request: ApplyUniformCycleRequest): Observable<{ reloaded: boolean }> {
-    return this.api().applyUniformCycle(accountId, request).pipe(switchMap(() => this.refreshConfig(accountId).pipe(map((reloaded) => ({ reloaded })))));
+    return this.api().applyUniformCycle(accountId, request).pipe(
+      // Un PUT con resultado incierto queda registrado por cuenta, fuera del componente: sobrevive a cambiar de cuenta o de pantalla
+      // y bloquea otra intención hasta resolverse (éxito o rechazo definitivo) con la misma solicitud y la misma Idempotency-Key.
+      tap({
+        next: () => this.setUnresolved(accountId, null),
+        error: (error: unknown) => this.setUnresolved(accountId, isDefinitiveRejection(error) ? null : request)
+      }),
+      switchMap(() => this.refreshConfig(accountId).pipe(map((reloaded) => ({ reloaded }))))
+    );
+  }
+
+  /** Solicitudes de aplicación cuyo resultado se desconoce (posiblemente confirmadas), por cuenta. */
+  readonly unresolvedApplies = signal<Readonly<Record<number, ApplyUniformCycleRequest>>>({});
+
+  private setUnresolved(accountId: number, request: ApplyUniformCycleRequest | null): void {
+    this.unresolvedApplies.update((current) => {
+      const { [accountId]: _previous, ...rest } = current;
+      return request ? { ...rest, [accountId]: request } : rest;
+    });
   }
 
   /**
@@ -173,6 +192,7 @@ export class PeriodStore {
   }
 
   clear(): void {
+    this.unresolvedApplies.set({});
     this.state.set(null);
     this.remoteCache.clear();
     this.error.set(null);

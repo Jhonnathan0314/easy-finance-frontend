@@ -17,7 +17,6 @@ interface Intent {
   accountId: number;
   day: number;
   hash: string;
-  preview: UniformPreviewDto;
 }
 
 const INCONSISTENT_MESSAGE =
@@ -76,7 +75,7 @@ const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Activa', PAID: 'Pagada'
               <small id="pc-day-help">Con 1 el ciclo coincide con el mes calendario.</small>
             </label>
             <div class="ef-form-actions">
-              <button class="button secondary" type="submit" [disabled]="previewLoading() || applying() || form.invalid">
+              <button class="button secondary" type="submit" [disabled]="previewLoading() || applying() || uncertain() !== null || form.invalid">
                 {{ previewLoading() ? 'Consultando...' : 'Ver efectos del cambio' }}
               </button>
             </div>
@@ -102,9 +101,8 @@ const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Activa', PAID: 'Pagada'
               No pudimos confirmar si el día {{ pendingIntent.day }} se aplicó (se perdió la conexión o el servidor no respondió a tiempo).
               Es posible que el cambio sí se haya guardado.
             </p>
-            <p>Pulsa «Reintentar»: es seguro, si ya estaba aplicado no se repite ni se duplica nada.</p>
+            <p>Pulsa «Reintentar»: es seguro, si ya estaba aplicado no se repite ni se duplica nada. Hasta resolverlo no se puede iniciar otro cambio.</p>
             <button class="button secondary" type="button" (click)="retryUncertain()" [disabled]="applying()">Reintentar</button>
-            <button class="button secondary" type="button" (click)="dismissUncertain()" [disabled]="applying()">Cerrar</button>
           </div>
         }
 
@@ -252,8 +250,15 @@ export class PeriodConfigPanelComponent implements OnInit {
   readonly formError = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly preview = signal<UniformPreviewDto | null>(null);
-  /** Intención cuyo PUT terminó sin respuesta confiable: pudo haberse aplicado. */
-  readonly uncertain = signal<Intent | null>(null);
+  /**
+   * Intención de la cuenta seleccionada cuyo PUT terminó sin respuesta confiable (pudo haberse aplicado). Vive en el store por cuenta:
+   * no se pierde al cambiar de cuenta, de día o de pantalla, y no hay forma de descartarla: se resuelve reintentando con la misma clave.
+   */
+  readonly uncertain = computed<Intent | null>(() => {
+    const accountId = this.accountStore.selectedAccountId();
+    const request = accountId ? this.periodStore.unresolvedApplies()[accountId] : undefined;
+    return accountId && request ? { accountId, day: request.cycleStartDay, hash: request.previewHash } : null;
+  });
   /** El cambio se aplicó pero la pantalla no pudo recargar la configuración. */
   readonly reloadFailed = signal(false);
 
@@ -278,6 +283,8 @@ export class PeriodConfigPanelComponent implements OnInit {
   });
 
   private previewRequest: Subscription | null = null;
+  /** Se incrementa en cada cambio de cuenta: una respuesta o diálogo de una generación anterior (A → B → A) se descarta aunque la cuenta coincida. */
+  private generation = 0;
 
   constructor() {
     // Cambiar el día invalida la vista previa mostrada y cancela la consulta en vuelo: nunca se muestra ni se confirma un efecto que ya no corresponde al campo.
@@ -292,10 +299,10 @@ export class PeriodConfigPanelComponent implements OnInit {
     effect(() => {
       this.accountStore.selectedAccountId();
       untracked(() => {
+        this.generation += 1;
         this.resetPreview();
         this.formError.set(null);
         this.successMessage.set(null);
-        this.uncertain.set(null);
         this.reloadFailed.set(false);
         this.finishApplying();
       });
@@ -315,7 +322,8 @@ export class PeriodConfigPanelComponent implements OnInit {
     const day = this.form.getRawValue().cycleStartDay;
     this.successMessage.set(null);
 
-    if (!accountId || this.previewLoading() || this.applying()) {
+    // Con una aplicación posiblemente confirmada no se inicia otra intención: primero se resuelve con «Reintentar».
+    if (!accountId || this.previewLoading() || this.applying() || this.uncertain()) {
       return;
     }
 
@@ -326,6 +334,7 @@ export class PeriodConfigPanelComponent implements OnInit {
 
     this.formError.set(null);
     this.previewLoading.set(true);
+    const generation = this.generation;
     this.previewRequest = this.periodsApi
       .previewUniformCycle(accountId, day)
       .pipe(take(1))
@@ -334,14 +343,14 @@ export class PeriodConfigPanelComponent implements OnInit {
           this.previewLoading.set(false);
 
           // La respuesta solo vale si sigue siendo la que se pidió: misma cuenta, mismo día en el campo y mismo día/cuenta en el cuerpo.
-          if (this.matchesIntent(accountId, day) && preview.accountId === accountId && preview.targetDay === day) {
+          if (generation === this.generation && this.matchesIntent(accountId, day) && preview.accountId === accountId && preview.targetDay === day) {
             this.preview.set(preview);
           }
         },
         error: (error: unknown) => {
           this.previewLoading.set(false);
 
-          if (this.matchesIntent(accountId, day)) {
+          if (generation === this.generation && this.matchesIntent(accountId, day)) {
             this.preview.set(null);
             this.formError.set(periodErrorMessage(periodErrorCode(error), 'No se pudieron consultar los efectos del cambio.'));
           }
@@ -359,12 +368,13 @@ export class PeriodConfigPanelComponent implements OnInit {
     const accountId = this.accountStore.selectedAccountId();
 
     // Un envío a la vez: el botón se deshabilita, pero el guard cubre Enter/doble clic antes de que Angular repinte.
-    if (!accountId || !preview || this.applying() || preview.blockers.length > 0 || preview.alreadyApplied) {
+    if (!accountId || !preview || this.applying() || this.uncertain() || preview.blockers.length > 0 || preview.alreadyApplied) {
       return;
     }
 
     // Intención original: la cuenta, el día y la vista previa que la persona vio al pulsar «Aplicar».
-    const intent = { accountId, day: preview.targetDay, hash: preview.previewHash, preview };
+    const intent: Intent = { accountId, day: preview.targetDay, hash: preview.previewHash };
+    const generation = this.generation;
 
     if (preview.accountId !== intent.accountId || !this.matchesIntent(intent.accountId, intent.day)) {
       this.formError.set(INCONSISTENT_MESSAGE);
@@ -388,13 +398,13 @@ export class PeriodConfigPanelComponent implements OnInit {
       return;
     }
 
-    if (this.preview() !== intent.preview || !this.matchesIntent(intent.accountId, intent.day)) {
+    if (generation !== this.generation || this.preview() !== preview || !this.matchesIntent(intent.accountId, intent.day)) {
       this.finishApplying();
       this.formError.set(INCONSISTENT_MESSAGE);
       return;
     }
 
-    this.submit(intent);
+    this.submit(intent, false);
   }
 
   /** Reintento tras un resultado incierto: misma intención y misma Idempotency-Key, así que si ya se confirmó solo se repite la respuesta. */
@@ -405,18 +415,9 @@ export class PeriodConfigPanelComponent implements OnInit {
       return;
     }
 
-    if (this.accountStore.selectedAccountId() !== intent.accountId) {
-      this.uncertain.set(null);
-      return;
-    }
-
     this.applying.set(true);
     this.form.disable({ emitEvent: false });
-    this.submit(intent);
-  }
-
-  dismissUncertain(): void {
-    this.uncertain.set(null);
+    this.submit(intent, true);
   }
 
   /** Reintenta solo la recarga de la configuración, cuando el cambio ya se aplicó pero la pantalla no pudo actualizarse. */
@@ -432,18 +433,22 @@ export class PeriodConfigPanelComponent implements OnInit {
     }
   }
 
-  private submit(intent: Intent): void {
+  private submit(intent: Intent, isRetry: boolean): void {
+    const generation = this.generation;
     this.formError.set(null);
-    this.uncertain.set(null);
     this.reloadFailed.set(false);
     this.periodStore
       .applyUniformCycle(intent.accountId, { cycleStartDay: intent.day, previewHash: intent.hash })
       .pipe(take(1))
       .subscribe({
         next: ({ reloaded }) => {
-          this.finishIfCurrent(intent.accountId);
+          // La respuesta solo se muestra en la misma generación de la pantalla (no tras A → B → A); el store ya la registró.
+          if (generation !== this.generation) {
+            return;
+          }
 
-          // Si mientras tanto se cambió de cuenta, el resultado pertenece a otra pantalla: no se muestra aquí.
+          this.finishApplying();
+
           if (this.accountStore.selectedAccountId() === intent.accountId) {
             this.resetPreview();
             this.reloadFailed.set(!reloaded);
@@ -455,16 +460,21 @@ export class PeriodConfigPanelComponent implements OnInit {
           }
         },
         error: (error: unknown) => {
-          this.finishIfCurrent(intent.accountId);
-
-          if (this.accountStore.selectedAccountId() !== intent.accountId) {
+          if (generation !== this.generation) {
             return;
           }
 
+          this.finishApplying();
+
+          // Sin respuesta o error del servidor: el store ya dejó la intención como pendiente (`uncertain`); no se afirma que falló
+          // y se conserva la vista previa original.
           if (!isDefinitiveRejection(error)) {
-            // Sin respuesta o error del servidor: el cambio pudo haberse guardado. No se afirma que falló ni se reinicia la vista previa.
-            this.uncertain.set(intent);
             return;
+          }
+
+          if (isRetry) {
+            // La intención original quedó resuelta (rechazada): cualquier otra requiere una consulta nueva.
+            this.resetPreview();
           }
 
           const code = periodErrorCode(error);
@@ -512,13 +522,6 @@ export class PeriodConfigPanelComponent implements OnInit {
     this.previewLoading.set(false);
     this.preview.set(null);
     this.open.set(new Set());
-  }
-
-  /** El bloqueo de «aplicando» pertenece a la cuenta que lo inició: la respuesta tardía de otra cuenta no lo toca. */
-  private finishIfCurrent(accountId: number): void {
-    if (this.accountStore.selectedAccountId() === accountId) {
-      this.finishApplying();
-    }
   }
 
   private finishApplying(): void {

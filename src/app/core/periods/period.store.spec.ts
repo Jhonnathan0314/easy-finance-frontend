@@ -166,6 +166,31 @@ describe('PeriodStore', () => {
     expect(store.usesCycles()).toBeTrue();
   });
 
+  it('tracks an uncertain apply per account and clears it on success or a definitive rejection', () => {
+    const req = { cycleStartDay: 15, previewHash: 'h' };
+    const attempt = (status: number | 'network', accountId = 1) => {
+      store.applyUniformCycle(accountId, req).subscribe({ error: () => undefined });
+      const call = httpTesting.expectOne(`http://localhost:8080/api/v1/accounts/${accountId}/period-config`);
+      status === 'network' ? call.error(new ProgressEvent('error')) : call.flush({ code: 'X' }, { status, statusText: 'x' });
+    };
+
+    attempt('network');
+    expect(store.unresolvedApplies()).toEqual({ 1: req });
+    attempt(503, 2);
+    expect(store.unresolvedApplies()).toEqual({ 1: req, 2: req });
+    attempt(409);
+    expect(store.unresolvedApplies()).toEqual({ 2: req });
+
+    store.applyUniformCycle(2, req).subscribe();
+    httpTesting.expectOne('http://localhost:8080/api/v1/accounts/2/period-config').flush({});
+    httpTesting.expectOne('http://localhost:8080/api/v1/accounts/2/period-config').flush(configResponse);
+    expect(store.unresolvedApplies()).toEqual({});
+
+    attempt('network');
+    store.clear();
+    expect(store.unresolvedApplies()).toEqual({});
+  });
+
   it('the reload of account A does not overwrite the state once the store moved to account B', () => {
     store.ensureLoaded(1).subscribe();
     httpTesting.expectOne(`${base}/period-config`).flush(configResponse);
