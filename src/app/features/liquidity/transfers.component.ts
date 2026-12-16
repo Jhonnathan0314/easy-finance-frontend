@@ -15,7 +15,7 @@ import { ReasonBoxComponent } from '../receivables/reason-box.component';
 import { LIQUIDITY_STYLES } from './liquidity-styles';
 import { DateEsPipe } from '../../shared/format/format.pipes';
 
-export type TransferMode = 'GENERIC' | 'CASH_WITHDRAWAL' | 'CARD_PAYMENT';
+export type TransferMode = 'GENERIC' | 'CASH_WITHDRAWAL';
 
 /** EF-08: transferencias entre cuentas financieras. No crean gastos ni ingresos; el tipo se deriva del destino. */
 @Component({
@@ -212,19 +212,13 @@ export class TransfersComponent {
     if (mode === 'CASH_WITHDRAWAL') {
       return candidates.filter((account) => account.kind === 'CASH');
     }
-    if (mode === 'CARD_PAYMENT') {
-      return candidates.filter((account) => account.kind === 'CREDIT_CARD');
-    }
-
-    return candidates;
+    return candidates.filter((account) => account.kind !== 'CREDIT_CARD');
   });
   readonly ownOnlyWarning = computed(() => !this.store.isAdmin() && this.store.transferableAccounts().length < 2);
   readonly modeHelp = computed(() => {
     switch (this.mode()) {
       case 'CASH_WITHDRAWAL':
         return 'Retiro a efectivo: del banco o la billetera a una cuenta de efectivo. No lo registres además como gasto.';
-      case 'CARD_PAYMENT':
-        return 'Pago de tarjeta: de una cuenta líquida a la tarjeta de crédito. Baja tu liquidez y la deuda de la tarjeta.';
       default:
         return 'Entre cuentas: efectivo, bancos, billeteras (también entre titulares).';
     }
@@ -280,6 +274,10 @@ export class TransfersComponent {
     this.message.set(null);
     if (!this.store.canTransfer(from, to)) {
       this.error.set(liquidityMessage('TRANSFER_NOT_ALLOWED'));
+      return;
+    }
+    if (to?.kind === 'CREDIT_CARD') {
+      this.error.set('Los pagos de tarjetas se registran desde el cierre de la tarjeta, no como transferencia entre cuentas.');
       return;
     }
     if (raw.date > this.today) {

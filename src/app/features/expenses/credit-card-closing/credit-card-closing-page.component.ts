@@ -15,6 +15,7 @@ import { serverMessageOrGeneric } from '../../../core/errors/error-text';
 import { DialogService } from '../../../shared/dialog/dialog.service';
 import { COMMON_ERROR_TEXT } from '../../../core/errors/common-messages';
 import { confirmGuarded } from '../../../shared/dialog/guarded-action';
+import { todayBogota } from '../../../core/liquidity/liquidity.utils';
 
 @Component({
   selector: 'ef-credit-card-closing-page',
@@ -104,6 +105,13 @@ import { confirmGuarded } from '../../../shared/dialog/guarded-action';
                 </select>
                 <small class="hint">Si la seleccionas, se registra únicamente la salida efectivamente liquidada.</small>
               </label>
+              @if (filterForm.controls.sourceFinancialAccountId.value) {
+                <label class="field">
+                  <span>Fecha efectiva del pago</span>
+                  <input type="date" formControlName="settlementDate" [max]="today" required>
+                  <small class="hint">Se usa para la salida bancaria; no se toma la fecha final del período.</small>
+                </label>
+              }
             }
             <div class="form-actions">
               <button class="button" type="submit" [disabled]="filterForm.invalid || store.isLoadingPreview()">
@@ -207,6 +215,7 @@ import { confirmGuarded } from '../../../shared/dialog/guarded-action';
 })
 export class CreditCardClosingPageComponent implements OnInit {
   private readonly inFlight = new Set<string>();
+  private closingIdempotencyKey: string | null = null;
   private readonly dialog = inject(DialogService);
   protected readonly store = inject(CreditCardClosingStore);
   protected readonly warningText = cardWarningText;
@@ -255,6 +264,7 @@ export class CreditCardClosingPageComponent implements OnInit {
   private readonly appliedTargetState = signal<ClosingTargetState>('PAID');
   readonly confirmLabel = computed(() => (this.appliedTargetState() === 'IN_POCKET' ? 'Pasar a en bolsillo' : 'Marcar como pagado'));
   readonly accountId = computed(() => this.accountStore.selectedAccountId() ?? 0);
+  readonly today = todayBogota();
   readonly isAdmin = computed(() => this.accountStore.selectedAccount()?.currentUserRole === 'ACCOUNT_ADMIN');
 
   readonly filterForm = this.fb.group({
@@ -263,7 +273,8 @@ export class CreditCardClosingPageComponent implements OnInit {
     to: ['', [Validators.required]],
     categoryIds: [[] as number[]],
     targetState: ['PAID' as ClosingTargetState],
-    sourceFinancialAccountId: [0]
+    sourceFinancialAccountId: [0],
+    settlementDate: [this.today, Validators.required]
   });
 
   ngOnInit(): void {
@@ -282,6 +293,7 @@ export class CreditCardClosingPageComponent implements OnInit {
 
     const raw = this.filterForm.getRawValue();
     this.deselectedIds.set(new Set());
+    this.closingIdempotencyKey = null;
     this.appliedCategoryIds = raw.categoryIds;
     this.appliedTargetState.set(raw.targetState);
     this.store.calculate(this.accountId(), raw.paymentMethodId, raw.from, raw.to, raw.categoryIds, raw.targetState).pipe(take(1)).subscribe({ error: () => undefined });
@@ -303,8 +315,15 @@ export class CreditCardClosingPageComponent implements OnInit {
       }
 
       const source = this.filterForm.controls.sourceFinancialAccountId.value || undefined;
+      if (source && !this.filterForm.controls.settlementDate.value) {
+        this.filterForm.controls.settlementDate.markAsTouched();
+        return;
+      }
+      if (source && !this.closingIdempotencyKey) {
+        this.closingIdempotencyKey = `closing-${crypto.randomUUID()}`;
+      }
       const confirm$ = source
-        ? this.store.confirm(accountId, paymentMethodId, from, to, this.appliedCategoryIds, this.appliedTargetState(), this.selectedExpenses().map((expense) => expense.id), source)
+        ? this.store.confirm(accountId, paymentMethodId, from, to, this.appliedCategoryIds, this.appliedTargetState(), this.selectedExpenses().map((expense) => expense.id), source, this.filterForm.controls.settlementDate.value, this.closingIdempotencyKey ?? undefined)
         : this.store.confirm(accountId, paymentMethodId, from, to, this.appliedCategoryIds, this.appliedTargetState(), this.selectedExpenses().map((expense) => expense.id));
       confirm$.pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
     });
@@ -312,7 +331,8 @@ export class CreditCardClosingPageComponent implements OnInit {
 
   startNewClosing(): void {
     this.store.reset();
-    this.filterForm.reset({ paymentMethodId: 0, from: '', to: '', categoryIds: [], targetState: 'PAID', sourceFinancialAccountId: 0 });
+    this.closingIdempotencyKey = null;
+    this.filterForm.reset({ paymentMethodId: 0, from: '', to: '', categoryIds: [], targetState: 'PAID', sourceFinancialAccountId: 0, settlementDate: this.today });
   }
 
   isSelected(expenseId: number): boolean {

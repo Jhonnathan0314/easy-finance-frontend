@@ -27,7 +27,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
       @if (current(); as opening) {
         <p data-testid="opening-current">Apertura vigente: <strong>{{ money(opening.amount) }}</strong> al cierre del <strong>{{ opening.balanceDate | dateEs }}</strong>.</p>
       } @else {
-        <p class="notice" data-testid="opening-missing">Esta cuenta aún no tiene saldo de apertura (no inicializada): no se calcula su saldo hasta registrarlo.</p>
+        <p class="notice" data-testid="opening-missing">Esta cuenta aún no tiene saldo de apertura. Registre el saldo inicial para calcular su saldo actual.</p>
       }
 
       @if (store.canWrite()) {

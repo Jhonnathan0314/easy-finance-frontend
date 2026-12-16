@@ -9,7 +9,6 @@ import { BalanceView, FinancialAccountView } from '../../core/liquidity/liquidit
 import { LiquidityStore } from '../../core/liquidity/liquidity.store';
 import { copText, kindLabel, ownerLabel, todayBogota } from '../../core/liquidity/liquidity.utils';
 import { AccountStore } from '../../core/state/account.store';
-import { AccountLedgerComponent } from './account-ledger.component';
 import { LIQUIDITY_STYLES } from './liquidity-styles';
 import { LiquidityWarningsComponent } from './liquidity-warnings.component';
 import { OpeningBalanceFormComponent } from './opening-balance-form.component';
@@ -19,7 +18,7 @@ import { ReconciliationComponent } from './reconciliation.component';
 @Component({
   selector: 'ef-financial-account-detail',
   standalone: true,
-  imports: [RouterLink, LiquidityWarningsComponent, OpeningBalanceFormComponent, AccountLedgerComponent, ReconciliationComponent],
+  imports: [RouterLink, LiquidityWarningsComponent, OpeningBalanceFormComponent, ReconciliationComponent],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="fad-title" data-testid="account-detail">
@@ -41,9 +40,7 @@ import { ReconciliationComponent } from './reconciliation.component';
           @if (balanceError(); as text) {
             <p class="error" role="alert" data-testid="balance-error">{{ text }}</p>
           } @else if (balance(); as b) {
-            @if (b.status === 'NOT_INITIALIZED') {
-              <p class="notice" data-testid="not-initialized">Cuenta no inicializada: registra su saldo de apertura para calcular el saldo.</p>
-            } @else {
+            @if (b.status !== 'NOT_INITIALIZED') {
               <dl class="summary">
                 <div class="figure"><dt>{{ fa.accountClass === 'LIABILITY' ? 'Deuda' : 'Saldo' }} al {{ b.asOf }}</dt><dd data-testid="balance-computed" [class.neg]="(b.computedBalance ?? 0) < 0">{{ money(b.computedBalance) }}</dd></div>
                 @if (fa.accountClass === 'LIQUID') { <div class="figure"><dt>Saldo de apertura</dt><dd>{{ money(b.openingAmount) }}</dd></div> }
@@ -79,20 +76,15 @@ import { ReconciliationComponent } from './reconciliation.component';
 
         @if (fa.accountClass === 'LIQUID') {
           <ef-opening-balance-form [accountId]="accountId()" [account]="fa" [opening]="openingInfo()" (saved)="onOpeningSaved()" />
-          @if (initialized() === true) {
-            <ef-account-ledger [accountId]="accountId()" [financialAccountId]="fa.id" [refreshKey]="refreshKey()" [unassigned]="balance()?.unassigned ?? null" />
-          } @else if (initialized() === false) {
-            <section class="panel stack" aria-labelledby="ledger-pending-title" data-testid="ledger-pending">
-              <h2 id="ledger-pending-title">Saldo pendiente de inicialización</h2>
-              <p class="notice">Esta cuenta aún no tiene saldo de apertura. Registre el saldo inicial para calcular su saldo actual.</p>
-              @if (store.canWrite()) { <button type="button" class="button btn-success" data-testid="opening-cta" (click)="focusOpening()">Registrar saldo de apertura</button> }
-            </section>
-          }
         }
         @if (fa.accountClass === 'LIQUID') {
-          <ef-reconciliation [accountId]="accountId()" [financialAccountId]="fa.id" [refreshKey]="refreshKey()" />
+          @if (!showReconciliation()) {
+            <button type="button" class="button secondary" data-testid="compare-bank" (click)="showReconciliation.set(true)">Comparar saldo con el banco</button>
+          } @else {
+            <ef-reconciliation [accountId]="accountId()" [financialAccountId]="fa.id" [refreshKey]="refreshKey()" />
+          }
         } @else {
-          <p class="info" data-testid="no-reconciliation">La conciliación aplica a cuentas de efectivo, banco o billetera. La deuda de la tarjeta se revisa con el extracto de la tarjeta.</p>
+          <p class="hint" data-testid="no-reconciliation">La deuda de la tarjeta se consulta en Tarjetas de crédito.</p>
         }
       } @else {
         <p class="meta" role="status">Cargando cuenta…</p>
@@ -114,8 +106,9 @@ export class FinancialAccountDetailComponent {
   readonly balanceError = signal<string | null>(null);
   readonly asOf = signal(this.today);
   readonly refreshKey = signal(0);
-  /** `true` con apertura registrada, `false` sin apertura (no se pide el libro), `null` aún se desconoce. */
+  /** Retained only for opening-form refresh compatibility; no ledger is loaded from this detail. */
   readonly initialized = signal<boolean | null>(null);
+  readonly showReconciliation = signal(false);
   readonly openingInfo = computed(() => {
     const b = this.balance();
 
@@ -148,8 +141,6 @@ export class FinancialAccountDetailComponent {
     this.api.getBalance(this.accountId(), fa.id, this.asOf() || null).pipe(take(1)).subscribe({
       next: (balance) => {
         this.balance.set(balance);
-        // El libro no depende de `asOf`: NOT_YET_OPEN (fecha anterior a la apertura) sí tiene apertura; solo NOT_INITIALIZED no.
-        this.initialized.set(balance.status !== 'NOT_INITIALIZED');
       },
       error: (error: unknown) => {
         this.balance.set(null);
