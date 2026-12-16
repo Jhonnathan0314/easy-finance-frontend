@@ -6,7 +6,9 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
-RUN npm run build -- --configuration production
+# production (por defecto) = API pública; local = misma origen (/api, proxied por Nginx hacia el backend)
+ARG ANGULAR_CONFIGURATION=production
+RUN npm run build -- --configuration ${ANGULAR_CONFIGURATION}
 
 FROM nginx:1.27-alpine
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
