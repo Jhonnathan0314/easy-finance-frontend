@@ -8,6 +8,7 @@ import {
   CreateCapitalMovementResponse,
   InterestProjectionResponse,
   CreateManualDebtRequest,
+  UpdateDebtBudgetPlanRequest,
   DebtListFilters,
   DebtPaymentListFilters,
   DebtPaymentReconciliation,
@@ -164,6 +165,17 @@ export class DebtsStore {
     this.error.set(null);
 
     return this.debtsApi.createManualDebt(accountId, request).pipe(
+      switchMap(() => this.loadDebts(accountId)),
+      catchError((error: unknown) => this.handleError(error)),
+      finalize(() => this.isSaving.set(false))
+    );
+  }
+
+  updateBudgetPlan(accountId: number, debtId: number, request: UpdateDebtBudgetPlanRequest): Observable<DebtResponseDto[]> {
+    this.ensureAccount(accountId);
+    this.isSaving.set(true);
+    this.error.set(null);
+    return this.debtsApi.updateBudgetPlan(accountId, debtId, request).pipe(
       switchMap(() => this.loadDebts(accountId)),
       catchError((error: unknown) => this.handleError(error)),
       finalize(() => this.isSaving.set(false))
