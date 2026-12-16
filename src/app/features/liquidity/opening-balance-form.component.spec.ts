@@ -26,7 +26,7 @@ describe('OpeningBalanceFormComponent (EF-08)', () => {
     const text = q('opening-explain')?.textContent ?? '';
     expect(text).toContain('al cierre');
     expect(text).toContain('posteriores');
-    expect(q('opening-missing')?.textContent).toContain('no inicializada');
+    expect(q('opening-missing')?.textContent).toContain('aún no tiene saldo de apertura');
   });
 
   it('shows the current opening and warns that a new one replaces it', () => {

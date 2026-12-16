@@ -33,8 +33,10 @@ describe('FinancialAccountDetailComponent (EF-08)', () => {
     expect(q('warning-structural')).toBeNull();
     expect(q('warning-data')).toBeNull();
     expect(q('opening-balance')).not.toBeNull();
-    expect(q('ledger')).not.toBeNull();
-    expect(q('reconciliation')).not.toBeNull();
+    // Simplificación: el detalle ya no incluye el libro; la conciliación se abre bajo demanda.
+    expect(q('ledger')).toBeNull();
+    expect(q('compare-bank')).not.toBeNull();
+    expect(q('reconciliation')).toBeNull();
   });
 
   it('shows the data warning separately when movements are unassigned', () => {
@@ -46,7 +48,6 @@ describe('FinancialAccountDetailComponent (EF-08)', () => {
 
   it('shows the not-initialized state and keeps the opening form available', () => {
     setup(bank, { ...balanceView, status: 'NOT_INITIALIZED', computedBalance: null, openingAmount: null, balanceDate: null });
-    expect(q('not-initialized')).not.toBeNull();
     expect(q('opening-missing')).not.toBeNull();
     expect(q('balance-computed')).toBeNull();
   });
@@ -64,33 +65,20 @@ describe('FinancialAccountDetailComponent (EF-08)', () => {
     expect(q('balance-error')?.textContent).toContain('anterior al saldo de apertura');
   });
 
-  it('does NOT request movements when the account has no opening; shows pending state with CTA for ADMIN', () => {
+  it('does not load a ledger or show a pending-ledger panel when the account has no opening; the opening form stays available', () => {
     const api = setup(bank, { ...balanceView, status: 'NOT_INITIALIZED', computedBalance: null, openingAmount: null, balanceDate: null });
     expect(api.getMovements).not.toHaveBeenCalled();
     expect(q('ledger')).toBeNull();
-    expect(q('ledger-pending')?.textContent).toContain('Pendiente de inicialización');
-    expect(q('opening-cta')).not.toBeNull();
+    expect(q('ledger-pending')).toBeNull();
+    expect(q('opening-missing')).not.toBeNull();
   });
 
-  it('MEMBER sees the pending state without the CTA', () => {
-    const api = setup(bank, { ...balanceView, status: 'NOT_INITIALIZED', computedBalance: null, openingAmount: null, balanceDate: null }, undefined, 'ACCOUNT_MEMBER');
-    expect(api.getMovements).not.toHaveBeenCalled();
-    expect(q('ledger-pending')).not.toBeNull();
-    expect(q('opening-cta')).toBeNull();
-  });
-
-  it('loads the ledger once the opening is registered', () => {
+  it('shows the computed balance after the opening is registered, still without requesting a ledger', () => {
     const api = setup(bank, { ...balanceView, status: 'NOT_INITIALIZED', computedBalance: null, openingAmount: null, balanceDate: null });
     api.getBalance.and.returnValue(of(balanceView));
     fixture.componentInstance.onOpeningSaved();
     fixture.detectChanges();
-    expect(api.getMovements).toHaveBeenCalled();
-    expect(q('ledger')).not.toBeNull();
-    expect(q('ledger-pending')).toBeNull();
-  });
-
-  it('requests movements for an account with opening even when asOf is before it (NOT_YET_OPEN)', () => {
-    const api = setup(bank, { ...balanceView, status: 'NOT_YET_OPEN' });
-    expect(api.getMovements).toHaveBeenCalled();
+    expect(api.getMovements).not.toHaveBeenCalled();
+    expect(q('balance-computed')?.textContent).toContain('1.350.000');
   });
 });
