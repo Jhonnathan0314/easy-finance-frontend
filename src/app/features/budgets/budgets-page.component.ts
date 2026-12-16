@@ -230,6 +230,15 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                     <span>Presupuestado</span>
                     <input type="number" min="0.01" step="0.01" formControlName="plannedAmount">
                   </label>
+                  <label class="field">
+                    <span>Participante</span>
+                    <select formControlName="participantId">
+                      <option value="">Global</option>
+                      @for (member of assignableParticipants(); track member.participantId) {
+                        <option [value]="member.participantId">{{ participantLabel(member) }}</option>
+                      }
+                    </select>
+                  </label>
                   <div class="annual-subbudget-actions">
                     <button class="btn-danger" type="button" (click)="removeAnnualSubBudget($index)" [disabled]="annualSubBudgets.length <= 1">
                       Quitar
@@ -1021,7 +1030,8 @@ export class BudgetsPageComponent implements OnInit {
       subBudgets: raw.subBudgets.map((item) => ({
         name: item.name,
         categoryId: item.categoryId || null,
-        plannedAmount: item.plannedAmount
+        plannedAmount: item.plannedAmount,
+        participantId: item.participantId ? Number(item.participantId) : null
       }))
     };
 
@@ -1506,7 +1516,8 @@ export class BudgetsPageComponent implements OnInit {
     return this.fb.group({
       categoryId: [null as number | null],
       name: ['', [Validators.required, Validators.maxLength(150)]],
-      plannedAmount: [0, [Validators.required, Validators.min(0.01)]]
+      plannedAmount: [0, [Validators.required, Validators.min(0.01)]],
+      participantId: ['']
     });
   }
 

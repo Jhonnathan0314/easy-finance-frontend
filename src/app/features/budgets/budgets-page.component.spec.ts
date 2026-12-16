@@ -476,6 +476,17 @@ describe('BudgetsPageComponent', () => {
     expect(component.annualBudgetForm.valid).toBeFalse();
   });
 
+  it('defaults annual sub budget participant to Global', () => {
+    const fixture = configure();
+    const component = fixture.componentInstance;
+
+    component.startAnnualBudget();
+
+    expect(component.annualSubBudgets.at(0).get('participantId')?.value).toBe('');
+    expect(fixture.nativeElement.textContent).toContain('Participante');
+    expect(fixture.nativeElement.textContent).toContain('Global');
+  });
+
   it('adds and removes annual sub budget base rows', () => {
     const fixture = configure();
     const component = fixture.componentInstance;
@@ -496,7 +507,7 @@ describe('BudgetsPageComponent', () => {
 
     component.startAnnualBudget();
     component.annualBudgetForm.patchValue({ year: 2027, name: 'Presupuesto 2027', status: 'ACTIVE' });
-    component.annualSubBudgets.at(0).patchValue({ name: 'Mercado', categoryId: 3, plannedAmount: 800000 });
+    component.annualSubBudgets.at(0).patchValue({ name: 'Mercado', categoryId: 3, plannedAmount: 800000, participantId: '9' });
     component.saveAnnualBudget();
 
     expect(store.createAnnualBudget).toHaveBeenCalledWith(
@@ -505,7 +516,7 @@ describe('BudgetsPageComponent', () => {
         year: 2027,
         name: 'Presupuesto 2027',
         status: 'ACTIVE',
-        subBudgets: [{ name: 'Mercado', categoryId: 3, plannedAmount: 800000 }]
+        subBudgets: [{ name: 'Mercado', categoryId: 3, plannedAmount: 800000, participantId: 9 }]
       })
     );
     expect(component.successMessage()).toContain('0 meses creados y 12 reutilizados');
