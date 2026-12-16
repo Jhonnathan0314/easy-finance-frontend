@@ -19,7 +19,6 @@ import {
   IncomePeriodKey,
   MAX_PERIOD_BATCH,
   keyForIncome,
-  periodShift,
   shortPeriodLabel,
   toFinancialPeriodInput
 } from './income-period';
@@ -365,11 +364,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                 <p>{{ (income.receivedDate ?? income.incomeDate) | dateEs }} - {{ categoryName(income.categoryId) }} - Participante {{ income.participantId }}</p>
                 @if (income.financialPeriod; as period) {
                   <p class="ef-meta period-line" data-testid="income-period-line">
-                    @if (shiftOf(income); as shift) {
-                      <span class="ef-badge warning period-chip" data-testid="income-period-chip">Período: {{ shortLabel(period) }} · {{ shift === 'ahead' ? 'adelantado' : 'atrasado' }}</span>
-                    } @else {
-                      Período: {{ shortLabel(period) }}{{ period.source === 'AUTO' ? ' (automático)' : '' }}
-                    }
+                    Período: {{ shortLabel(period) }}{{ period.source === 'AUTO' ? ' (automático)' : '' }}
                   </p>
                 }
               </div>
@@ -775,10 +770,6 @@ export class IncomePageComponent implements OnInit {
 
   shortLabel(label: { year: number; month: number }): string {
     return shortPeriodLabel(label);
-  }
-
-  shiftOf(income: IncomeResponseDto): 'ahead' | 'behind' | null {
-    return periodShift(income);
   }
 
   isSelected(id: number): boolean {

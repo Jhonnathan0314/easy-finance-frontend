@@ -1,6 +1,6 @@
 import { PeriodStore } from '../../core/periods/period.store';
 import { MONTH_SHORT_NAMES, parseIsoDate } from '../../core/periods/period-dates';
-import { addMonthsToLabel, formatPeriodLabel, labelForDateOperative, labelIndex } from '../../core/periods/period-resolver';
+import { addMonthsToLabel, formatPeriodLabel, labelForDateOperative } from '../../core/periods/period-resolver';
 import { FinancialPeriodInput, IncomeResponseDto, PeriodLabel } from '../../shared/models';
 
 /** CICLOS-01 F1: «AUTO» o «año-mes» de la etiqueta (mes de cierre) elegida. */
@@ -65,20 +65,6 @@ export function shortPeriodLabel(label: PeriodLabel): string {
   const name = MONTH_SHORT_NAMES[label.month - 1] ?? String(label.month);
 
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${label.year}`;
-}
-
-/** Posición del período asignado respecto del sugerido (null si coincide o no es explícito). */
-export function periodShift(income: Pick<IncomeResponseDto, 'financialPeriod' | 'suggestedPeriod'>): 'ahead' | 'behind' | null {
-  const period = income.financialPeriod;
-  const suggested = income.suggestedPeriod;
-
-  if (period?.source !== 'EXPLICIT' || !suggested) {
-    return null;
-  }
-
-  const diff = labelIndex(period) - labelIndex(suggested);
-
-  return diff > 0 ? 'ahead' : diff < 0 ? 'behind' : null;
 }
 
 export function offsetLabels(anchor: PeriodLabel, offsets: number[]): PeriodLabel[] {
