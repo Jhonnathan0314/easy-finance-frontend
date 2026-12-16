@@ -20,6 +20,7 @@ export interface SimpleCard {
   reserved: number;
   pendingToReserve: number;
   nextPayment?: number | null;
+  nextPaymentDate?: string | null;
   openCyclePayment?: number | null;
   nextCut?: string | null;
   paymentDate?: string | null;
