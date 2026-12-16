@@ -481,6 +481,7 @@ describe('BudgetsPageComponent', () => {
     const component = fixture.componentInstance;
 
     component.startAnnualBudget();
+    fixture.detectChanges();
 
     expect(component.annualSubBudgets.at(0).get('participantId')?.value).toBe('');
     expect(fixture.nativeElement.textContent).toContain('Participante');
