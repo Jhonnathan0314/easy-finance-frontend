@@ -267,7 +267,11 @@ export class LiquidityPageComponent {
       return;
     }
     this.store.loadLiquidity(accountId, this.query()).pipe(take(1)).subscribe({ error: () => undefined });
-    this.fundsApi.availability(accountId, this.dateMode() === 'DATE' ? this.asOf() : null, this.view() === 'INDIVIDUAL' ? this.effectiveParticipantId() : null)
+    const selection = this.selection();
+    const period = this.dateMode() === 'PERIOD' && selection.year != null && selection.month != null
+      ? { periodType: selection.periodType, year: selection.year, month: selection.month, cycleStartDay: selection.periodType === 'RETROSPECTIVE_CYCLE' ? selection.cycleStartDay : null }
+      : null;
+    this.fundsApi.availability(accountId, this.dateMode() === 'DATE' ? this.asOf() : null, this.view() === 'INDIVIDUAL' ? this.effectiveParticipantId() : null, period)
       .pipe(take(1)).subscribe({ next: (value) => this.fundAvailability.set(value), error: () => this.fundAvailability.set(null) });
   }
 
