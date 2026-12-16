@@ -1009,7 +1009,7 @@ describe('IncomePageComponent', () => {
       expect(storeOf().updateIncome.calls.mostRecent().args[2]).toEqual(jasmine.objectContaining({ financialPeriod: { mode: 'AUTO' } }));
     });
 
-    it('shows period line and chips only for explicit periods that differ from the suggested one', () => {
+    it('shows the period as a neutral line (no «adelantado»/«atrasado» chips or warning style), «(automático)» only when automatic', () => {
       const fixture = configure({
         incomes: [
           withPeriod(1, 'EXPLICIT', { year: 2027, month: 1 }, { year: 2026, month: 12 }),
@@ -1018,13 +1018,12 @@ describe('IncomePageComponent', () => {
           withPeriod(4, 'EXPLICIT', { year: 2026, month: 5 }, { year: 2026, month: 5 })
         ]
       });
-      const chips = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="income-period-chip"]')).map((c) => c.textContent?.trim());
-      const lines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="income-period-line"]'));
+      const root = fixture.nativeElement as HTMLElement;
+      const lines = Array.from(root.querySelectorAll('[data-testid="income-period-line"]')).map((l) => l.textContent?.trim());
 
-      expect(chips).toEqual(['Período: Ene 2027 · adelantado', 'Período: Mar 2026 · atrasado']);
-      expect(lines.length).toBe(4);
-      expect(lines[2].textContent).toContain('Período: May 2026 (automático)');
-      expect(lines[0].textContent).not.toContain('(automático)');
+      expect(lines).toEqual(['Período: Ene 2027', 'Período: Mar 2026', 'Período: May 2026 (automático)', 'Período: May 2026']);
+      expect(root.querySelector('[data-testid="income-period-chip"], .period-line .ef-badge')).toBeNull();
+      expect(root.textContent).not.toMatch(/adelantad|atrasad/);
     });
 
     it('sends basis RECEIVED from the "Ver por" filter and defaults to ASSIGNED', () => {

@@ -7,7 +7,6 @@ import { PeriodConfigResponseDto } from '../../shared/models';
 import {
   AUTO_PERIOD_KEY,
   keyForIncome,
-  periodShift,
   shortPeriodLabel,
   suggestedLabel,
   toFinancialPeriodInput
@@ -56,16 +55,12 @@ describe('income-period (CICLOS-01 F1)', () => {
     expect(toFinancialPeriodInput('nope')).toBeNull();
   });
 
-  it('derives the current key and shift of an income', () => {
+  it('derives the current key of an income', () => {
     const window = { windowStart: '', windowEnd: '' };
 
     expect(keyForIncome({ financialPeriod: { year: 2027, month: 1, source: 'EXPLICIT', ...window } })).toBe('2027-1');
     expect(keyForIncome({ financialPeriod: { year: 2027, month: 1, source: 'AUTO', ...window } })).toBe('AUTO');
     expect(keyForIncome({})).toBe('AUTO');
-    expect(periodShift({ financialPeriod: { year: 2027, month: 1, source: 'EXPLICIT', ...window }, suggestedPeriod: { year: 2026, month: 12 } })).toBe('ahead');
-    expect(periodShift({ financialPeriod: { year: 2026, month: 11, source: 'EXPLICIT', ...window }, suggestedPeriod: { year: 2026, month: 12 } })).toBe('behind');
-    expect(periodShift({ financialPeriod: { year: 2026, month: 12, source: 'EXPLICIT', ...window }, suggestedPeriod: { year: 2026, month: 12 } })).toBeNull();
-    expect(periodShift({ financialPeriod: { year: 2027, month: 1, source: 'AUTO', ...window }, suggestedPeriod: { year: 2026, month: 12 } })).toBeNull();
   });
 
   it('formats short labels', () => {
