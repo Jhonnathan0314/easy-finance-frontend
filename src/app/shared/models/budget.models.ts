@@ -25,6 +25,7 @@ export interface CreateAnnualSubBudgetBaseRequest {
   categoryId?: number | null;
   name: string;
   plannedAmount: number;
+  participantId?: number | null;
 }
 
 export interface CreateAnnualBudgetRequest {
