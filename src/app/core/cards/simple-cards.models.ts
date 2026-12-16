@@ -19,8 +19,8 @@ export interface SimpleCard {
   debtTotal: number;
   reserved: number;
   pendingToReserve: number;
-  nextPayment: number;
-  openCyclePayment: number;
+  nextPayment?: number | null;
+  openCyclePayment?: number | null;
   nextCut?: string | null;
   paymentDate?: string | null;
   cycleStart?: string | null;

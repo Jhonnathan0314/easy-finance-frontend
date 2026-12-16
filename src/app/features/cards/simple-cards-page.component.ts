@@ -27,8 +27,8 @@ import { DateEsPipe, MoneyPipe } from '../../shared/format/format.pipes';
               <div class="figure"><dt>Cupo disponible</dt><dd>{{ card.creditLimit == null ? 'Sin configurar' : ((card.creditLimit - card.debtTotal) | money) }}</dd></div>
               <div class="figure"><dt>Dinero reservado</dt><dd>{{ card.reserved | money }}</dd></div>
               <div class="figure"><dt>Pendiente por reservar</dt><dd>{{ card.pendingToReserve | money }}</dd></div>
-              <div class="figure"><dt>Próximo pago exigible</dt><dd>{{ card.nextPayment | money }}</dd></div>
-              <div class="figure"><dt>Pago del ciclo abierto</dt><dd>{{ card.openCyclePayment | money }}</dd></div>
+              <div class="figure"><dt>Próximo pago exigible</dt><dd>{{ card.nextPayment == null ? 'Sin configurar' : (card.nextPayment | money) }}</dd></div>
+              <div class="figure"><dt>Pago del ciclo abierto</dt><dd>{{ card.openCyclePayment == null ? 'Sin configurar' : (card.openCyclePayment | money) }}</dd></div>
               <div class="figure"><dt>Próximo corte</dt><dd>{{ card.nextCut ? (card.nextCut | dateEs) : 'Sin configurar' }}</dd></div>
               <div class="figure"><dt>Fecha de pago</dt><dd>{{ card.paymentDate ? (card.paymentDate | dateEs) : 'Sin configurar' }}</dd></div>
             </dl>
