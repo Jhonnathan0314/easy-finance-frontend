@@ -32,7 +32,8 @@ import {
 } from '../../shared/models';
 import { enumLabel } from '../../shared/ui/enum-labels';
 import { PeriodSelectorComponent } from '../../shared/ui/period-selector/period-selector.component';
-import { DateTimeEsPipe, MoneyPipe, PercentEsPipe } from '../../shared/format/format.pipes';
+import { HelpButtonComponent } from '../../shared/dialog/help-button.component';
+import { MoneyPipe, PercentEsPipe } from '../../shared/format/format.pipes';
 import { formatMoney } from '../../shared/format/format';
 import { serverMessageOrGeneric } from '../../core/errors/error-text';
 import { formatDate } from '../../shared/format/format';
@@ -73,7 +74,7 @@ type AdvancedFilter =
 @Component({
   selector: 'ef-dashboard-page',
   standalone: true,
-  imports: [PercentEsPipe, DateTimeEsPipe, MoneyPipe, ReactiveFormsModule, RouterLink, PeriodSelectorComponent],
+  imports: [PercentEsPipe, MoneyPipe, HelpButtonComponent, ReactiveFormsModule, RouterLink, PeriodSelectorComponent],
   styleUrl: './dashboard-page.component.scss',
   template: `
     <section class="page-shell">
@@ -347,20 +348,11 @@ type AdvancedFilter =
                 </article>
               </div>
               @if (hasReconciliation(cashflow.reconciliation); as reconciliation) {
-                <div class="reconciliation-info" role="note" aria-label="Conciliaciones de gastos con pagos de deuda">
-                  <h3>Conciliaciones gasto ↔ pago de deuda (informativo)</h3>
-                  <p class="hint">Cada importe es independiente y nunca se netea con los demás. Los cinco campos son informativos y no necesariamente acumulables (la diferencia de registro ya forma parte de la duplicidad de caja eliminada con «solo pago»). Las fechas son la del gasto, salvo el pago mayor que el gasto, que usa la fecha del pago.</p>
-                  <dl>
-                    <div><dt>Gastos originales conciliados</dt><dd>{{ reconciliation.reconciledExpensesAmount | money }}</dd></div>
-                    <div><dt>Duplicidad de caja eliminada</dt><dd>{{ reconciliation.cashDuplicateRemovedAmount | money }}</dd></div>
-                    <div><dt>Excedente realmente pagado (sigue en caja)</dt><dd>{{ reconciliation.excessPaidAmount | money }}</dd></div>
-                    <div><dt>Diferencia de registro descartada (gasto mayor que el pago)</dt><dd>{{ reconciliation.recordDifferenceAmount | money }}</dd></div>
-                    <div><dt>Pago mayor que el gasto (queda en caja y deuda)</dt><dd>{{ reconciliation.paymentAboveExpenseAmount | money }}</dd></div>
-                  </dl>
-                  <p class="hint">El neto contable puede aumentar al eliminar gastos conceptuales duplicados; no equivale al saldo bancario.</p>
-                </div>
+                <p class="reconciliation-help" data-testid="reconciliation-help">
+                  <span>Conciliaciones con pagos de deuda</span>
+                  <ef-help-button title="Conciliaciones gasto ↔ pago de deuda" [message]="reconciliationHelp(reconciliation)" />
+                </p>
               }
-              <p class="generated-at">Generado {{ cashflow.generatedAt | dateTimeEs }}</p>
             </section>
           }
 
@@ -494,9 +486,9 @@ type AdvancedFilter =
                 </select>
               </label>
               @if (filtersForm.controls.incomeBasis.value === 'ASSIGNED') {
-                <p class="basis-rule" data-testid="income-basis-rule">
-                  Por período asignado, un ingreso con período asignado cuenta en la fecha de inicio de ese período. Si el rango no abarca períodos completos, puede no aparecer aunque se solape con su período.
-                </p>
+                <span class="basis-help" data-testid="income-basis-rule">
+                  <ef-help-button title="Ingresos por período asignado" message="Con «Período asignado», un ingreso con período asignado cuenta en la fecha de inicio de ese período. Si el rango no abarca períodos completos, puede no aparecer aunque se solape con su período." />
+                </span>
               }
               @if (bridgeNote(analyticsStore.incomesByCategory()?.incomeBridge); as note) {
                 <p class="basis-note" role="note">{{ note }}</p>
@@ -621,6 +613,22 @@ type AdvancedFilter =
   `
 })
 export class DashboardPageComponent implements OnInit {
+  /** Explicación breve (con los cinco importes) que se muestra en la ayuda de conciliaciones. */
+  protected reconciliationHelp(r: ReconciliationAnalyticsSummary): string {
+    const m = (v: number) => formatMoney(v, { fractionDigits: 'auto' });
+    return [
+      'Si un gasto registrado corresponde a un pago de deuda, se concilian para no contar el mismo dinero dos veces en la caja.',
+      '',
+      `• Gastos originales conciliados: ${m(r.reconciledExpensesAmount)}`,
+      `• Duplicidad de caja eliminada: ${m(r.cashDuplicateRemovedAmount)}`,
+      `• Excedente realmente pagado (sigue en caja): ${m(r.excessPaidAmount)}`,
+      `• Diferencia de registro descartada (gasto mayor que el pago): ${m(r.recordDifferenceAmount)}`,
+      `• Pago mayor que el gasto (queda en caja y deuda): ${m(r.paymentAboveExpenseAmount)}`,
+      '',
+      'Son importes informativos e independientes: no se suman entre sí. El neto puede subir al quitar duplicados; no equivale al saldo bancario.'
+    ].join('\n');
+  }
+
   /** Returns the reconciliation summary only when at least one amount is greater than zero (otherwise nothing is shown). */
   protected hasReconciliation(summary: ReconciliationAnalyticsSummary | null | undefined): ReconciliationAnalyticsSummary | null {
     if (!summary) {

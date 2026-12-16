@@ -47,7 +47,9 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], select
             </form>
           } @else {
             <div class="dialog-actions">
-              <button class="button secondary" type="button" (click)="cancel(request)" data-testid="app-dialog-cancel">{{ request.options.cancelLabel ?? 'Cancelar' }}</button>
+              @if (!request.options.infoOnly) {
+                <button class="button secondary" type="button" (click)="cancel(request)" data-testid="app-dialog-cancel">{{ request.options.cancelLabel ?? 'Cancelar' }}</button>
+              }
               @if (request.options.alternateLabel) {
                 <button class="button secondary" type="button" (click)="alternate(request)" data-testid="app-dialog-alternate">{{ request.options.alternateLabel }}</button>
               }
@@ -99,6 +101,7 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], select
         margin: 0;
         color: var(--color-text-secondary);
         overflow-wrap: anywhere;
+        white-space: pre-line;
       }
 
       .dialog-form {

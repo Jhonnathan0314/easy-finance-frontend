@@ -16,13 +16,14 @@ import { CardStatementsComponent } from './card-statements.component';
 import { CardTermsComponent } from './card-terms.component';
 import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
 import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.component';
+import { HelpButtonComponent } from '../../shared/dialog/help-button.component';
 import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /** EF-11: detalle de una tarjeta: magnitudes separadas, cupo, períodos, condiciones, apertura, extractos con conciliación y movimientos. */
 @Component({
   selector: 'ef-card-detail',
   standalone: true,
-  imports: [DateEsPipe, RouterLink, BasisBadgeComponent, CardLegendComponent, LiquidityWarningsComponent, CardPeriodsComponent, CardTermsComponent, CardOpeningComponent, CardStatementsComponent, CardMovementsComponent],
+  imports: [HelpButtonComponent, DateEsPipe, RouterLink, BasisBadgeComponent, CardLegendComponent, LiquidityWarningsComponent, CardPeriodsComponent, CardTermsComponent, CardOpeningComponent, CardStatementsComponent, CardMovementsComponent],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="card-detail-title" data-testid="card-detail">
@@ -49,8 +50,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
         <ef-liquidity-warnings [completeness]="s.completeness" [limitations]="s.limitations ?? []" [dataWarnings]="s.dataWarnings ?? []" [showLink]="false" />
 
         <section class="panel stack" aria-labelledby="mag-title" data-testid="magnitudes">
-          <h2 id="mag-title">Cuatro magnitudes distintas</h2>
-          <p class="hint">No son lo mismo: el saldo total es toda la deuda; el pago mínimo solo lo declara el banco; el pago total facturado evita intereses; el saldo pendiente es lo que falta por pagar de lo facturado.</p>
+          <h2><span id="mag-title">Cuatro magnitudes distintas</span> <ef-help-button title="Las cuatro magnitudes de la tarjeta" message="No son lo mismo:\n• Saldo total: toda la deuda con el banco.\n• Pago mínimo: solo lo declara el banco.\n• Pago total facturado: el que evita intereses.\n• Saldo pendiente: lo que falta por pagar de lo facturado." /></h2>
           <dl class="summary">
             <div class="figure" data-testid="mag-total-balance"><dt>Saldo total <ef-basis [basis]="s.totalBalance?.basis ?? 'ESTIMATED'" /></dt><dd>{{ money(s.totalBalance?.amount) }}</dd><small>Deuda total con el banco (revolvente + capital de cuotas).</small></div>
             <div class="figure" data-testid="mag-minimum"><dt>Pago mínimo <ef-basis basis="DECLARED" /></dt><dd data-testid="detail-minimum">{{ minimum(obligation()?.minimumKnown, obligation()?.minimumPayment) }}</dd><small>Solo lo declara el banco en el extracto; nunca se calcula.</small></div>

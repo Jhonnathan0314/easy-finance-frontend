@@ -3,6 +3,7 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { ForecastsApiService } from '../../core/forecasts/forecasts-api.service';
+import { DialogService } from '../../shared/dialog/dialog.service';
 import { ForecastsPageComponent } from './forecasts-page.component';
 
 describe('ForecastsPageComponent (CICLOS-01 F4)', () => {
@@ -29,9 +30,13 @@ describe('ForecastsPageComponent (CICLOS-01 F4)', () => {
     const fixture = TestBed.createComponent(ForecastsPageComponent);
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
+    const informed = spyOn(TestBed.inject(DialogService), 'inform').and.resolveTo();
 
-    expect(text).toContain('Los ingresos confirmados y el déficit operativo usan el período asignado');
-    expect(text).toContain('la caja de entrada y la liquidez usan la fecha de recepción');
+    expect(text).not.toContain('Los ingresos confirmados y el déficit operativo');
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="help-button"]')!.click();
+    const message = informed.calls.mostRecent().args[0].message;
+    expect(message).toContain('Los ingresos confirmados y el déficit operativo usan el período asignado');
+    expect(message).toContain('la caja de entrada y la liquidez usan la fecha de recepción');
     expect(text).toContain('INCOME_BASIS=ASSIGNED');
   });
 
