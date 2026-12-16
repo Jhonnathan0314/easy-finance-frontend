@@ -1191,6 +1191,13 @@ describe('BudgetsPageComponent', () => {
       expect(fixture.componentInstance.friendlyError('BUDGET_PERIOD_TYPE_CONFLICT', 'x')).toContain('otro tipo');
       expect(fixture.componentInstance.friendlyError('BUDGET_PERIOD_OVERLAP', 'x')).toContain('se solapa');
     });
+
+    it('maps sub-budget concept and category scope conflicts clearly', () => {
+      const fixture = configure();
+
+      expect(fixture.componentInstance.friendlyError('BUDGET_SUB_BUDGET_DUPLICATE', 'x')).toContain('concepto');
+      expect(fixture.componentInstance.friendlyError('BUDGET_CATEGORY_SCOPE_OVERLAP', 'x')).toContain('categoría');
+    });
   });
 
   it('shows the impact totals with Spanish labels only', () => {

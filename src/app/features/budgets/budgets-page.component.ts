@@ -1469,6 +1469,8 @@ export class BudgetsPageComponent implements OnInit {
       BUDGET_ALREADY_ARCHIVED: 'El presupuesto está archivado.',
       ANNUAL_BUDGET_MONTH_ALREADY_EXISTS: COMMON_ERROR_TEXT.ANNUAL_BUDGET_MONTH_ALREADY_EXISTS,
       SUB_BUDGET_NOT_FOUND: 'El subpresupuesto no existe.',
+      BUDGET_SUB_BUDGET_DUPLICATE: 'Ya existe un concepto con esa categoría, participante y nombre en este período.',
+      BUDGET_CATEGORY_SCOPE_OVERLAP: 'La categoría se solapa con otra categoría padre o descendiente para este participante.',
       SUB_BUDGET_DERIVED_NOT_EDITABLE: 'Los subpresupuestos derivados no se editan manualmente.',
       SUB_BUDGET_SOURCE_NOT_EDITABLE: 'Los subpresupuestos derivados no se editan manualmente.',
       BUDGET_NOT_ACTIVE: 'El presupuesto de ese mes no está activo.',
