@@ -1,10 +1,10 @@
 import { Routes } from '@angular/router';
 
-import { CardDetailComponent } from './card-detail.component';
-import { CardsPageComponent } from './cards-page.component';
+import { SimpleCardDetailComponent } from './simple-card-detail.component';
+import { SimpleCardsPageComponent } from './simple-cards-page.component';
 
 export const CARDS_ROUTES: Routes = [
-  { path: '', component: CardsPageComponent },
-  { path: 'overview', component: CardsPageComponent },
-  { path: ':financialAccountId', component: CardDetailComponent }
+  { path: '', component: SimpleCardsPageComponent },
+  { path: 'overview', component: SimpleCardsPageComponent },
+  { path: ':paymentMethodId', component: SimpleCardDetailComponent }
 ];
