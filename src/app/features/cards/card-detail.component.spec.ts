@@ -3,6 +3,7 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { CardSummaryView } from '../../core/cards/cards.models';
+import { DialogService } from '../../shared/dialog/dialog.service';
 import { CardDetailComponent } from './card-detail.component';
 import { cardsProviders, httpError, MEMBER_PARTICIPANT, summary } from './cards.fixtures';
 
@@ -54,6 +55,16 @@ describe('CardDetailComponent (EF-11 detalle)', () => {
     expect(q('mag-minimum')?.textContent).not.toContain('0,00');
     expect(q('mag-total-due')?.textContent).toContain('1.000.000');
     expect(q('mag-pending')?.textContent).toContain('750.000');
+  });
+
+  it('explains the four magnitudes in a help dialog instead of a long paragraph', () => {
+    setup(summary({ nextObligation: obligation }));
+    const informed = spyOn(TestBed.inject(DialogService), 'inform').and.resolveTo();
+
+    expect(q('magnitudes')?.textContent).not.toContain('No son lo mismo');
+    q('magnitudes')!.querySelector<HTMLButtonElement>('[data-testid="help-button"]')!.click();
+    const message = informed.calls.mostRecent().args[0].message;
+    for (const term of ['Saldo total', 'Pago mínimo', 'Pago total facturado', 'Saldo pendiente']) expect(message).toContain(term);
   });
 
   it('shows a declared minimum when the bank declared it', () => {

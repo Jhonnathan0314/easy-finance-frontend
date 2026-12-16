@@ -9,6 +9,8 @@ export interface ConfirmOptions {
   destructive?: boolean;
   /** Tercera opción explícita (solo con `choose`): Escape, el fondo y el botón de cancelar abortan siempre. */
   alternateLabel?: string;
+  /** Solo informa (ayuda): sin botón de cancelar; Escape y el fondo también cierran. */
+  infoOnly?: boolean;
 }
 
 export type ChoiceResult = 'confirm' | 'alternate' | 'dismiss';
@@ -53,6 +55,11 @@ export class DialogService {
   async choose(options: ConfirmOptions & { alternateLabel: string }): Promise<ChoiceResult> {
     const value = await this.enqueue('confirm', options);
     return value === true ? 'confirm' : value === 'alternate' ? 'alternate' : 'dismiss';
+  }
+
+  /** Ventana informativa con un único botón de cierre («Entendido» por defecto). */
+  async inform(options: { title: string; message: string; closeLabel?: string }): Promise<void> {
+    await this.enqueue('confirm', { title: options.title, message: options.message, confirmLabel: options.closeLabel ?? 'Entendido', infoOnly: true });
   }
 
   prompt(options: PromptOptions): Promise<string | null> {

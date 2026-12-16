@@ -8,6 +8,7 @@ import { AnalyticsStore } from '../../core/analytics/analytics.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
 import { PeriodStore } from '../../core/periods/period.store';
 import { AccountStore } from '../../core/state/account.store';
+import { DialogService } from '../../shared/dialog/dialog.service';
 import {
   ApiErrorResponse,
   BudgetVsExpensesByCategoryItemDto,
@@ -601,22 +602,30 @@ describe('DashboardPageComponent', () => {
       paymentAboveExpenseAmount: 0
     };
 
-    it('shows the five separate reconciliation amounts only when at least one is greater than zero', () => {
+    it('shows a compact help button instead of the long block, and the modal carries the five amounts and a short explanation', async () => {
       const fixture = configure({ cashflowSummary: { ...cashflowSummary, reconciliation } });
-      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      const el = fixture.nativeElement as HTMLElement;
 
-      expect(fixture.nativeElement.querySelector('.reconciliation-info')).toBeTruthy();
-      expect(text).toContain('Gastos originales conciliados');
-      expect(text).toContain('Duplicidad de caja eliminada');
-      expect(text).toContain('Excedente realmente pagado');
-      expect(text).toContain('Diferencia de registro descartada');
-      expect(text).toContain('Pago mayor que el gasto');
-      expect(text).toContain('nunca se netea');
+      expect(el.querySelector('.reconciliation-info')).toBeNull();
+      expect(el.querySelector('[data-testid="reconciliation-help"] [data-testid="help-button"]')).toBeTruthy();
+      expect(el.textContent).not.toContain('nunca se netea');
+
+      const dialog = TestBed.inject(DialogService);
+      const informed = spyOn(dialog, 'inform').and.resolveTo();
+      el.querySelector<HTMLButtonElement>('[data-testid="reconciliation-help"] [data-testid="help-button"]')!.click();
+
+      const arg = informed.calls.mostRecent().args[0];
+      expect(arg.title).toContain('Conciliaciones');
+      for (const label of ['Gastos originales conciliados', 'Duplicidad de caja eliminada', 'Excedente realmente pagado', 'Diferencia de registro descartada', 'Pago mayor que el gasto']) {
+        expect(arg.message).toContain(label);
+      }
+      expect(arg.message).toContain('no se suman entre sí');
+      expect(arg.message).toContain('1.699.633');
     });
 
     it('shows nothing when the field is missing or all amounts are zero', () => {
       const missing = configure({ cashflowSummary });
-      expect(missing.nativeElement.querySelector('.reconciliation-info')).toBeNull();
+      expect(missing.nativeElement.querySelector('[data-testid="reconciliation-help"]')).toBeNull();
       TestBed.resetTestingModule();
 
       const zeros = configure({
@@ -625,7 +634,7 @@ describe('DashboardPageComponent', () => {
           reconciliation: { reconciledExpensesAmount: 0, cashDuplicateRemovedAmount: 0, excessPaidAmount: 0, recordDifferenceAmount: 0, paymentAboveExpenseAmount: 0 }
         }
       });
-      expect(zeros.nativeElement.querySelector('.reconciliation-info')).toBeNull();
+      expect(zeros.nativeElement.querySelector('[data-testid="reconciliation-help"]')).toBeNull();
     });
   });
 
@@ -789,15 +798,26 @@ describe('DashboardPageComponent', () => {
       expect(fixture.nativeElement.querySelector('.basis-note')?.textContent).toContain('Por fecha de recepción: ');
     });
 
-    it('always explains the partial-range rule on the assigned basis, even when both bases agree', () => {
+    it('keeps the partial-range rule one click away on the assigned basis (help button), even when both bases agree', () => {
       const same = { received: 1, assigned: 1, difference: 0 };
       const fixture = configure({ incomesByCategory: { ...incomesByCategory, incomeBasis: 'ASSIGNED', incomeBridge: same } });
       clickTab(fixture, 'Gastos');
 
       expect(fixture.nativeElement.querySelector('.basis-note')).toBeNull();
       const rule = fixture.nativeElement.querySelector('[data-testid="income-basis-rule"]') as HTMLElement;
-      expect(rule.textContent).toContain('cuenta en la fecha de inicio de ese período');
-      expect(rule.textContent).toContain('no abarca períodos completos');
+      expect(rule.textContent?.trim()).toBe('?');
+      const informed = spyOn(TestBed.inject(DialogService), 'inform').and.resolveTo();
+      rule.querySelector<HTMLButtonElement>('[data-testid="help-button"]')!.click();
+
+      expect(informed.calls.mostRecent().args[0].message).toContain('cuenta en la fecha de inicio de ese período');
+      expect(informed.calls.mostRecent().args[0].message).toContain('no abarca períodos completos');
+    });
+
+    it('no longer prints the «Generado» timestamp under the cash flow', () => {
+      const fixture = configure({ cashflowSummary });
+
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Generado');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.generated-at')).toBeNull();
     });
 
     it('does not show the partial-range rule on the received basis', () => {

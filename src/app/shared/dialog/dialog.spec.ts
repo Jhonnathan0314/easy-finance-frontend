@@ -176,4 +176,24 @@ describe('DialogService + DialogHostComponent', () => {
     q<HTMLButtonElement>('[data-testid="app-dialog-cancel"]')!.click();
     expect(await result).toBe('dismiss');
   });
+
+  it('inform shows a single close button, keeps the multi-line text and closes with it, Escape or the backdrop', async () => {
+    const done = service.inform({ title: 'Ayuda', message: 'Línea 1\nLínea 2' });
+    await flush();
+
+    expect(q('[data-testid="app-dialog-cancel"]')).toBeNull();
+    expect(q('[data-testid="app-dialog-confirm"]')!.textContent).toContain('Entendido');
+    expect(q('#ef-dialog-message')!.textContent).toContain('Línea 1\nLínea 2');
+    q<HTMLButtonElement>('[data-testid="app-dialog-confirm"]')!.click();
+    await done;
+    await flush();
+    expect(q('[data-testid="app-dialog"]')).toBeNull();
+
+    const escaped = service.inform({ title: 'Ayuda', message: 'x' });
+    await flush();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await escaped;
+    await flush();
+    expect(q('[data-testid="app-dialog"]')).toBeNull();
+  });
 });
