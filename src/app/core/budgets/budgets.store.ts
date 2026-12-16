@@ -3,6 +3,7 @@ import { Observable, catchError, finalize, map, switchMap, tap, throwError } fro
 
 import {
   ApiErrorResponse,
+  AnnualBudgetResponseDto,
   BudgetDetailResponseDto,
   BudgetListFilters,
   BudgetResponseDto,
@@ -184,7 +185,7 @@ export class BudgetsStore {
   createAnnualBudget(
     accountId: number,
     request: CreateAnnualBudgetRequest
-  ): Observable<BudgetDetailResponseDto> {
+  ): Observable<AnnualBudgetResponseDto> {
     this.ensureAccount(accountId);
     this.isSaving.set(true);
     this.error.set(null);
@@ -193,8 +194,8 @@ export class BudgetsStore {
     this.selectedPeriod.set({ year: request.year, month: targetMonth });
 
     return this.budgetsApi.createAnnualBudget(accountId, request).pipe(
-      switchMap(() => this.loadBudgets(accountId, { year: request.year, page: 0 })),
-      switchMap(() => this.getBudgetDetail(accountId, request.year, targetMonth)),
+      switchMap((response) => this.loadBudgets(accountId, { year: request.year, page: 0 }).pipe(map(() => response))),
+      switchMap((response) => this.getBudgetDetail(accountId, request.year, targetMonth).pipe(map(() => response))),
       catchError((error: unknown) => this.handleError(error)),
       finalize(() => this.isSaving.set(false))
     );
