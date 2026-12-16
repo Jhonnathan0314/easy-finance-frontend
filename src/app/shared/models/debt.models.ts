@@ -33,6 +33,7 @@ export interface CreateManualDebtRequest {
   originatedOn?: string | null;
   initialPrincipalDate?: string | null;
   initialPrincipalDatePrecision?: DatePrecision | null;
+  includeInBudget?: boolean | null;
 }
 
 export type DebtPaymentCashflowTreatment = 'CASH_OUTFLOW' | 'ALREADY_WITHHELD';
@@ -111,6 +112,7 @@ export interface DebtResponse {
   periodicInterestRate?: number | null;
   interestPeriod?: InterestPeriod | null;
   originatedOn?: string | null;
+  includeInBudget?: boolean | null;
   interest?: DebtInterestSummary | null;
   capital?: DebtCapitalSummary | null;
 }

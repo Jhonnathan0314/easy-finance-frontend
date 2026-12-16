@@ -199,6 +199,11 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
             <span>Notas</span>
             <textarea rows="3" formControlName="notes"></textarea>
           </label>
+          <label class="field wide checkbox-field">
+            <input type="checkbox" formControlName="includeInBudget">
+            <span>Incluir cuotas en el presupuesto</span>
+            <small class="hint">Independiente de si el pago sale de caja o ya fue descontado de nómina.</small>
+          </label>
           @if (!interestOnlyMode()) {
             <p class="hint wide">Si registras número de cuotas, también debes indicar valor de cuota. El total programado puede incluir intereses o costos.</p>
             @if (manualDebtForm.hasError('installmentsPairRequired')) {
@@ -904,7 +909,8 @@ export class DebtsPageComponent implements OnInit {
       periodicInterestRatePercent: [null as number | null],
       originatedOn: [''],
       initialPrincipalDate: [''],
-      initialPrincipalDatePrecision: ['UNKNOWN' as DatePrecision]
+      initialPrincipalDatePrecision: ['UNKNOWN' as DatePrecision],
+      includeInBudget: [false]
     },
     { validators: [installmentPairValidator, interestOnlyValidator] }
   );
@@ -1057,7 +1063,8 @@ export class DebtsPageComponent implements OnInit {
       periodicInterestRatePercent: null,
       originatedOn: '',
       initialPrincipalDate: '',
-      initialPrincipalDatePrecision: 'UNKNOWN'
+      initialPrincipalDatePrecision: 'UNKNOWN',
+      includeInBudget: false
     });
     this.repaymentModeValue.set('STANDARD');
     this.showDebtForm.set(true);
@@ -1086,7 +1093,8 @@ export class DebtsPageComponent implements OnInit {
             interestPeriod: 'MONTHLY',
             originatedOn: raw.originatedOn || null,
             initialPrincipalDate: raw.initialPrincipalDatePrecision === 'UNKNOWN' ? null : raw.initialPrincipalDate || null,
-            initialPrincipalDatePrecision: raw.initialPrincipalDatePrecision
+            initialPrincipalDatePrecision: raw.initialPrincipalDatePrecision,
+            includeInBudget: raw.includeInBudget
           }
         : {
             name: raw.name,
@@ -1098,7 +1106,8 @@ export class DebtsPageComponent implements OnInit {
             startDate: raw.startDate,
             dueDate: raw.dueDate || null,
             notes: raw.notes || null,
-            participantId: this.selectedParticipantId(raw.participantId)
+            participantId: this.selectedParticipantId(raw.participantId),
+            includeInBudget: raw.includeInBudget
           };
 
     this.debtsStore
