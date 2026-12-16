@@ -1,5 +1,5 @@
 import { Component, effect, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { take } from 'rxjs';
 import { AccountStore } from '../../core/state/account.store';
 import { SimpleCardsApiService } from '../../core/cards/simple-cards-api.service';
@@ -18,20 +18,20 @@ import { formatMoney } from '../../shared/format/format';
     .page-header { gap: 1rem; align-items: end; }
     .page-header h1, .card-heading h2, .config-panel h2 { margin: 0; }
     .page-header p, .owner, .hint, .empty-consumptions { color: var(--color-text-secondary); }
-    .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; }
+    .cards-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
     .card-panel, .config-panel { display: grid; gap: 1rem; }
     .card-heading { align-items: start; }
     .card-heading h2 { font-size: 1.15rem; }
     .owner { margin: .25rem 0 0; font-size: .9rem; }
-    .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 0; }
+    .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 0; min-width: 0; }
     .figure { min-width: 0; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg-panel); padding: .75rem; }
-    .figure dt { color: var(--color-text-secondary); font-size: .82rem; }
+    .figure dt { color: var(--color-text-secondary); font-size: .82rem; overflow-wrap: anywhere; }
     .figure dd { margin: .2rem 0 0; font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
     .figure.primary { grid-column: span 2; border-color: var(--color-accent); background: var(--color-info-bg); }
     .figure.primary dd { color: var(--color-accent-hover); font-size: 1.45rem; }
     .figure.available dd { color: var(--color-success-text); font-size: 1.3rem; }
     .figure.available.negative dd { color: var(--color-error-text); }
-    .figure small { display: block; margin-top: .2rem; color: var(--color-text-secondary); font-size: .78rem; font-weight: 400; }
+    .figure small { display: block; margin-top: .2rem; color: var(--color-text-secondary); font-size: .78rem; font-weight: 400; overflow-wrap: anywhere; }
     .actions { justify-content: flex-end; flex-wrap: wrap; }
     .config-panel { scroll-margin-top: 1.25rem; }
     .config-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: .75rem; align-items: end; }
@@ -40,8 +40,9 @@ import { formatMoney } from '../../shared/format/format';
     input { width: 100%; min-width: 0; border: 1px solid var(--color-border-strong); border-radius: 6px; padding: .7rem .75rem; background: var(--color-bg-panel); color: var(--color-text); }
     .hint { margin: 0; font-size: .85rem; }
     .error { margin: 0; border: 1px solid var(--color-error-border); border-radius: 8px; padding: .65rem .75rem; background: var(--color-error-bg); color: var(--color-error-text); }
-    @media (max-width: 720px) { .page-header { align-items: start; flex-direction: column; } .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .figure.primary { grid-column: span 2; } .config-grid { grid-template-columns: 1fr; } }
-    @media (max-width: 430px) { .cards-grid { grid-template-columns: 1fr; } .summary { grid-template-columns: 1fr; } .figure.primary { grid-column: auto; } .actions > * { flex: 1 1 auto; } }
+    @media (max-width: 720px) { .page-header { align-items: start; flex-direction: column; } .cards-grid, .summary { grid-template-columns: 1fr; } .figure.primary { grid-column: auto; } .config-grid { grid-template-columns: 1fr; } }
+    @media (min-width: 721px) and (max-width: 980px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .figure.primary { grid-column: span 2; } }
+    @media (max-width: 430px) { .actions > * { flex: 1 1 auto; } }
   `],
   template: `
     <section class="page-shell" data-testid="simple-cards-page">
@@ -65,18 +66,19 @@ import { formatMoney } from '../../shared/format/format';
       <div class="cards-grid">
         @for (card of cards(); track card.paymentMethodId) {
           <article class="panel card-panel" [attr.data-testid]="'simple-card-' + card.paymentMethodId">
-            <div class="card-heading"><div><h2>{{ card.name }}</h2><p class="owner">{{ card.ownerName || 'Compartida' }}</p></div><span class="badge">Tarjeta</span></div>
+            <div class="card-heading"><div><h2>{{ card.name }}</h2><p class="owner">{{ card.ownerName || 'Compartida' }}</p></div></div>
+            @if (!card.configured) { <p class="hint">Sin configurar: algunos datos de cupo o calendario no están disponibles.</p> }
             <dl class="summary">
               <div class="figure primary"><dt>Deuda total</dt><dd>{{ card.debtTotal | money }}</dd></div>
-              <div class="figure"><dt>Cupo total</dt><dd>{{ card.creditLimit == null ? 'Sin configurar' : (card.creditLimit | money) }}</dd></div>
-              <div class="figure available" [class.negative]="card.creditLimit != null && card.creditLimit - card.debtTotal < 0"><dt>Cupo disponible</dt><dd>{{ card.creditLimit == null ? 'Sin configurar' : ((card.creditLimit - card.debtTotal) | money) }}</dd></div>
+              <div class="figure"><dt>Cupo total</dt><dd>{{ card.creditLimit == null ? '—' : (card.creditLimit | money) }}</dd></div>
+              <div class="figure available" [class.negative]="card.creditLimit != null && card.creditLimit - card.debtTotal < 0"><dt>Cupo disponible</dt><dd>{{ card.creditLimit == null ? '—' : ((card.creditLimit - card.debtTotal) | money) }}</dd></div>
               <div class="figure"><dt>Dinero reservado</dt><dd>{{ card.reserved | money }}</dd></div>
               <div class="figure"><dt>Pendiente por reservar</dt><dd>{{ card.pendingToReserve | money }}</dd></div>
               <div class="figure"><dt>Próximo pago exigible</dt><dd>{{ card.nextPayment == null ? 'Sin configurar' : (card.nextPayment | money) }}</dd>@if (card.nextPaymentDate) { <small>{{ card.nextPaymentDate | dateEs }}</small> }</div>
               <div class="figure"><dt>Pago del ciclo abierto</dt><dd>{{ card.openCyclePayment == null ? 'Sin configurar' : (card.openCyclePayment | money) }}</dd>@if (card.paymentDate) { <small>Pago {{ card.paymentDate | dateEs }}</small> }</div>
               <div class="figure"><dt>Próximo corte</dt><dd>{{ card.nextCut ? (card.nextCut | dateEs) : 'Sin configurar' }}</dd></div>
             </dl>
-            <div class="actions"><a class="button btn-info" [routerLink]="['/app/accounts', accountId(), 'cards', card.paymentMethodId]">Ver detalle</a><button class="button" type="button" (click)="edit(card)">Configurar</button></div>
+            <div class="actions"><a class="button btn-info" [routerLink]="['/app/accounts', accountId(), 'cards', card.paymentMethodId]">Ver detalle</a><button class="button" type="button" (click)="edit(card)">Configurar</button><button class="button btn-success" type="button" (click)="goToClosing(card.paymentMethodId)">Realizar cierre</button></div>
           </article>
         }
       </div>
@@ -86,6 +88,7 @@ import { formatMoney } from '../../shared/format/format';
 export class SimpleCardsPageComponent {
   private readonly api = inject(SimpleCardsApiService);
   private readonly account = inject(AccountStore);
+  private readonly router = inject(Router);
   readonly accountId = () => this.account.selectedAccountId() ?? 0;
   readonly cards = signal<SimpleCard[]>([]);
   readonly loading = signal(false);
@@ -109,4 +112,5 @@ export class SimpleCardsPageComponent {
     this.config = { ...this.config, creditLimit: Number.isFinite(parsed) ? parsed : 0 };
   }
   save(card: SimpleCard, creditLimit: number, cutDay: number, paymentDay: number): void { this.saveError.set(null); this.api.configure(this.accountId(), card.paymentMethodId, { creditLimit, cutDay, paymentDay }).pipe(take(1)).subscribe({ next: () => { this.editing.set(null); this.load(this.accountId()); }, error: () => this.saveError.set('No se pudo guardar la configuración.') }); }
+  goToClosing(paymentMethodId: number): void { void this.router.navigate(['/app/accounts', this.accountId(), 'expenses', 'credit-card-closing'], { queryParams: { paymentMethodId } }); }
 }

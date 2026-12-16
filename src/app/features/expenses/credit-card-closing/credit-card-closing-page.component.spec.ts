@@ -1,7 +1,7 @@
 import { DialogService } from '../../../shared/dialog/dialog.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { CatalogsApiService } from '../../../core/catalogs/catalogs-api.service';
@@ -47,6 +47,7 @@ describe('CreditCardClosingPageComponent', () => {
       preview?: CreditCardClosingPreviewResponseDto | null;
       result?: CreditCardClosingResultResponseDto | null;
       error?: { code: string; message: string } | null;
+      paymentMethodId?: number | null;
     } = {}
   ) {
     const account = {
@@ -63,6 +64,10 @@ describe('CreditCardClosingPageComponent', () => {
       imports: [CreditCardClosingPageComponent],
       providers: [
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap(options.paymentMethodId ? { paymentMethodId: String(options.paymentMethodId) } : {}) } }
+        },
         {
           provide: AccountStore,
           useValue: {
@@ -128,6 +133,13 @@ describe('CreditCardClosingPageComponent', () => {
     const component = fixture.componentInstance;
 
     expect(component.creditCards()).toEqual([creditCard]);
+  });
+
+  it('preselects the requested card from the direct-access query parameter', () => {
+    const fixture = configure({ paymentMethodId: 5 });
+
+    expect(fixture.componentInstance.filterForm.controls.paymentMethodId.value).toBe(5);
+    expect((fixture.nativeElement as HTMLElement).querySelector('#credit-card-closing-form')).not.toBeNull();
   });
 
   it('shows a warning instead of the form for non-admin users', () => {
