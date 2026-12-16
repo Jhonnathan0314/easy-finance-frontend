@@ -204,6 +204,17 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
             <span>Incluir cuotas en el presupuesto</span>
             <small class="hint">Independiente de si el pago sale de caja o ya fue descontado de nómina.</small>
           </label>
+          @if (manualDebtForm.controls.includeInBudget.value) {
+            <label class="field wide">
+              <span>Categoría presupuestaria</span>
+              <select formControlName="budgetCategoryId">
+                <option [ngValue]="0">Selecciona una categoría</option>
+                @for (category of expenseCategories(); track category.id) {
+                  <option [ngValue]="category.id">{{ category.name }}</option>
+                }
+              </select>
+            </label>
+          }
           @if (!interestOnlyMode()) {
             <p class="hint wide">Si registras número de cuotas, también debes indicar valor de cuota. El total programado puede incluir intereses o costos.</p>
             @if (manualDebtForm.hasError('installmentsPairRequired')) {
@@ -330,6 +341,26 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
             @if (debt.sourceType === 'INSTALLMENT_EXPENSE') {
               <p class="hint">Creada desde gasto en cuotas. El participante se hereda del gasto origen y no se edita desde Deudas.</p>
             }
+
+            <form class="panel form-grid" [formGroup]="budgetPlanForm" (ngSubmit)="saveBudgetPlan(debt)">
+              <h3>Planificación presupuestaria</h3>
+              <label class="field checkbox-field">
+                <input type="checkbox" formControlName="includeInBudget">
+                <span>Incluir cuotas en el presupuesto</span>
+              </label>
+              @if (budgetPlanForm.controls.includeInBudget.value) {
+                <label class="field">
+                  <span>Categoría</span>
+                  <select formControlName="budgetCategoryId">
+                    <option [ngValue]="0">Selecciona una categoría</option>
+                    @for (category of expenseCategories(); track category.id) {
+                      <option [ngValue]="category.id">{{ category.name }}</option>
+                    }
+                  </select>
+                </label>
+              }
+              <button type="submit" [disabled]="debtsStore.isSaving()">Guardar planificación</button>
+            </form>
 
             <nav class="detail-tabs" role="tablist" aria-label="Secciones del detalle de deuda">
               <button type="button" role="tab" [class.active]="detailTab() === 'summary'" [attr.aria-selected]="detailTab() === 'summary'" (click)="detailTab.set('summary')">
@@ -911,8 +942,9 @@ export class DebtsPageComponent implements OnInit {
       initialPrincipalDate: [''],
       initialPrincipalDatePrecision: ['UNKNOWN' as DatePrecision],
       includeInBudget: [false]
+      ,budgetCategoryId: [0]
     },
-    { validators: [installmentPairValidator, interestOnlyValidator] }
+    { validators: [installmentPairValidator, interestOnlyValidator, budgetCategoryRequiredValidator] }
   );
   private readonly repaymentModeValue = signal<RepaymentMode>('STANDARD');
   readonly interestOnlyMode = computed(() => this.repaymentModeValue() === 'INTEREST_ONLY');
@@ -1065,6 +1097,7 @@ export class DebtsPageComponent implements OnInit {
       initialPrincipalDate: '',
       initialPrincipalDatePrecision: 'UNKNOWN',
       includeInBudget: false
+      ,budgetCategoryId: 0
     });
     this.repaymentModeValue.set('STANDARD');
     this.showDebtForm.set(true);
@@ -1095,6 +1128,7 @@ export class DebtsPageComponent implements OnInit {
             initialPrincipalDate: raw.initialPrincipalDatePrecision === 'UNKNOWN' ? null : raw.initialPrincipalDate || null,
             initialPrincipalDatePrecision: raw.initialPrincipalDatePrecision,
             includeInBudget: raw.includeInBudget
+            ,budgetCategoryId: raw.budgetCategoryId || null
           }
         : {
             name: raw.name,
@@ -1108,6 +1142,7 @@ export class DebtsPageComponent implements OnInit {
             notes: raw.notes || null,
             participantId: this.selectedParticipantId(raw.participantId),
             includeInBudget: raw.includeInBudget
+            ,budgetCategoryId: raw.budgetCategoryId || null
           };
 
     this.debtsStore
@@ -1137,6 +1172,20 @@ export class DebtsPageComponent implements OnInit {
     this.showPaymentForm.set(false);
     this.debtsStore.getDebt(this.accountId(), debt.id).pipe(take(1)).subscribe({ error: () => undefined });
     this.debtsStore.loadPayments(this.accountId(), debt.id).pipe(take(1)).subscribe({ error: () => undefined });
+    this.budgetPlanForm.patchValue({ includeInBudget: !!debt.includeInBudget, budgetCategoryId: debt.budgetCategoryId ?? 0 });
+  }
+
+  readonly budgetPlanForm = this.fb.group({ includeInBudget: [false], budgetCategoryId: [0] });
+
+  saveBudgetPlan(debt: DebtResponseDto): void {
+    const raw = this.budgetPlanForm.getRawValue();
+    this.debtsStore.updateBudgetPlan(this.accountId(), debt.id, {
+      includeInBudget: !!raw.includeInBudget,
+      budgetCategoryId: raw.includeInBudget && raw.budgetCategoryId ? Number(raw.budgetCategoryId) : null
+    }).pipe(take(1)).subscribe({
+      next: () => this.successMessage.set('Planificación presupuestaria actualizada.'),
+      error: () => undefined
+    });
   }
 
   closeDetail(): void {
@@ -1860,6 +1909,10 @@ export function interestOnlyValidator(control: AbstractControl): ValidationError
   }
 
   return Object.keys(errors).length ? errors : null;
+}
+
+export function budgetCategoryRequiredValidator(control: AbstractControl): ValidationErrors | null {
+  return control.get('includeInBudget')?.value && !control.get('budgetCategoryId')?.value ? { budgetCategoryRequired: true } : null;
 }
 
 export function debtPaymentAmountValidator(control: AbstractControl): ValidationErrors | null {

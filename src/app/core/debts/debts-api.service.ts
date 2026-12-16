@@ -6,6 +6,7 @@ import {
   CreateCapitalMovementRequest,
   CreateCapitalMovementResponse,
   CreateManualDebtRequest,
+  UpdateDebtBudgetPlanRequest,
   InterestProjectionResponse,
   DebtListFilters,
   DebtPaymentReconciliation,
@@ -41,6 +42,10 @@ export class DebtsApiService {
 
   createManualDebt(accountId: number, request: CreateManualDebtRequest): Observable<DebtResponseDto> {
     return this.api.post<DebtResponseDto, CreateManualDebtRequest>(`/accounts/${accountId}/debts`, request);
+  }
+
+  updateBudgetPlan(accountId: number, debtId: number, request: UpdateDebtBudgetPlanRequest): Observable<DebtResponseDto> {
+    return this.api.patch<DebtResponseDto, UpdateDebtBudgetPlanRequest>(`/accounts/${accountId}/debts/${debtId}/budget-plan`, request);
   }
 
   getDebt(accountId: number, debtId: number): Observable<DebtResponseDto> {
