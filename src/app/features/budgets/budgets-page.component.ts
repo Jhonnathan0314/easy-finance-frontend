@@ -1029,12 +1029,13 @@ export class BudgetsPageComponent implements OnInit {
       .createAnnualBudget(this.accountId(), request)
       .pipe(take(1))
       .subscribe({
-        next: () => {
+        next: (response) => {
           const monthToShow = raw.year === this.currentLabel.year ? this.currentLabel.month : 1;
           this.periodForm.patchValue({ year: raw.year, month: monthToShow });
           this.listFilterForm.patchValue({ year: raw.year });
           this.viewMode.set('annualList');
-          this.successMessage.set('Presupuesto anual creado correctamente.');
+          const fallback = `Planificación anual lista: ${response.createdMonthCount ?? response.createdBudgets?.length ?? 0} meses creados y ${response.reusedMonthCount ?? 0} reutilizados.`;
+          this.successMessage.set(response.message?.trim() || fallback);
           this.cancelAnnualBudgetForm();
         },
         error: () => undefined

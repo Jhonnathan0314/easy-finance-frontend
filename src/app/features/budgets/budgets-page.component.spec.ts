@@ -195,7 +195,16 @@ describe('BudgetsPageComponent', () => {
             loadBudgets: jasmine.createSpy('loadBudgets').and.returnValue(of(budgets)),
             getBudgetDetail: jasmine.createSpy('getBudgetDetail').and.callFake(() => of(selectedBudgetDetail())),
             upsertBudget: jasmine.createSpy('upsertBudget').and.callFake(() => of(selectedBudgetDetail())),
-            createAnnualBudget: jasmine.createSpy('createAnnualBudget').and.callFake(() => of(selectedBudgetDetail() ?? detail)),
+            createAnnualBudget: jasmine.createSpy('createAnnualBudget').and.returnValue(of({
+              accountId: 1,
+              year: 2027,
+              createdBudgets: [],
+              createdMonthCount: 0,
+              reusedMonthCount: 12,
+              preservedSubBudgetCount: 12,
+              preservedSubBudgetDifferentAmountCount: 12,
+              message: 'Planificación anual 2027 lista: 0 meses creados y 12 reutilizados. Se conservaron 12 subpresupuestos existentes; 12 con importe diferente al solicitado; no se modificaron.'
+            })),
             duplicateBudget: jasmine.createSpy('duplicateBudget').and.callFake(() => of(selectedBudgetDetail() ?? detail)),
             createSubBudget: jasmine.createSpy('createSubBudget').and.callFake(() => of(selectedBudgetDetail())),
             updateSubBudget: jasmine.createSpy('updateSubBudget').and.callFake(() => of(selectedBudgetDetail())),
@@ -499,7 +508,8 @@ describe('BudgetsPageComponent', () => {
         subBudgets: [{ name: 'Mercado', categoryId: 3, plannedAmount: 800000 }]
       })
     );
-    expect(component.successMessage()).toBe('Presupuesto anual creado correctamente.');
+    expect(component.successMessage()).toContain('0 meses creados y 12 reutilizados');
+    expect(component.successMessage()).toContain('12 con importe diferente al solicitado');
   });
 
   it('prefills duplicate form with next month', () => {

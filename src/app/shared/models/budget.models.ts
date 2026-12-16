@@ -72,6 +72,11 @@ export interface AnnualBudgetResponse {
   accountId: number;
   year: number;
   createdBudgets: BudgetResponse[];
+  createdMonthCount?: number;
+  reusedMonthCount?: number;
+  preservedSubBudgetCount?: number;
+  preservedSubBudgetDifferentAmountCount?: number;
+  message?: string | null;
 }
 
 export type AnnualBudgetResponseDto = AnnualBudgetResponse;
