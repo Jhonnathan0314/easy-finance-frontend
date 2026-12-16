@@ -36,10 +36,10 @@ describe('LiquidityPageComponent (EF-08)', () => {
     expect(q('liquid-total')?.textContent).toContain('1.250.000');
   });
 
-  it('EF-10: links to the funds availability page', () => {
+  it('keeps funds and data-quality out of the primary navigation', () => {
     setup();
-    const link = fixture.nativeElement.querySelector('[data-testid="nav-funds-availability"]') as HTMLAnchorElement;
-    expect(link.getAttribute('href')).toBe('/app/accounts/1/funds/availability');
+    expect(fixture.nativeElement.querySelector('[data-testid="nav-funds-availability"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="nav-data-quality"]')).toBeNull();
   });
 
   it('keeps credit card debt apart: not added to liquidity, shown with its own total and the net position', () => {

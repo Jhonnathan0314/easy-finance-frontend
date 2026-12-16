@@ -123,6 +123,8 @@ export interface CreditCardClosingRequest {
   categoryIds?: number[];
   targetState?: ClosingTargetState;
   expenseIds?: number[];
+  sourceFinancialAccountId?: number;
+  idempotencyKey?: string;
 }
 
 export interface CreditCardClosingCategoryItemDto {

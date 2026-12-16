@@ -7,6 +7,7 @@ import { cardWarningText } from '../../../core/cards/cards-errors';
 import { CatalogsApiService } from '../../../core/catalogs/catalogs-api.service';
 import { CreditCardClosingStore } from '../../../core/expenses/credit-card-closing.store';
 import { AccountStore } from '../../../core/state/account.store';
+import { LiquidityStore } from '../../../core/liquidity/liquidity.store';
 import { CategoryResponseDto, ClosingTargetState, PaymentMethodResponseDto } from '../../../shared/models';
 import { MultiSelectDropdownComponent, MultiSelectOption } from '../../../shared/ui/multi-select-dropdown.component';
 import { DateEsPipe, MoneyPipe } from '../../../shared/format/format.pipes';
@@ -94,6 +95,16 @@ import { confirmGuarded } from '../../../shared/dialog/guarded-action';
                 <option value="IN_POCKET">Pasar a en bolsillo</option>
               </select>
             </label>
+            @if (filterForm.controls.targetState.value === 'PAID') {
+              <label class="field">
+                <span>Cuenta de origen (opcional)</span>
+                <select formControlName="sourceFinancialAccountId">
+                  <option [ngValue]="0">No registrar salida bancaria</option>
+                  @for (account of liquidAccounts(); track account.id) { <option [ngValue]="account.id">{{ account.name }}</option> }
+                </select>
+                <small class="hint">Si la seleccionas, se registra únicamente la salida efectivamente liquidada.</small>
+              </label>
+            }
             <div class="form-actions">
               <button class="button" type="submit" [disabled]="filterForm.invalid || store.isLoadingPreview()">
                 {{ store.isLoadingPreview() ? 'Calculando...' : 'Calcular' }}
@@ -200,6 +211,7 @@ export class CreditCardClosingPageComponent implements OnInit {
   protected readonly store = inject(CreditCardClosingStore);
   protected readonly warningText = cardWarningText;
   protected readonly accountStore = inject(AccountStore);
+  protected readonly liquidityStore = inject(LiquidityStore);
   private readonly catalogsApi = inject(CatalogsApiService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly router = inject(Router);
@@ -234,6 +246,7 @@ export class CreditCardClosingPageComponent implements OnInit {
   });
 
   readonly creditCards = signal<PaymentMethodResponseDto[]>([]);
+  readonly liquidAccounts = this.liquidityStore.activeLiquidAccounts;
   readonly categories = signal<CategoryResponseDto[]>([]);
   readonly categoryOptions = computed<MultiSelectOption[]>(() =>
     this.categories().map((category) => ({ id: category.id, label: category.name }))
@@ -249,13 +262,15 @@ export class CreditCardClosingPageComponent implements OnInit {
     from: ['', [Validators.required]],
     to: ['', [Validators.required]],
     categoryIds: [[] as number[]],
-    targetState: ['PAID' as ClosingTargetState]
+    targetState: ['PAID' as ClosingTargetState],
+    sourceFinancialAccountId: [0]
   });
 
   ngOnInit(): void {
     this.store.reset();
     this.loadCreditCards();
     this.loadCategories();
+    this.liquidityStore.loadFinancialAccounts(this.accountId()).pipe(take(1)).subscribe({ error: () => undefined });
     this.applyRequestedCard();
   }
 
@@ -287,13 +302,17 @@ export class CreditCardClosingPageComponent implements OnInit {
         return;
       }
 
-      this.store.confirm(accountId, paymentMethodId, from, to, this.appliedCategoryIds, this.appliedTargetState(), this.selectedExpenses().map((expense) => expense.id)).pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
+      const source = this.filterForm.controls.sourceFinancialAccountId.value || undefined;
+      const confirm$ = source
+        ? this.store.confirm(accountId, paymentMethodId, from, to, this.appliedCategoryIds, this.appliedTargetState(), this.selectedExpenses().map((expense) => expense.id), source)
+        : this.store.confirm(accountId, paymentMethodId, from, to, this.appliedCategoryIds, this.appliedTargetState(), this.selectedExpenses().map((expense) => expense.id));
+      confirm$.pipe(take(1), finalize(() => this.inFlight.delete(inFlightKey))).subscribe({ error: () => undefined });
     });
   }
 
   startNewClosing(): void {
     this.store.reset();
-    this.filterForm.reset({ paymentMethodId: 0, from: '', to: '', categoryIds: [], targetState: 'PAID' });
+    this.filterForm.reset({ paymentMethodId: 0, from: '', to: '', categoryIds: [], targetState: 'PAID', sourceFinancialAccountId: 0 });
   }
 
   isSelected(expenseId: number): boolean {

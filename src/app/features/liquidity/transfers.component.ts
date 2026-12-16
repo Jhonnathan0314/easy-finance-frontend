@@ -44,7 +44,6 @@ export type TransferMode = 'GENERIC' | 'CASH_WITHDRAWAL' | 'CARD_PAYMENT';
           <h2 id="tr-new-title">Nueva transferencia</h2>
           <div class="actions" role="group" aria-label="Atajos">
             <button type="button" class="button secondary" data-testid="shortcut-withdrawal" [attr.aria-pressed]="mode() === 'CASH_WITHDRAWAL'" (click)="setMode('CASH_WITHDRAWAL')">Retiro a efectivo</button>
-            <button type="button" class="button secondary" data-testid="shortcut-card" [attr.aria-pressed]="mode() === 'CARD_PAYMENT'" (click)="setMode('CARD_PAYMENT')">Pago de tarjeta</button>
             <button type="button" class="button secondary" data-testid="shortcut-generic" [attr.aria-pressed]="mode() === 'GENERIC'" (click)="setMode('GENERIC')">Entre cuentas</button>
           </div>
           <p class="hint" data-testid="mode-help">{{ modeHelp() }}</p>

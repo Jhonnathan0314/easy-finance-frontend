@@ -33,8 +33,6 @@ type DateMode = 'DATE' | 'PERIOD';
       <nav class="actions" aria-label="Secciones de cuentas financieras">
         <a class="button secondary" routerLink="accounts" data-testid="nav-accounts">Cuentas financieras</a>
         <a class="button secondary" routerLink="transfers" data-testid="nav-transfers">Transferencias</a>
-        <a class="button secondary" routerLink="data-quality" data-testid="nav-data-quality">Calidad de datos</a>
-        <a class="button secondary" [routerLink]="['/app/accounts', accountStore.selectedAccountId() ?? '', 'funds', 'availability']" data-testid="nav-funds-availability">Disponibilidad y fondos</a>
       </nav>
 
       <form class="panel toolbar" (submit)="$event.preventDefault(); load()" aria-label="Filtros de liquidez">
@@ -121,7 +119,7 @@ type DateMode = 'DATE' | 'PERIOD';
                   <tbody>
                     @for (line of personalLines(data.liquid); track line.financialAccountId) {
                       <tr [attr.data-testid]="'account-row-' + line.financialAccountId">
-                        <th scope="row"><a [routerLink]="['accounts', line.financialAccountId]">{{ line.name }}</a></th>
+                        <th scope="row">@if (line.financialAccountId !== null) { <a [routerLink]="['accounts', line.financialAccountId]">{{ line.name }}</a> } @else { {{ line.name }} }</th>
                         <td>{{ owner(line.ownerParticipantId) }}</td>
                         <td>{{ kind(line.kind) }}</td>
                         <td class="num" [class.neg]="(line.balance ?? 0) < 0">{{ lineBalance(line) }}</td>
@@ -152,7 +150,7 @@ type DateMode = 'DATE' | 'PERIOD';
                   <tbody>
                     @for (line of data.household; track line.financialAccountId) {
                       <tr [attr.data-testid]="'household-row-' + line.financialAccountId">
-                        <th scope="row"><a [routerLink]="['accounts', line.financialAccountId]">{{ line.name }}</a></th>
+                        <th scope="row">@if (line.financialAccountId !== null) { <a [routerLink]="['accounts', line.financialAccountId]">{{ line.name }}</a> } @else { {{ line.name }} }</th>
                         <td>{{ kind(line.kind) }}</td>
                         <td class="num">{{ lineBalance(line) }}</td>
                       </tr>

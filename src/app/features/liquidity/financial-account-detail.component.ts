@@ -14,13 +14,12 @@ import { LIQUIDITY_STYLES } from './liquidity-styles';
 import { LiquidityWarningsComponent } from './liquidity-warnings.component';
 import { OpeningBalanceFormComponent } from './opening-balance-form.component';
 import { ReconciliationComponent } from './reconciliation.component';
-import { DateEsPipe } from '../../shared/format/format.pipes';
 
 /** EF-08: vista de una cuenta financiera: saldo calculado, apertura, libro de movimientos y conciliación. */
 @Component({
   selector: 'ef-financial-account-detail',
   standalone: true,
-  imports: [DateEsPipe, RouterLink, LiquidityWarningsComponent, OpeningBalanceFormComponent, AccountLedgerComponent, ReconciliationComponent],
+  imports: [RouterLink, LiquidityWarningsComponent, OpeningBalanceFormComponent, AccountLedgerComponent, ReconciliationComponent],
   styles: [LIQUIDITY_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="fad-title" data-testid="account-detail">
@@ -47,7 +46,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
             } @else {
               <dl class="summary">
                 <div class="figure"><dt>{{ fa.accountClass === 'LIABILITY' ? 'Deuda' : 'Saldo' }} al {{ b.asOf }}</dt><dd data-testid="balance-computed" [class.neg]="(b.computedBalance ?? 0) < 0">{{ money(b.computedBalance) }}</dd></div>
-                <div class="figure"><dt>Apertura (cierre del {{ b.balanceDate | dateEs }})</dt><dd>{{ money(b.openingAmount) }}</dd></div>
+                @if (fa.accountClass === 'LIQUID') { <div class="figure"><dt>Saldo de apertura</dt><dd>{{ money(b.openingAmount) }}</dd></div> }
                 @if (fa.accountClass === 'LIABILITY') {
                   <div class="figure"><dt>Compras con la tarjeta</dt><dd>{{ money(b.charges) }}</dd></div>
                   <div class="figure"><dt>Pagos de tarjeta</dt><dd>{{ money(b.payments) }}</dd></div>
@@ -61,7 +60,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
                   <div class="figure"><dt>Transferencias enviadas</dt><dd>{{ money(b.transfersOut) }}</dd></div>
                 }
               </dl>
-              <p class="hint">Solo se computan movimientos posteriores a la fecha de apertura.</p>
+              @if (fa.accountClass === 'LIQUID') { <p class="hint">El saldo se calcula a partir de la fecha de apertura y los movimientos posteriores.</p> }
               @if (fa.accountClass === 'LIABILITY') {
                 @if (basisLabel(b.cardLiabilityBasis); as basis) { <p class="hint" data-testid="balance-card-basis">{{ basis }}.</p> }
                 <a [routerLink]="['/app/accounts', accountId(), 'cards', fa.id]" data-testid="balance-card-link">Ver cupo, cortes y extractos en Tarjetas</a>
@@ -78,19 +77,17 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
           }
         </section>
 
-        <ef-opening-balance-form [accountId]="accountId()" [account]="fa" [opening]="openingInfo()" (saved)="onOpeningSaved()" />
-        @if (initialized() === true) {
-          <ef-account-ledger [accountId]="accountId()" [financialAccountId]="fa.id" [refreshKey]="refreshKey()" [unassigned]="balance()?.unassigned ?? null" />
-        } @else if (initialized() === false) {
-          <section class="panel stack" aria-labelledby="ledger-pending-title" data-testid="ledger-pending">
-            <h2 id="ledger-pending-title">Movimientos</h2>
-            <p class="notice"><strong>Pendiente de inicialización.</strong> El libro está vacío porque la cuenta aún no tiene saldo de apertura: solo se listan movimientos posteriores a esa fecha.</p>
-            @if (store.canWrite()) {
-              <button type="button" class="button btn-success" data-testid="opening-cta" (click)="focusOpening()">Registrar saldo de apertura</button>
-            } @else {
-              <p class="hint">Pide al administrador que registre el saldo de apertura.</p>
-            }
-          </section>
+        @if (fa.accountClass === 'LIQUID') {
+          <ef-opening-balance-form [accountId]="accountId()" [account]="fa" [opening]="openingInfo()" (saved)="onOpeningSaved()" />
+          @if (initialized() === true) {
+            <ef-account-ledger [accountId]="accountId()" [financialAccountId]="fa.id" [refreshKey]="refreshKey()" [unassigned]="balance()?.unassigned ?? null" />
+          } @else if (initialized() === false) {
+            <section class="panel stack" aria-labelledby="ledger-pending-title" data-testid="ledger-pending">
+              <h2 id="ledger-pending-title">Saldo pendiente de inicialización</h2>
+              <p class="notice">Esta cuenta aún no tiene saldo de apertura. Registre el saldo inicial para calcular su saldo actual.</p>
+              @if (store.canWrite()) { <button type="button" class="button btn-success" data-testid="opening-cta" (click)="focusOpening()">Registrar saldo de apertura</button> }
+            </section>
+          }
         }
         @if (fa.accountClass === 'LIQUID') {
           <ef-reconciliation [accountId]="accountId()" [financialAccountId]="fa.id" [refreshKey]="refreshKey()" />

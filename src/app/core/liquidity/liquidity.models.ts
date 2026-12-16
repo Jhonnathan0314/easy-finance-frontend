@@ -155,7 +155,7 @@ export interface PaymentMethodLinkRequest {
 }
 
 export interface AccountLine {
-  financialAccountId: number;
+  financialAccountId: number | null;
   name: string;
   kind: FinancialAccountKind;
   ownerParticipantId: number | null;

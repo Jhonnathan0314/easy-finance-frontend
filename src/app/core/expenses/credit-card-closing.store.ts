@@ -44,12 +44,13 @@ export class CreditCardClosingStore {
     to: string,
     categoryIds: number[] = [],
     targetState: ClosingTargetState = 'PAID',
-    expenseIds?: number[]
+    expenseIds?: number[],
+    sourceFinancialAccountId?: number
   ): Observable<CreditCardClosingResultResponseDto> {
     this.isConfirming.set(true);
     this.error.set(null);
 
-    return this.api.confirm(accountId, { paymentMethodId, from, to, targetState, ...(expenseIds ? { expenseIds } : {}), ...(categoryIds.length ? { categoryIds } : {}) }).pipe(
+    return this.api.confirm(accountId, { paymentMethodId, from, to, targetState, ...(expenseIds ? { expenseIds } : {}), ...(categoryIds.length ? { categoryIds } : {}), ...(sourceFinancialAccountId ? { sourceFinancialAccountId } : {}), idempotencyKey: `closing-${paymentMethodId}-${from}-${to}-${Date.now()}` }).pipe(
       tap((result) => {
         this.result.set(result);
         this.preview.set(null);
