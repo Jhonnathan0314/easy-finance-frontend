@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {  take, finalize } from 'rxjs';
 
 import { cardWarningText } from '../../../core/cards/cards-errors';
@@ -60,7 +60,7 @@ import { confirmGuarded } from '../../../shared/dialog/guarded-action';
             </div>
           </div>
         } @else {
-          <form class="panel form-grid" [formGroup]="filterForm" (ngSubmit)="calculate()">
+          <form id="credit-card-closing-form" class="panel form-grid" [formGroup]="filterForm" (ngSubmit)="calculate()">
             <label class="field">
               <span>Tarjeta</span>
               <select formControlName="paymentMethodId">
@@ -203,6 +203,7 @@ export class CreditCardClosingPageComponent implements OnInit {
   private readonly catalogsApi = inject(CatalogsApiService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   private readonly deselectedIds = signal<ReadonlySet<number>>(new Set());
   readonly selectedExpenses = computed(() =>
@@ -255,6 +256,7 @@ export class CreditCardClosingPageComponent implements OnInit {
     this.store.reset();
     this.loadCreditCards();
     this.loadCategories();
+    this.applyRequestedCard();
   }
 
   calculate(): void {
@@ -350,5 +352,15 @@ export class CreditCardClosingPageComponent implements OnInit {
         next: (page) => this.creditCards.set(page.content),
         error: () => this.creditCards.set([])
       });
+  }
+
+  private applyRequestedCard(): void {
+    const paymentMethodId = Number(this.route.snapshot.queryParamMap.get('paymentMethodId'));
+    if (!Number.isInteger(paymentMethodId) || paymentMethodId < 1) {
+      return;
+    }
+
+    this.filterForm.controls.paymentMethodId.setValue(paymentMethodId);
+    setTimeout(() => document.getElementById('credit-card-closing-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   }
 }
