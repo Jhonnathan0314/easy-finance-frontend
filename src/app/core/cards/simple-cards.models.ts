@@ -14,15 +14,19 @@ export interface SimpleCard {
   financialAccountId?: number | null;
   name: string;
   ownerParticipantId?: number | null;
+  ownerName?: string | null;
   creditLimit?: number | null;
   debtTotal: number;
   reserved: number;
   pendingToReserve: number;
   nextPayment: number;
+  openCyclePayment: number;
   nextCut?: string | null;
   paymentDate?: string | null;
   cycleStart?: string | null;
   cycleEnd?: string | null;
+  cutDay?: number | null;
+  paymentDay?: number | null;
   configured: boolean;
   consumptions: SimpleCardConsumption[];
 }
