@@ -28,7 +28,7 @@ import { ASSETS_STYLES } from './assets-styles';
           <div class="figure"><dt>Capital amortizado</dt><dd>{{ money(f.summary.capitalAmortized) }}</dd></div>
           <div class="figure"><dt>Intereses pagados</dt><dd>{{ money(f.summary.interestPaid) }}</dd></div>
           <div class="figure"><dt>Excedentes reales</dt><dd>{{ money(f.summary.excessPaid) }}</dd></div>
-          <div class="figure"><dt>Total pagado</dt><dd>{{ money(f.summary.totalPaid) }}</dd></div>
+          <div class="figure"><dt>Total pagado (capital + intereses)</dt><dd>{{ money(f.summary.totalPaid) }}</dd></div>
           <div class="figure liability"><dt>Capital pendiente</dt><dd>{{ money(f.summary.capitalPending) }}</dd></div>
           <div class="figure net"><dt>Patrimonio neto del activo</dt><dd>{{ f.summary.netWorth != null ? money(f.summary.netWorth) : 'Sin información' }}</dd></div>
         </dl>
@@ -39,7 +39,7 @@ import { ASSETS_STYLES } from './assets-styles';
         @for (d of f.debts; track d.debtId) {
           <details class="info" [attr.data-testid]="'financing-debt-' + d.debtId">
             <summary><strong>{{ d.name }}</strong> · {{ status(d.state) }} · pendiente {{ money(d.capitalPending) }}</summary>
-            <p class="meta">Financiado {{ money(d.financedCapital) }} · amortizado {{ money(d.capitalAmortized) }} · intereses {{ money(d.interestPaid) }} · excedentes {{ money(excessFor(d)) }} · total pagado {{ money(d.totalPaid) }}</p>
+            <p class="meta">Financiado {{ money(d.financedCapital) }} · amortizado {{ money(d.capitalAmortized) }} · intereses {{ money(d.interestPaid) }} · excedentes {{ money(excessFor(d)) }} · total pagado (capital + intereses) {{ money(d.totalPaid) }}</p>
             @if (linkFor(d.debtId); as link) {
               @if (canManage() && link.status === 'ACTIVE') { <button type="button" class="button secondary" (click)="cancelling.set(link)">Desvincular deuda</button> }
             }
