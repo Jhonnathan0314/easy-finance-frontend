@@ -3,7 +3,7 @@ import { of } from 'rxjs';
 import { AssetsApiService } from '../../core/assets/assets-api.service';
 import { DebtsApiService } from '../../core/debts/debts-api.service';
 import { IncomeApiService } from '../../core/income/income-api.service';
-import { AssetView, CapitalizationView, DebtLinkView, DisposalView, OwnershipVersionView, ValuationView } from '../../shared/models';
+import { AssetFinancingView, AssetView, CapitalizationView, DebtLinkView, DisposalView, OwnershipVersionView, ValuationView } from '../../shared/models';
 import { ADMIN_PARTICIPANT, MEMBER_PARTICIPANT, liquidityProviders } from '../liquidity/liquidity.fixtures';
 
 export { ADMIN_PARTICIPANT, MEMBER_PARTICIPANT };
@@ -49,6 +49,10 @@ export function debtLink(partial: Partial<DebtLinkView> = {}): DebtLinkView {
   return { id: 9, assetId: 1, debtId: 5, debtName: 'Hipoteca', remainingAmount: 120_000_000, status: 'ACTIVE', ...partial };
 }
 
+export function financing(partial: Partial<AssetFinancingView> = {}): AssetFinancingView {
+  return { assetId: 1, summary: { capitalFinanced: 120_000_000, capitalAmortized: 0, interestPaid: 0, totalPaid: 0, capitalPending: 120_000_000, excessPaid: 0, attributableValue: 250_000_000, netWorth: 130_000_000 }, debts: [], historicalDataComplete: true, historicalLimitations: [], ...partial };
+}
+
 export function capitalization(partial: Partial<CapitalizationView> = {}): CapitalizationView {
   return { id: 11, assetId: 1, treatment: 'IMPROVEMENT', expenseId: 40, expenseDescription: 'Remodelación cocina', amount: 8_000_000, capitalizationDate: '2026-09-10', status: 'ACTIVE', ...partial };
 }
@@ -74,7 +78,7 @@ export function disposal(partial: Partial<DisposalView> = {}): DisposalView {
 
 export const ASSETS_API_METHODS = [
   'list', 'get', 'create', 'update', 'changeState', 'listValuations', 'createValuation', 'cancelValuation', 'replaceValuation', 'listOwnership', 'adjustOwnership', 'cancelOwnership', 'replaceOwnership',
-  'listDebtLinks', 'linkDebt', 'cancelDebtLink', 'listCapitalizations', 'capitalize', 'cancelCapitalization', 'replaceCapitalization', 'capitalizationCandidates', 'listDisposals', 'dispose', 'cancelDisposal'
+  'listDebtLinks', 'linkDebt', 'cancelDebtLink', 'financing', 'listCapitalizations', 'capitalize', 'cancelCapitalization', 'replaceCapitalization', 'capitalizationCandidates', 'listDisposals', 'dispose', 'cancelDisposal'
 ] as const;
 
 export function assetsApiSpy(): jasmine.SpyObj<AssetsApiService> {
@@ -84,6 +88,7 @@ export function assetsApiSpy(): jasmine.SpyObj<AssetsApiService> {
   spy.listValuations.and.returnValue(of([valuation()]));
   spy.listOwnership.and.returnValue(of([ownership()]));
   spy.listDebtLinks.and.returnValue(of([debtLink()]));
+  spy.financing.and.returnValue(of(financing()));
   spy.listCapitalizations.and.returnValue(of([capitalization()]));
   spy.listDisposals.and.returnValue(of([]));
   spy.capitalizationCandidates.and.returnValue(of({ content: [{ expenseId: 40, description: 'Remodelación cocina', expenseDate: '2026-09-10', effectiveAmount: 10_000_000, unclassifiedAmount: 8_000_000 }], page: 0, size: 20, totalElements: 1, totalPages: 1 }));

@@ -9,7 +9,7 @@ import { AssetDebtLinksComponent } from './asset-debt-links.component';
 import { AssetDisposalsComponent } from './asset-disposals.component';
 import { AssetOwnershipComponent } from './asset-ownership.component';
 import { AssetValuationsComponent } from './asset-valuations.component';
-import { asset, assetsProviders, capitalization, debtLink, disposal, httpError, ownership, valuation } from './assets.fixtures';
+import { asset, assetsProviders, capitalization, debtLink, disposal, financing, httpError, ownership, valuation } from './assets.fixtures';
 
 type Ctx = ReturnType<typeof assetsProviders>;
 
@@ -157,8 +157,11 @@ describe('AssetDebtLinksComponent (EF-12)', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   it('lists links, offers only unlinked active debts and links with a key', () => {
-    const { cmp, ctx, click, q } = mount(AssetDebtLinksComponent);
-    expect(q('link-row-9')?.textContent).toContain('Hipoteca');
+    const { cmp, ctx, click, q, fixture } = mount(AssetDebtLinksComponent);
+    ctx.api.financing.and.returnValue(of(financing({ debts: [{ debtId: 5, name: 'Hipoteca', state: 'ACTIVE', financedCapital: 120_000_000, capitalAmortized: 0, interestPaid: 0, totalPaid: 0, capitalPending: 120_000_000, payments: [] }] })));
+    cmp.ngOnInit();
+    fixture.detectChanges();
+    expect(q('financing-debt-5')?.textContent).toContain('Hipoteca');
     ctx.api.listDebtLinks.and.returnValue(of([]));
     cmp.reload();
     click('link-new');
