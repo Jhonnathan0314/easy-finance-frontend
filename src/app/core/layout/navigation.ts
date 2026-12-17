@@ -64,7 +64,6 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
     id: 'analisis-avisos',
     label: 'Análisis y avisos',
     items: [
-      { label: 'Consulta financiera', segment: 'analytics', icon: 'search' },
       { label: 'Flujos financieros', segment: 'financial-flows', icon: 'flows' },
       { label: 'Proyecciones financieras', segment: 'forecasts', icon: 'forecast' },
       { label: 'Alertas', segment: 'alerts', icon: 'bell' }

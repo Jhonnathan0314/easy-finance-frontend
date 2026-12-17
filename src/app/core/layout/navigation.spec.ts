@@ -13,7 +13,7 @@ describe('navigation', () => {
   it('exposes every account-scoped route of the application', () => {
     const exposed = items.filter((entry) => entry.segment).map((entry) => itemSegments(entry).join('/'));
 
-    for (const segment of ['quick-actions', 'dashboard', 'expenses', 'debts', 'receivables', 'liquidity', 'cards', 'funds', 'funds/goals', 'projects', 'alerts', 'assets', 'net-worth', 'financial-flows', 'forecasts', 'analytics', 'budgets', 'income', 'catalogs', 'imports', 'exports', 'audit', 'settings/members']) {
+    for (const segment of ['quick-actions', 'dashboard', 'expenses', 'debts', 'receivables', 'liquidity', 'cards', 'funds', 'funds/goals', 'projects', 'alerts', 'assets', 'net-worth', 'financial-flows', 'forecasts', 'budgets', 'income', 'catalogs', 'imports', 'exports', 'audit', 'settings/members']) {
       expect(exposed).toContain(segment);
     }
   });

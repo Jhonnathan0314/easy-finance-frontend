@@ -90,11 +90,6 @@ export const ACCOUNTS_ROUTES: Routes = [
     loadChildren: () => import('../income/income.routes').then((m) => m.INCOME_ROUTES)
   },
   {
-    path: ':accountId/analytics',
-    canActivate: [accountRouteGuard],
-    loadChildren: () => import('../analytics/analytics.routes').then((m) => m.ANALYTICS_ROUTES)
-  },
-  {
     path: ':accountId/imports',
     canActivate: [accountRouteGuard],
     loadChildren: () => import('../imports/imports.routes').then((m) => m.IMPORTS_ROUTES)
