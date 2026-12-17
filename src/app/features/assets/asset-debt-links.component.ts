@@ -7,7 +7,7 @@ import { assetErrorMessage } from '../../core/assets/assets-errors';
 import { IdempotencyKeyHolder, asList, money, statusLabel } from '../../core/assets/assets.utils';
 import { DebtsApiService } from '../../core/debts/debts-api.service';
 import { AccountStore } from '../../core/state/account.store';
-import { AssetView, DebtLinkView, DebtResponseDto } from '../../shared/models';
+import { AssetFinancingView, AssetView, DebtLinkView, DebtResponseDto } from '../../shared/models';
 import { ReasonBoxComponent } from '../receivables/reason-box.component';
 import { ASSETS_STYLES } from './assets-styles';
 
@@ -19,8 +19,32 @@ import { ASSETS_STYLES } from './assets-styles';
   styles: [ASSETS_STYLES],
   template: `
     <section class="panel stack" aria-labelledby="ad-title" data-testid="debt-links-section">
-      <h2 id="ad-title">Deuda vinculada</h2>
-      <p class="hint">El vínculo es informativo: muestra cuánta deuda respalda este activo y su patrimonio neto. La deuda ya se resta en el patrimonio, vinculada o no.</p>
+      <h2 id="ad-title">Deudas vinculadas</h2>
+      <p class="hint">Consulta histórica de financiación. Vincular o desvincular no crea ni modifica pagos, gastos ni movimientos.</p>
+      @if (financing(); as f) {
+        <dl class="summary" data-testid="financing-summary">
+          <div class="figure"><dt>Capital financiado</dt><dd>{{ money(f.summary.capitalFinanced) }}</dd></div>
+          <div class="figure"><dt>Capital amortizado</dt><dd>{{ money(f.summary.capitalAmortized) }}</dd></div>
+          <div class="figure"><dt>Intereses pagados</dt><dd>{{ money(f.summary.interestPaid) }}</dd></div>
+          <div class="figure"><dt>Total pagado</dt><dd>{{ money(f.summary.totalPaid) }}</dd></div>
+          <div class="figure liability"><dt>Capital pendiente</dt><dd>{{ money(f.summary.capitalPending) }}</dd></div>
+          <div class="figure net"><dt>Patrimonio neto del activo</dt><dd>{{ f.summary.netWorth != null ? money(f.summary.netWorth) : 'Sin información' }}</dd></div>
+        </dl>
+        @if (!f.historicalDataComplete) { <p class="notice">La información histórica de financiación está incompleta.</p> }
+        @for (d of f.debts; track d.debtId) {
+          <details class="info" [attr.data-testid]="'financing-debt-' + d.debtId">
+            <summary><strong>{{ d.name }}</strong> · {{ status(d.state) }} · pendiente {{ money(d.capitalPending) }}</summary>
+            <p class="meta">Financiado {{ money(d.financedCapital) }} · amortizado {{ money(d.capitalAmortized) }} · intereses {{ money(d.interestPaid) }} · total pagado {{ money(d.totalPaid) }}</p>
+            <ul class="plain">
+              @for (p of d.payments; track p.paymentId) {
+                <li><strong>{{ p.paymentDate }}</strong> · {{ money(p.amount) }} (capital {{ money(p.capitalAmount) }}, intereses {{ money(p.interestAmount) }})
+                  @if (p.visibleExpenseId) { · gasto #{{ p.visibleExpenseId }} } @else { · sin gasto asociado }
+                </li>
+              }
+            </ul>
+          </details>
+        }
+      } @else if (financingError(); as text) { <p class="error" role="alert">{{ text }}</p> }
       @if (message(); as text) { <p class="success" role="status" data-testid="link-message">{{ text }}</p> }
       @if (listError(); as text) { <p class="error" role="alert">{{ text }}</p> }
       @if (canManage() && !formOpen()) { <div class="actions"><button type="button" class="button btn-success" data-testid="link-new" (click)="openForm()">Vincular deuda</button></div> }
@@ -28,9 +52,13 @@ import { ASSETS_STYLES } from './assets-styles';
         <form class="ef-form" (submit)="$event.preventDefault(); submit()" data-testid="link-form" aria-label="Vincular deuda">
           <label class="field wide">
             <span>Deuda</span>
+            <input type="search" [formControl]="debtSearch" placeholder="Buscar por nombre" aria-label="Buscar deuda" />
+            <select [formControl]="debtState" aria-label="Estado de deuda">
+              <option value="ALL">Todos los estados</option><option value="ACTIVE">Vigentes</option><option value="PAID">Pagadas</option>
+            </select>
             <select [formControl]="debt" data-testid="link-debt">
               <option value="">Selecciona</option>
-              @for (d of debts(); track d.id) { <option [value]="d.id">{{ d.name }} · pendiente {{ money(d.remainingAmount) }}</option> }
+              @for (d of filteredDebts(); track d.id) { <option [value]="d.id">{{ d.name }} · {{ status(d.state) }} · pendiente {{ money(d.remainingAmount) }}</option> }
             </select>
           </label>
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="link-error">{{ text }}</p> }
@@ -73,6 +101,8 @@ export class AssetDebtLinksComponent implements OnInit {
 
   readonly items = signal<DebtLinkView[]>([]);
   readonly debts = signal<DebtResponseDto[]>([]);
+  readonly financing = signal<AssetFinancingView | null>(null);
+  readonly financingError = signal<string | null>(null);
   readonly listError = signal<string | null>(null);
   readonly message = signal<string | null>(null);
   readonly formOpen = signal(false);
@@ -82,17 +112,29 @@ export class AssetDebtLinksComponent implements OnInit {
   readonly cancelBusy = signal(false);
   readonly cancelError = signal<string | null>(null);
   readonly debt = new FormControl('', { nonNullable: true });
+  readonly debtSearch = new FormControl('', { nonNullable: true });
+  readonly debtState = new FormControl('ALL', { nonNullable: true });
+  readonly debtSearchValue = signal('');
+  readonly debtStateValue = signal('ALL');
+  readonly filteredDebts = computed(() => {
+    const text = this.debtSearchValue().trim().toLowerCase();
+    const state = this.debtStateValue();
+    return this.debts().filter(d => (!text || d.name.toLowerCase().includes(text)) && (state === 'ALL' || d.state === state));
+  });
 
   protected readonly money = money;
   protected readonly status = statusLabel;
 
   ngOnInit(): void {
     this.reload();
+    this.loadFinancing();
     this.debt.valueChanges.subscribe(() => {
       if (!this.saving()) {
         this.key.renew();
       }
     });
+    this.debtSearch.valueChanges.subscribe(value => this.debtSearchValue.set(value));
+    this.debtState.valueChanges.subscribe(value => this.debtStateValue.set(value));
   }
 
   reload(): void {
@@ -105,14 +147,30 @@ export class AssetDebtLinksComponent implements OnInit {
     });
   }
 
+  private loadFinancing(): void {
+    this.api.financing(this.accountId(), this.asset().id).pipe(take(1)).subscribe({
+      next: value => { this.financing.set(value); this.financingError.set(null); },
+      error: error => this.financingError.set(assetErrorMessage(error))
+    });
+  }
+
   openForm(): void {
     this.debt.setValue('');
     this.error.set(null);
     this.formOpen.set(true);
-    this.debtsApi.listDebts(this.accountId(), { state: 'ACTIVE', size: 100 }).pipe(take(1)).subscribe({
-      next: (page) => {
+    this.loadDebtPage(0, []);
+  }
+
+  private loadDebtPage(page: number, all: DebtResponseDto[]): void {
+    this.debtsApi.listDebts(this.accountId(), { page, size: 100 }).pipe(take(1)).subscribe({
+      next: (result) => {
+        const combined = [...all, ...result.content];
+        if (page + 1 < result.totalPages) {
+          this.loadDebtPage(page + 1, combined);
+          return;
+        }
         const linked = new Set(this.items().filter((l) => l.status === 'ACTIVE').map((l) => l.debtId));
-        this.debts.set(page.content.filter((d) => !linked.has(d.id)));
+        this.debts.set(combined.filter((d) => d.state !== 'CANCELLED' && !linked.has(d.id)));
       },
       error: () => this.debts.set([])
     });
@@ -137,6 +195,7 @@ export class AssetDebtLinksComponent implements OnInit {
         this.message.set('Deuda vinculada.');
         this.assetChanged.emit(result.asset);
         this.reload();
+        this.loadFinancing();
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -155,6 +214,7 @@ export class AssetDebtLinksComponent implements OnInit {
         this.message.set('Vínculo anulado.');
         this.assetChanged.emit(result.asset);
         this.reload();
+        this.loadFinancing();
       },
       error: (error: unknown) => {
         this.cancelBusy.set(false);

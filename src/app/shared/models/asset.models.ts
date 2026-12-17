@@ -182,6 +182,53 @@ export interface DebtLinkResult {
   replayed?: boolean;
 }
 
+export interface FinancingExpense {
+  id: number;
+  description: string;
+  technical: boolean;
+  reconciled: boolean;
+}
+
+export interface FinancingPayment {
+  paymentId: number;
+  paymentDate: string;
+  status: string;
+  amount: number;
+  capitalAmount: number;
+  interestAmount: number;
+  expenses: FinancingExpense[];
+  visibleExpenseId?: number | null;
+}
+
+export interface LinkedDebtFinance {
+  debtId: number;
+  name: string;
+  state: string;
+  financedCapital: number;
+  capitalAmortized: number;
+  interestPaid: number;
+  totalPaid: number;
+  capitalPending: number;
+  payments: FinancingPayment[];
+}
+
+export interface FinancingSummary {
+  capitalFinanced: number;
+  capitalAmortized: number;
+  interestPaid: number;
+  totalPaid: number;
+  capitalPending: number;
+  attributableValue?: number | null;
+  netWorth?: number | null;
+}
+
+export interface AssetFinancingView {
+  assetId: number;
+  summary: FinancingSummary;
+  debts: LinkedDebtFinance[];
+  historicalDataComplete: boolean;
+}
+
 /* ---- Capitalizaciones ---- */
 export interface CapitalizationView {
   id: number;

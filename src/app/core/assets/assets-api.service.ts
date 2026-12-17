@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { ApiClient } from '../http/api-client';
 import {
   AssetFilters,
+  AssetFinancingView,
   AssetResult,
   AssetView,
   CapitalizationCandidate,
@@ -50,6 +51,10 @@ export class AssetsApiService {
 
   get(accountId: number, assetId: number): Observable<AssetView> {
     return this.api.get<AssetView>(this.one(accountId, assetId));
+  }
+
+  financing(accountId: number, assetId: number): Observable<AssetFinancingView> {
+    return this.api.get<AssetFinancingView>(`${this.one(accountId, assetId)}/financing`);
   }
 
   create(accountId: number, request: CreateAssetRequest): Observable<AssetResult> {
