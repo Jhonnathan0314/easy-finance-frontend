@@ -973,7 +973,7 @@ describe('DebtsPageComponent', () => {
       expect(archived.componentInstance.canLinkPayment(debt, payment)).toBeFalse();
     });
 
-    it('shows the reconciled badge, view action and blocks financial actions with a tooltip', () => {
+    it('shows the reconciled badge and permits editing the single payment representation', () => {
       const fixture = openHistory({ payments: [reconciledPayment] });
       const text = fixture.nativeElement.textContent as string;
       const buttons = Array.from(fixture.nativeElement.querySelectorAll('.payment-row-actions button')) as HTMLButtonElement[];
@@ -985,10 +985,10 @@ describe('DebtsPageComponent', () => {
       expect(byText('Cambiar tratamiento de caja')?.disabled).toBeTrue();
       expect(byText('Eliminar')?.disabled).toBeTrue();
       expect(byText('Eliminar')?.getAttribute('title')).toContain('desvincule primero');
-      expect(byText('Editar notas')?.disabled).toBeFalse();
+      expect(byText('Editar pago')?.disabled).toBeFalse();
     });
 
-    it('only lets the notes be edited on a reconciled payment and keeps the financial values', () => {
+    it('enables financial fields on a reconciled payment and submits the synchronized edit', () => {
       const fixture = openHistory({ payments: [reconciledPayment] });
       const component = fixture.componentInstance;
       const store = TestBed.inject(DebtsStore) as jasmine.SpyObj<DebtsStore>;
@@ -996,23 +996,25 @@ describe('DebtsPageComponent', () => {
       component.startEditPayment(reconciledPayment);
       fixture.detectChanges();
 
-      expect(component.paymentForm.controls.paymentType.disabled).toBeTrue();
-      expect(component.paymentForm.controls.capitalAmount.disabled).toBeTrue();
-      expect(component.paymentForm.controls.interestAmount.disabled).toBeTrue();
-      expect(component.paymentForm.controls.paymentDate.disabled).toBeTrue();
+      expect(component.paymentForm.controls.paymentType.enabled).toBeTrue();
+      expect(component.paymentForm.controls.capitalAmount.enabled).toBeTrue();
+      expect(component.paymentForm.controls.interestAmount.enabled).toBeTrue();
+      expect(component.paymentForm.controls.paymentDate.enabled).toBeTrue();
       expect(component.paymentForm.controls.notes.enabled).toBeTrue();
-      expect(fixture.nativeElement.textContent).toContain('solo se pueden editar las notas');
+      expect(fixture.nativeElement.textContent).toContain('se aplicarán de forma atómica');
 
       component.paymentForm.patchValue({ notes: 'Nota actualizada' });
       component.savePayment();
 
-      expect(store.updatePayment).toHaveBeenCalledWith(1, 1, 5, {
+      expect(store.updatePayment).toHaveBeenCalledWith(1, 1, 5, jasmine.objectContaining({
         paymentType: 'INSTALLMENT',
         capitalAmount: 100000,
         interestAmount: 0,
         paymentDate: '2026-05-12',
-        notes: 'Nota actualizada'
-      });
+        notes: 'Nota actualizada',
+        paymentMethodId: null,
+        expenseDescription: null
+      }));
       component.closePaymentForm();
       expect(component.paymentForm.controls.capitalAmount.enabled).toBeTrue();
     });

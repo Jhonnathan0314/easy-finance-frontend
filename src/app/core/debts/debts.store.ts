@@ -219,6 +219,17 @@ export class DebtsStore {
     );
   }
 
+  getPayment(accountId: number, debtId: number, paymentId: number): Observable<DebtPaymentResponseDto> {
+    this.ensureAccount(accountId);
+    this.error.set(null);
+    return this.debtsApi.getPayment(accountId, debtId, paymentId).pipe(
+      tap((payment) => this.payments.update((items) => items.some((item) => item.id === payment.id)
+        ? items.map((item) => item.id === payment.id ? payment : item)
+        : [payment, ...items])),
+      catchError((error: unknown) => this.handleError(error))
+    );
+  }
+
   registerPayment(accountId: number, debtId: number, request: RegisterDebtPaymentRequest): Observable<RegisterDebtPaymentResponseDto> {
     this.ensureAccount(accountId);
     this.isSaving.set(true);

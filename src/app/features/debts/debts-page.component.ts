@@ -517,6 +517,12 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                   <span>Fecha pago</span>
                   <input type="date" formControlName="paymentDate">
                 </label>
+                @if (editingPayment() && (editingPayment()?.reconciledExpenseId || editingPayment()?.hasAssociatedExpense)) {
+                  <label class="field wide">
+                    <span>Descripción del gasto asociado (opcional)</span>
+                    <input type="text" formControlName="expenseDescription" maxlength="500">
+                  </label>
+                }
                 <label class="field wide">
                   <span>Notas</span>
                   <textarea rows="3" formControlName="notes"></textarea>
@@ -534,7 +540,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                   </p>
                 }
                 @if (editingPayment()?.reconciledExpenseId) {
-                  <p class="hint wide">Este pago está conciliado con el gasto #{{ editingPayment()?.reconciledExpenseId }}: solo se pueden editar las notas. Para cambiar el tipo, el capital, el interés o la fecha, desvincule primero la conciliación.</p>
+                  <p class="hint wide">Este pago está conciliado con el gasto #{{ editingPayment()?.reconciledExpenseId }}. Los cambios financieros se aplicarán de forma atómica al pago y al gasto asociado.</p>
                 }
                 @if (editingPayment()?.hasAssociatedExpense) {
                   <p class="hint wide">Este pago tiene un gasto asociado: su monto y fecha se actualizarán con los nuevos valores.</p>
@@ -571,15 +577,29 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                 @if (paymentForm.controls.alreadyWithheld.value) {
                   <p class="hint wide">El pago actualizará la deuda, pero no se contabilizará nuevamente como salida de caja. Por eso no se puede crear ni vincular un gasto ni indicar un medio de pago.</p>
                   <p class="hint wide" data-testid="withheld-no-method">Un pago ya descontado de tus ingresos no mueve dinero: no tiene medio de pago.</p>
-                } @else if (expenseMode() === 'NONE') {
+                } @else if (expenseMode() === 'NONE' || editingPayment()) {
                   <label class="field wide" data-testid="payment-method-field">
-                    <span>Medio de pago de este pago (opcional)</span>
+                    @if (editingPayment()) {
+                      <span>Acción sobre el medio de pago</span>
+                      <select formControlName="paymentMethodAction" data-testid="payment-method-action-select">
+                        <option value="KEEP">Conservar actual</option>
+                        <option value="CHANGE">Cambiar</option>
+                        <option value="REMOVE">Retirar</option>
+                      </select>
+                    } @else {
+                      <span>Medio de pago de este pago (opcional)</span>
+                    }
+                    @if (!editingPayment() || paymentForm.controls.paymentMethodAction.value === 'CHANGE') {
                     <select formControlName="cashPaymentMethodId" data-testid="payment-method-select">
                       <option [ngValue]="0">Sin medio de pago</option>
                       @for (method of paymentMethods(); track method.id) {
                         <option [ngValue]="method.id" [disabled]="isForeignMethod(method.id, paymentForm.controls.paymentDate.value)">{{ method.name }}{{ isForeignMethod(method.id, paymentForm.controls.paymentDate.value) ? ' (cuenta ajena: no disponible)' : '' }}</option>
                       }
                     </select>
+                    }
+                    @if (editingPayment() && paymentForm.controls.paymentMethodAction.value === 'REMOVE' && (editingPayment()?.reconciledExpenseId || editingPayment()?.hasAssociatedExpense)) {
+                      <small class="hint">No se puede retirar el medio mientras exista un gasto asociado.</small>
+                    }
                     @if (hasForeignMethods(paymentForm.controls.paymentDate.value)) {
                       <small class="hint" role="note" data-testid="foreign-method-note">Solo puedes mover cuentas financieras de las que eres titular: los medios vinculados a cuentas ajenas o sin titular no están disponibles. Un medio sin cuenta vinculada sí se puede usar.</small>
                     }
@@ -740,7 +760,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                             <button class="button secondary btn-sm" type="button" disabled [attr.title]="blocked">Vincular gasto existente</button>
                           }
                           <button class="button secondary btn-sm" type="button" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId || paymentForeign(payment)" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="startReclassify(payment)">Cambiar tratamiento de caja</button>
-                          <button class="btn-info btn-sm" type="button" [disabled]="debtsStore.isSaving() || paymentForeign(payment)" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: solo se pueden editar las notas' : null" (click)="startEditPayment(payment)">{{ payment.reconciledExpenseId ? 'Editar notas' : 'Editar' }}</button>
+                          <button class="btn-info btn-sm" type="button" [disabled]="debtsStore.isSaving() || paymentForeign(payment)" (click)="startEditPayment(payment)">{{ payment.reconciledExpenseId ? 'Editar pago' : 'Editar' }}</button>
                           <button type="button" class="btn-danger btn-sm" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId || paymentForeign(payment)" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="deletePayment(payment)">Eliminar</button>
                         </div>
                       }
@@ -969,7 +989,8 @@ export class DebtsPageComponent implements OnInit {
       paymentMethodId: [0],
       /** EF-09: medio de pago del pago sin gasto asociado (0 = ninguno). */
       cashPaymentMethodId: [0],
-      expenseDescription: ['', [Validators.maxLength(500)]]
+      expenseDescription: ['', [Validators.maxLength(500)]],
+      paymentMethodAction: ['KEEP' as 'KEEP' | 'CHANGE' | 'REMOVE']
     },
     { validators: [associatedExpenseValidator, debtPaymentAmountValidator] }
   );
@@ -1036,6 +1057,7 @@ export class DebtsPageComponent implements OnInit {
 
   private openDebtFromQueryParam(): void {
     const openDebtId = Number(this.route.snapshot.queryParamMap.get('openDebtId'));
+    const openPaymentId = Number(this.route.snapshot.queryParamMap.get('openPaymentId'));
 
     if (!openDebtId) {
       return;
@@ -1044,8 +1066,17 @@ export class DebtsPageComponent implements OnInit {
     this.paymentFormError.set(null);
     this.showPaymentForm.set(false);
     this.detailTab.set('summary');
-    this.debtsStore.getDebt(this.accountId(), openDebtId).pipe(take(1)).subscribe({ error: () => undefined });
-    this.debtsStore.loadPayments(this.accountId(), openDebtId).pipe(take(1)).subscribe({ error: () => undefined });
+    this.debtsStore.getDebt(this.accountId(), openDebtId).pipe(
+      take(1),
+      switchMap(() => openPaymentId
+        ? this.debtsStore.getPayment(this.accountId(), openDebtId, openPaymentId)
+        : this.debtsStore.loadPayments(this.accountId(), openDebtId))
+    ).subscribe({
+      next: (result) => {
+        if (openPaymentId && !Array.isArray(result)) queueMicrotask(() => this.startEditPayment(result));
+      },
+      error: () => undefined
+    });
   }
 
   applyDebtFilters(): void {
@@ -1444,15 +1475,12 @@ export class DebtsPageComponent implements OnInit {
       alreadyWithheld: false,
       categoryId: 0,
       paymentMethodId: 0,
-      cashPaymentMethodId: 0,
-      expenseDescription: ''
+      cashPaymentMethodId: payment.paymentMethodId ?? 0,
+      expenseDescription: payment.expenseDescription ?? '',
+      paymentMethodAction: 'KEEP'
     });
     for (const control of [this.paymentForm.controls.paymentType, this.paymentForm.controls.capitalAmount, this.paymentForm.controls.interestAmount, this.paymentForm.controls.paymentDate]) {
-      if (payment.reconciledExpenseId) {
-        control.disable();
-      } else {
-        control.enable();
-      }
+      control.enable();
     }
     this.showPaymentForm.set(true);
   }
@@ -1616,7 +1644,10 @@ export class DebtsPageComponent implements OnInit {
         capitalAmount: raw.capitalAmount,
         interestAmount,
         paymentDate: raw.paymentDate,
-        notes: raw.notes || null
+        notes: raw.notes || null,
+        paymentMethodId: raw.paymentMethodAction === 'CHANGE' ? (raw.cashPaymentMethodId ? raw.cashPaymentMethodId : null) : null,
+        paymentMethodAction: raw.paymentMethodAction,
+        expenseDescription: raw.expenseDescription?.trim() || null
       })
       .pipe(take(1))
       .subscribe({

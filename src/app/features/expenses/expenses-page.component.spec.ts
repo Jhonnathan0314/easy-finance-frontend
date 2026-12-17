@@ -896,7 +896,7 @@ describe('ExpensesPageComponent', () => {
 
       fixture.componentInstance.goToRelatedDebt(debtPaymentExpense);
 
-      expect(router.navigate).toHaveBeenCalledWith(['/app/accounts', 1, 'debts'], { queryParams: { openDebtId: 30 } });
+      expect(router.navigate).toHaveBeenCalledWith(['/app/accounts', 1, 'debts'], { queryParams: { openDebtId: 30, openPaymentId: 50 } });
     });
 
     it('maps the origin filter select to the debtPaymentOrigin flag when applying filters', () => {
@@ -944,7 +944,7 @@ describe('ExpensesPageComponent', () => {
   });
 
   describe('EF-03 reconciled expenses', () => {
-    const reconciled: ExpenseResponseDto = { ...ownExpense, id: 9, reconciledDebtPaymentId: 5, reconciliationDifferenceTreatment: 'PAYMENT_ONLY' };
+    const reconciled: ExpenseResponseDto = { ...ownExpense, id: 9, sourceDebtId: 30, reconciledDebtPaymentId: 5, reconciliationDifferenceTreatment: 'PAYMENT_ONLY' };
 
     function buttons(fixture: ComponentFixture<ExpensesPageComponent>): HTMLButtonElement[] {
       return Array.from(fixture.nativeElement.querySelectorAll('.expense-card .actions button')) as HTMLButtonElement[];
@@ -958,7 +958,8 @@ describe('ExpensesPageComponent', () => {
       expect(find('Cancelar')?.disabled).toBeTrue();
       expect(find('Cancelar')?.getAttribute('title')).toContain('desvincule primero');
       expect(find('Duplicar')?.disabled).toBeTrue();
-      expect(find('Editar descripción')?.disabled).toBeFalse();
+      expect(find('Editar pago de deuda')?.disabled).toBeFalse();
+      expect(find('Editar')).toBeUndefined();
     });
 
     it('does not show the badge or change actions for normal expenses', () => {
@@ -969,28 +970,15 @@ describe('ExpensesPageComponent', () => {
       expect(buttons(fixture).find((button) => button.textContent?.trim() === 'Cancelar')?.disabled).toBeFalse();
     });
 
-    it('only lets the description be edited and keeps the financial values', () => {
+    it('routes editing of a reconciled expense to the associated debt payment', () => {
       const fixture = configure({ expenses: [reconciled] });
       const component = fixture.componentInstance;
-      const store = TestBed.inject(ExpensesStore) as jasmine.SpyObj<ExpensesStore>;
+      const router = TestBed.inject(Router);
+      spyOn(router, 'navigate').and.resolveTo(true);
 
-      component.startEditSimple(reconciled);
+      component.goToRelatedDebt(reconciled);
 
-      const controls = component.simpleForm.controls;
-      expect(controls.amount.disabled).toBeTrue();
-      expect(controls.expenseDate.disabled).toBeTrue();
-      expect(controls.categoryId.disabled).toBeTrue();
-      expect(controls.paymentMethodId.disabled).toBeTrue();
-      expect(controls.paymentState.disabled).toBeTrue();
-      expect(controls.participantId.disabled).toBeTrue();
-      expect(controls.description.enabled).toBeTrue();
-
-      controls.description.setValue('Cuota hipoteca (nota)');
-      component.saveSimpleExpense();
-
-      expect(store.updateExpense).toHaveBeenCalledWith(1, 9, jasmine.objectContaining({ amount: 10000, expenseDate: '2026-05-12', description: 'Cuota hipoteca (nota)' }));
-      component.cancelForm();
-      expect(controls.amount.enabled).toBeTrue();
+      expect(router.navigate).toHaveBeenCalledWith(['/app/accounts', 1, 'debts'], { queryParams: { openDebtId: 30, openPaymentId: 5 } });
     });
 
     it('refuses to cancel or duplicate a reconciled expense and explains why', () => {

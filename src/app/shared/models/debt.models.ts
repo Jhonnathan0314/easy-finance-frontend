@@ -68,8 +68,8 @@ export interface RegisterDebtPaymentRequest {
 
 export type UpdateDebtPaymentRequest = Pick<
   RegisterDebtPaymentRequest,
-  'paymentType' | 'capitalAmount' | 'interestAmount' | 'paymentDate' | 'notes'
->;
+  'paymentType' | 'capitalAmount' | 'interestAmount' | 'paymentDate' | 'notes' | 'paymentMethodId' | 'expenseDescription'
+> & { paymentMethodAction?: 'KEEP' | 'CHANGE' | 'REMOVE' };
 
 /** EF-05: bloque de intereses (solo INTEREST_ONLY; tasas como fracción). */
 export interface DebtInterestSummary {
@@ -149,6 +149,8 @@ export interface DebtPaymentResponse {
   paymentKind?: DebtPaymentKind | null;
   /** EF-09: medio de pago con el que salió el dinero de un pago sin gasto asociado (null si no se indicó). */
   paymentMethodId?: number | null;
+  /** Descripción actual del gasto técnico u original asociado, si existe. */
+  expenseDescription?: string | null;
 }
 
 export type DebtPaymentResponseDto = DebtPaymentResponse;
