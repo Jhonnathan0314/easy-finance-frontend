@@ -171,19 +171,28 @@ export class AssetDebtLinksComponent implements OnInit {
     this.debt.setValue('');
     this.error.set(null);
     this.formOpen.set(true);
-    this.loadDebtPage(0, []);
+    this.loadDebtStates(['ACTIVE', 'PAID'], 0, []);
   }
 
-  private loadDebtPage(page: number, all: DebtResponseDto[]): void {
-    this.debtsApi.listDebts(this.accountId(), { page, size: 100 }).pipe(take(1)).subscribe({
+  private loadDebtStates(states: Array<'ACTIVE' | 'PAID'>, stateIndex: number, all: DebtResponseDto[]): void {
+    if (stateIndex >= states.length) {
+      const linked = new Set(this.items().map((l) => l.debtId));
+      this.debts.set(all.filter((d) => d.state !== 'CANCELLED' && !linked.has(d.id)));
+      return;
+    }
+    this.loadDebtPage(states, stateIndex, 0, all);
+  }
+
+  private loadDebtPage(states: Array<'ACTIVE' | 'PAID'>, stateIndex: number, page: number, all: DebtResponseDto[]): void {
+    const state = states[stateIndex];
+    this.debtsApi.listDebts(this.accountId(), { page, size: 100, state }).pipe(take(1)).subscribe({
       next: (result) => {
         const combined = [...all, ...result.content];
         if (page + 1 < result.totalPages) {
-          this.loadDebtPage(page + 1, combined);
+          this.loadDebtPage(states, stateIndex, page + 1, combined);
           return;
         }
-        const linked = new Set(this.items().filter((l) => l.status === 'ACTIVE').map((l) => l.debtId));
-        this.debts.set(combined.filter((d) => d.state !== 'CANCELLED' && !linked.has(d.id)));
+        this.loadDebtStates(states, stateIndex + 1, combined);
       },
       error: () => this.debts.set([])
     });

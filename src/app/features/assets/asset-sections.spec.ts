@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
 import { copText } from '../../core/assets/assets.utils';
-import { AssetView } from '../../shared/models';
+import { AssetView, DebtListFilters } from '../../shared/models';
 import { AssetCapitalizationsComponent } from './asset-capitalizations.component';
 import { AssetDebtLinksComponent } from './asset-debt-links.component';
 import { AssetDisposalsComponent } from './asset-disposals.component';
@@ -172,6 +172,27 @@ describe('AssetDebtLinksComponent (EF-12)', () => {
     cmp.submit();
     expect(ctx.api.linkDebt.calls.mostRecent().args[2].debtId).toBe(5);
     expect(ctx.api.linkDebt.calls.mostRecent().args[2].idempotencyKey.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('loads active and paid debts through the real list contract and excludes linked debts', () => {
+    const { cmp, ctx, click, fixture, q } = mount(AssetDebtLinksComponent);
+    ctx.api.listDebtLinks.and.returnValue(of([debtLink({ debtId: 8, status: 'CANCELLED' })]));
+    cmp.reload();
+    ctx.debts.listDebts.and.callFake((_accountId: number, filters?: DebtListFilters) => of({
+      content: filters?.state === 'PAID'
+        ? [{ id: 7, name: 'Cuota inicial pagada', state: 'PAID', remainingAmount: 0 }]
+        : [{ id: 8, name: 'Ya vinculada', state: 'ACTIVE', remainingAmount: 10 }, { id: 9, name: 'Hipoteca vigente', state: 'ACTIVE', remainingAmount: 120_000_000 }],
+      page: 0, size: 100, totalElements: filters?.state === 'PAID' ? 1 : 2, totalPages: 1
+    }) as never);
+    click('link-new');
+    fixture.detectChanges();
+    expect(ctx.debts.listDebts.calls.allArgs()).toEqual([
+      [1, { page: 0, size: 100, state: 'ACTIVE' }],
+      [1, { page: 0, size: 100, state: 'PAID' }]
+    ]);
+    expect((q('link-debt') as HTMLSelectElement).textContent).toContain('Cuota inicial pagada');
+    expect((q('link-debt') as HTMLSelectElement).textContent).toContain('Hipoteca vigente');
+    expect((q('link-debt') as HTMLSelectElement).textContent).not.toContain('Ya vinculada');
   });
 
   it('maps ASSET_DEBT_ALREADY_LINKED and cancels with a reason', () => {
