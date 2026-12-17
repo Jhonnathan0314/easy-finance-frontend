@@ -256,6 +256,7 @@ export class FinancialAccountsComponent {
     this.message.set(null);
     this.form.reset({ name: '', kind: 'BANK_ACCOUNT', owner: '' });
     this.form.controls.kind.enable();
+    this.scrollToForm();
   }
 
   startEdit(account: FinancialAccountView): void {
@@ -265,6 +266,11 @@ export class FinancialAccountsComponent {
     this.message.set(null);
     this.form.reset({ name: account.name, kind: account.kind, owner: account.ownerParticipantId ? String(account.ownerParticipantId) : '' });
     this.form.controls.kind.disable();
+    this.scrollToForm();
+  }
+
+  private scrollToForm(): void {
+    setTimeout(() => document.querySelector<HTMLElement>('[data-testid="account-form"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   }
 
   cancelForm(): void {

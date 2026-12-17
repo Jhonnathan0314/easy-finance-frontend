@@ -14,6 +14,8 @@ import { PeriodSelectorComponent } from '../../shared/ui/period-selector/period-
 import { LIQUIDITY_STYLES } from './liquidity-styles';
 import { LiquidityWarningsComponent } from './liquidity-warnings.component';
 import { formatDate } from '../../shared/format/format';
+import { FundsApiService } from '../../core/funds/funds-api.service';
+import { FundAvailabilityView } from '../../core/funds/funds.models';
 
 type DateMode = 'DATE' | 'PERIOD';
 
@@ -33,8 +35,6 @@ type DateMode = 'DATE' | 'PERIOD';
       <nav class="actions" aria-label="Secciones de cuentas financieras">
         <a class="button secondary" routerLink="accounts" data-testid="nav-accounts">Cuentas financieras</a>
         <a class="button secondary" routerLink="transfers" data-testid="nav-transfers">Transferencias</a>
-        <a class="button secondary" routerLink="data-quality" data-testid="nav-data-quality">Calidad de datos</a>
-        <a class="button secondary" [routerLink]="['/app/accounts', accountStore.selectedAccountId() ?? '', 'funds', 'availability']" data-testid="nav-funds-availability">Disponibilidad y fondos</a>
       </nav>
 
       <form class="panel toolbar" (submit)="$event.preventDefault(); load()" aria-label="Filtros de liquidez">
@@ -109,6 +109,12 @@ type DateMode = 'DATE' | 'PERIOD';
             <div class="figure"><dt>Liquidez total ({{ data.view === 'FAMILY' ? 'familiar' : 'individual' }})</dt><dd data-testid="liquid-total">{{ money(data.liquidTotal) }}</dd></div>
             <div class="figure liability"><dt>Deuda de tarjetas de crédito</dt><dd data-testid="liability-total">{{ money(data.liabilityTotal) }}</dd><small>Aparte: no se suma a la liquidez.</small>@if (basisLabel(data.cardLiabilityBasis); as basis) { <small data-testid="liability-basis">{{ basis }}.</small> }</div>
             <div class="figure net"><dt>Liquidez neta (liquidez − tarjetas)</dt><dd data-testid="net-position" [class.neg]="data.liquidNetPosition < 0">{{ money(data.liquidNetPosition) }}</dd><small>No incluye por cobrar ni deudas: el patrimonio financiero está en Flujos financieros.</small></div>
+            @if (fundAvailability(); as funds) {
+              @if (funds.availability === 'AVAILABLE') {
+                <div class="figure"><dt>Dinero reservado en fondos</dt><dd data-testid="funds-reserved">{{ money(funds.reserved) }}</dd></div>
+                <div class="figure"><dt>Disponible después de reservas</dt><dd data-testid="funds-available" [class.neg]="(funds.availableToSpend ?? 0) < 0">{{ money(funds.availableToSpend) }}</dd></div>
+              }
+            }
           </dl>
 
           <section class="panel stack" aria-labelledby="lq-accounts-title" data-testid="liquid-accounts">
@@ -121,7 +127,7 @@ type DateMode = 'DATE' | 'PERIOD';
                   <tbody>
                     @for (line of personalLines(data.liquid); track line.financialAccountId) {
                       <tr [attr.data-testid]="'account-row-' + line.financialAccountId">
-                        <th scope="row"><a [routerLink]="['accounts', line.financialAccountId]">{{ line.name }}</a></th>
+                        <th scope="row">@if (line.financialAccountId !== null) { <a [routerLink]="['accounts', line.financialAccountId]">{{ line.name }}</a> } @else { {{ line.name }} }</th>
                         <td>{{ owner(line.ownerParticipantId) }}</td>
                         <td>{{ kind(line.kind) }}</td>
                         <td class="num" [class.neg]="(line.balance ?? 0) < 0">{{ lineBalance(line) }}</td>
@@ -152,7 +158,7 @@ type DateMode = 'DATE' | 'PERIOD';
                   <tbody>
                     @for (line of data.household; track line.financialAccountId) {
                       <tr [attr.data-testid]="'household-row-' + line.financialAccountId">
-                        <th scope="row"><a [routerLink]="['accounts', line.financialAccountId]">{{ line.name }}</a></th>
+                        <th scope="row">@if (line.financialAccountId !== null) { <a [routerLink]="['accounts', line.financialAccountId]">{{ line.name }}</a> } @else { {{ line.name }} }</th>
                         <td>{{ kind(line.kind) }}</td>
                         <td class="num">{{ lineBalance(line) }}</td>
                       </tr>
@@ -213,6 +219,7 @@ export class LiquidityPageComponent {
   protected readonly store = inject(LiquidityStore);
   protected readonly accountStore = inject(AccountStore);
   private readonly periodStore = inject(PeriodStore);
+  private readonly fundsApi = inject(FundsApiService);
 
   readonly today = todayBogota();
   readonly view = signal<LiquidityViewMode>('FAMILY');
@@ -220,6 +227,7 @@ export class LiquidityPageComponent {
   readonly dateMode = signal<DateMode>('DATE');
   readonly asOf = signal(this.today);
   readonly selection = signal<PeriodSelection>(this.defaultSelection());
+  readonly fundAvailability = signal<FundAvailabilityView | null>(null);
 
   readonly effectiveParticipantId = computed(() => this.participantId() ?? this.store.currentParticipantId());
   readonly errorText = computed(() => {
@@ -259,6 +267,12 @@ export class LiquidityPageComponent {
       return;
     }
     this.store.loadLiquidity(accountId, this.query()).pipe(take(1)).subscribe({ error: () => undefined });
+    const selection = this.selection();
+    const period = this.dateMode() === 'PERIOD' && selection.year != null && selection.month != null
+      ? { periodType: selection.periodType, year: selection.year, month: selection.month, cycleStartDay: selection.periodType === 'RETROSPECTIVE_CYCLE' ? selection.cycleStartDay : null }
+      : null;
+    this.fundsApi.availability(accountId, this.dateMode() === 'DATE' ? this.asOf() : null, this.view() === 'INDIVIDUAL' ? this.effectiveParticipantId() : null, period)
+      .pipe(take(1)).subscribe({ next: (value) => this.fundAvailability.set(value), error: () => this.fundAvailability.set(null) });
   }
 
   /** Consulta enviada al backend: `asOf` o período (nunca ambos, el backend responde 422 ASOF_AND_PERIOD_EXCLUSIVE). */

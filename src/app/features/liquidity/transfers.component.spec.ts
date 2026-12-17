@@ -39,15 +39,9 @@ describe('TransfersComponent (EF-08)', () => {
     expect(q('derived-kind')?.textContent).toContain('liquidez total no cambia');
   });
 
-  it('«Pago de tarjeta» offers only credit cards as destination (never as origin) and derives LIABILITY_PAYMENT', () => {
+  it('does not expose a separate card-payment flow', () => {
     setup();
-    (q('shortcut-card') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(optionLabels('transfer-to').filter((l) => l && l !== 'Selecciona')).toEqual(['Visa (Tarjeta de crédito (pasivo))']);
-    expect(optionLabels('transfer-from').join('|')).not.toContain('Visa');
-    fill('11', '13');
-    expect(q('derived-kind')?.textContent).toContain('Pago de tarjeta (pasivo)');
-    expect(q('derived-kind')?.textContent).toContain('deuda de la tarjeta');
+    expect(q('shortcut-card')).toBeNull();
   });
 
   it('keeps the same idempotencyKey on a retry after an error and sends it with the request', () => {

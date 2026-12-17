@@ -63,8 +63,8 @@ export class FundsApiService {
     return this.api.get<FundSummaryView>(`${this.base(accountId)}/summary`, { periodType, cycleStartDay });
   }
 
-  availability(accountId: number, asOf?: string | null, participantId?: number | null): Observable<FundAvailabilityView> {
-    return this.api.get<FundAvailabilityView>(`${this.base(accountId)}/availability`, { asOf, participantId });
+  availability(accountId: number, asOf?: string | null, participantId?: number | null, period?: { periodType: string; year: number; month: number; cycleStartDay?: number | null } | null): Observable<FundAvailabilityView> {
+    return this.api.get<FundAvailabilityView>(`${this.base(accountId)}/availability`, { asOf, participantId, periodType: period?.periodType, year: period?.year, month: period?.month, cycleStartDay: period?.cycleStartDay });
   }
 
   listMovements(accountId: number, fundId: number, status?: 'ACTIVE' | 'CANCELLED' | null, page = 0, size = 50): Observable<FundMovementsPage> {
