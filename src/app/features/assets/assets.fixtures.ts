@@ -100,7 +100,7 @@ export function assetsProviders(options: { role?: 'ACCOUNT_ADMIN' | 'ACCOUNT_MEM
   const base = liquidityProviders(options);
   const api = assetsApiSpy();
   const debts = jasmine.createSpyObj<DebtsApiService>('DebtsApiService', ['listDebts']);
-  debts.listDebts.and.returnValue(of({ content: [{ id: 5, name: 'Hipoteca', state: 'ACTIVE', remainingAmount: 120_000_000 }], page: 0, size: 50, totalElements: 1, totalPages: 1 }) as never);
+  debts.listDebts.and.returnValue(of({ content: [{ id: 5, name: 'Hipoteca', state: 'ACTIVE', remainingAmount: 120_000_000 }], page: 0, size: 100, totalElements: 1, totalPages: 1 }) as never);
   const incomes = jasmine.createSpyObj<IncomeApiService>('IncomeApiService', ['listIncomes']);
   incomes.listIncomes.and.returnValue(
     of({ content: [{ id: 61, description: 'Venta apartamento', amount: 90_000_000, incomeDate: '2026-11-01', status: 'ACTIVE' }], page: 0, size: 50, totalElements: 1, totalPages: 1 }) as never
