@@ -208,6 +208,7 @@ export interface FinancingPayment {
   paymentId: number;
   paymentDate: string;
   status: string;
+  originalAmount: number;
   amount: number;
   capitalAmount: number;
   interestAmount: number;

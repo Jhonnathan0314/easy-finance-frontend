@@ -44,7 +44,7 @@ import { ASSETS_STYLES } from './assets-styles';
             }
             <ul class="plain">
               @for (p of d.payments; track p.paymentId) {
-                <li><strong>{{ p.paymentDate }}</strong> · {{ money(p.amount) }} (capital {{ money(p.capitalAmount) }}, intereses {{ money(p.interestAmount) }})
+                <li><strong>{{ p.paymentDate }}</strong> · atribuido al activo {{ money(p.amount) }} (pago original {{ money(p.originalAmount) }}; capital {{ money(p.capitalAmount) }}, intereses {{ money(p.interestAmount) }})
                   @if (p.excessAmount > 0) { · excedente real {{ money(p.excessAmount) }} }
                   @if (p.visibleExpenseId) { · gasto #{{ p.visibleExpenseId }} } @else { · sin gasto asociado }
                   <button type="button" class="button secondary" (click)="openPayment(d.debtId, p.paymentId)">Consultar / editar pago</button>
@@ -130,7 +130,7 @@ export class AssetDebtLinksComponent implements OnInit {
     const text = this.debtSearchValue().trim().toLowerCase();
     const state = this.debtStateValue();
     const editingDebt = this.editingLink()?.debtId;
-    const linked = new Set(this.items().map(l => l.debtId));
+    const linked = new Set(this.items().filter(l => l.status === 'ACTIVE').map(l => l.debtId));
     return this.options().filter(d => (!text || d.name.toLowerCase().includes(text)) && (state === 'ALL' || d.state === state)
       && (!linked.has(d.debtId) || d.debtId === editingDebt));
   });

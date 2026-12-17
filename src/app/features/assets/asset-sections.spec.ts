@@ -191,7 +191,7 @@ describe('AssetDebtLinksComponent (EF-12)', () => {
     expect(ctx.api.debtAllocationOptions).toHaveBeenCalledWith(1, 1);
     expect((q('link-debt') as HTMLSelectElement).textContent).toContain('Cuota inicial pagada');
     expect((q('link-debt') as HTMLSelectElement).textContent).toContain('Hipoteca vigente');
-    expect((q('link-debt') as HTMLSelectElement).textContent).not.toContain('Ya vinculada');
+    expect((q('link-debt') as HTMLSelectElement).textContent).toContain('Ya vinculada');
   });
 
   it('maps ASSET_DEBT_ALREADY_LINKED and cancels with a reason', () => {
