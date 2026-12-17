@@ -579,13 +579,27 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                   <p class="hint wide" data-testid="withheld-no-method">Un pago ya descontado de tus ingresos no mueve dinero: no tiene medio de pago.</p>
                 } @else if (expenseMode() === 'NONE' || editingPayment()) {
                   <label class="field wide" data-testid="payment-method-field">
-                    <span>{{ editingPayment() ? 'Medio de pago del pago asociado (opcional)' : 'Medio de pago de este pago (opcional)' }}</span>
+                    @if (editingPayment()) {
+                      <span>Acción sobre el medio de pago</span>
+                      <select formControlName="paymentMethodAction" data-testid="payment-method-action-select">
+                        <option value="KEEP">Conservar actual</option>
+                        <option value="CHANGE">Cambiar</option>
+                        <option value="REMOVE">Retirar</option>
+                      </select>
+                    } @else {
+                      <span>Medio de pago de este pago (opcional)</span>
+                    }
+                    @if (!editingPayment() || paymentForm.controls.paymentMethodAction.value === 'CHANGE') {
                     <select formControlName="cashPaymentMethodId" data-testid="payment-method-select">
                       <option [ngValue]="0">Sin medio de pago</option>
                       @for (method of paymentMethods(); track method.id) {
                         <option [ngValue]="method.id" [disabled]="isForeignMethod(method.id, paymentForm.controls.paymentDate.value)">{{ method.name }}{{ isForeignMethod(method.id, paymentForm.controls.paymentDate.value) ? ' (cuenta ajena: no disponible)' : '' }}</option>
                       }
                     </select>
+                    }
+                    @if (editingPayment() && paymentForm.controls.paymentMethodAction.value === 'REMOVE' && (editingPayment()?.reconciledExpenseId || editingPayment()?.hasAssociatedExpense)) {
+                      <small class="hint">No se puede retirar el medio mientras exista un gasto asociado.</small>
+                    }
                     @if (hasForeignMethods(paymentForm.controls.paymentDate.value)) {
                       <small class="hint" role="note" data-testid="foreign-method-note">Solo puedes mover cuentas financieras de las que eres titular: los medios vinculados a cuentas ajenas o sin titular no están disponibles. Un medio sin cuenta vinculada sí se puede usar.</small>
                     }
@@ -975,7 +989,8 @@ export class DebtsPageComponent implements OnInit {
       paymentMethodId: [0],
       /** EF-09: medio de pago del pago sin gasto asociado (0 = ninguno). */
       cashPaymentMethodId: [0],
-      expenseDescription: ['', [Validators.maxLength(500)]]
+      expenseDescription: ['', [Validators.maxLength(500)]],
+      paymentMethodAction: ['KEEP' as 'KEEP' | 'CHANGE' | 'REMOVE']
     },
     { validators: [associatedExpenseValidator, debtPaymentAmountValidator] }
   );
@@ -1051,13 +1066,14 @@ export class DebtsPageComponent implements OnInit {
     this.paymentFormError.set(null);
     this.showPaymentForm.set(false);
     this.detailTab.set('summary');
-    this.debtsStore.getDebt(this.accountId(), openDebtId).pipe(take(1)).subscribe({ error: () => undefined });
-    this.debtsStore.loadPayments(this.accountId(), openDebtId).pipe(take(1)).subscribe({
-      next: (page) => {
-        const payment = openPaymentId ? page.find(item => item.id === openPaymentId) : null;
-        if (payment) {
-          queueMicrotask(() => this.startEditPayment(payment));
-        }
+    this.debtsStore.getDebt(this.accountId(), openDebtId).pipe(
+      take(1),
+      switchMap(() => openPaymentId
+        ? this.debtsStore.getPayment(this.accountId(), openDebtId, openPaymentId)
+        : this.debtsStore.loadPayments(this.accountId(), openDebtId))
+    ).subscribe({
+      next: (result) => {
+        if (openPaymentId && !Array.isArray(result)) queueMicrotask(() => this.startEditPayment(result));
       },
       error: () => undefined
     });
@@ -1460,7 +1476,8 @@ export class DebtsPageComponent implements OnInit {
       categoryId: 0,
       paymentMethodId: 0,
       cashPaymentMethodId: payment.paymentMethodId ?? 0,
-      expenseDescription: ''
+      expenseDescription: payment.expenseDescription ?? '',
+      paymentMethodAction: 'KEEP'
     });
     for (const control of [this.paymentForm.controls.paymentType, this.paymentForm.controls.capitalAmount, this.paymentForm.controls.interestAmount, this.paymentForm.controls.paymentDate]) {
       control.enable();
@@ -1628,7 +1645,8 @@ export class DebtsPageComponent implements OnInit {
         interestAmount,
         paymentDate: raw.paymentDate,
         notes: raw.notes || null,
-        paymentMethodId: raw.cashPaymentMethodId ? raw.cashPaymentMethodId : null,
+        paymentMethodId: raw.paymentMethodAction === 'CHANGE' ? (raw.cashPaymentMethodId ? raw.cashPaymentMethodId : null) : null,
+        paymentMethodAction: raw.paymentMethodAction,
         expenseDescription: raw.expenseDescription?.trim() || null
       })
       .pipe(take(1))

@@ -960,7 +960,9 @@ export class ExpensesPageComponent implements OnInit {
     this.router.navigate(['/app/accounts', this.accountId(), 'debts'], {
       queryParams: {
         openDebtId: debtId,
-        ...(expense.reconciledDebtPaymentId ? { openPaymentId: expense.reconciledDebtPaymentId } : {})
+        ...((expense.reconciledDebtPaymentId ?? expense.sourceDebtPaymentId)
+          ? { openPaymentId: expense.reconciledDebtPaymentId ?? expense.sourceDebtPaymentId }
+          : {})
       }
     });
   }
