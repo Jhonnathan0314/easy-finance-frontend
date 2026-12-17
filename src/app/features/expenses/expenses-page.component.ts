@@ -415,13 +415,13 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                 </div>
               }
               <div class="actions">
-                @if ((isDebtPaymentExpense(expense) && expense.sourceDebtId) || expense.installmentDebt?.debtId) {
-                  <button type="button" (click)="goToRelatedDebt(expense)">Ir a deuda</button>
+                @if (expense.sourceDebtId || expense.installmentDebt?.debtId) {
+                  <button type="button" (click)="goToRelatedDebt(expense)">{{ expense.reconciledDebtPaymentId ? 'Editar pago de deuda' : 'Ir a deuda' }}</button>
                 }
                 @if (canMutateExpense(expense)) {
-                  <button class="btn-info" type="button" [attr.title]="expense.reconciledDebtPaymentId ? 'Conciliado con un pago de deuda: solo se puede editar la descripción' : null" (click)="startEditSimple(expense)">
-                    {{ expense.reconciledDebtPaymentId ? 'Editar descripción' : 'Editar' }}
-                  </button>
+                  @if (!expense.reconciledDebtPaymentId) {
+                    <button class="btn-info" type="button" (click)="startEditSimple(expense)">Editar</button>
+                  }
                   <button class="btn-danger" type="button" [disabled]="!!expense.reconciledDebtPaymentId" [attr.title]="expense.reconciledDebtPaymentId ? 'Conciliado con un pago de deuda: desvincule primero' : null" (click)="cancelExpense(expense)">Cancelar</button>
                 }
                 @if (canDuplicateExpense(expense)) {
@@ -951,7 +951,7 @@ export class ExpensesPageComponent implements OnInit {
 
   /** Opens the related debt: the debt of a debt-payment expense, or the debt of an installment purchase (EF-04). */
   goToRelatedDebt(expense: ExpenseResponseDto): void {
-    const debtId = isDebtPaymentExpense(expense) ? expense.sourceDebtId : expense.installmentDebt?.debtId;
+    const debtId = expense.sourceDebtId ?? expense.installmentDebt?.debtId;
 
     if (!debtId) {
       return;

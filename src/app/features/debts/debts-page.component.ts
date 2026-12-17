@@ -534,7 +534,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                   </p>
                 }
                 @if (editingPayment()?.reconciledExpenseId) {
-                  <p class="hint wide">Este pago está conciliado con el gasto #{{ editingPayment()?.reconciledExpenseId }}: solo se pueden editar las notas. Para cambiar el tipo, el capital, el interés o la fecha, desvincule primero la conciliación.</p>
+                  <p class="hint wide">Este pago está conciliado con el gasto #{{ editingPayment()?.reconciledExpenseId }}. Los cambios financieros se aplicarán de forma atómica al pago y al gasto asociado.</p>
                 }
                 @if (editingPayment()?.hasAssociatedExpense) {
                   <p class="hint wide">Este pago tiene un gasto asociado: su monto y fecha se actualizarán con los nuevos valores.</p>
@@ -740,7 +740,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                             <button class="button secondary btn-sm" type="button" disabled [attr.title]="blocked">Vincular gasto existente</button>
                           }
                           <button class="button secondary btn-sm" type="button" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId || paymentForeign(payment)" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="startReclassify(payment)">Cambiar tratamiento de caja</button>
-                          <button class="btn-info btn-sm" type="button" [disabled]="debtsStore.isSaving() || paymentForeign(payment)" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: solo se pueden editar las notas' : null" (click)="startEditPayment(payment)">{{ payment.reconciledExpenseId ? 'Editar notas' : 'Editar' }}</button>
+                          <button class="btn-info btn-sm" type="button" [disabled]="debtsStore.isSaving() || paymentForeign(payment)" (click)="startEditPayment(payment)">{{ payment.reconciledExpenseId ? 'Editar pago' : 'Editar' }}</button>
                           <button type="button" class="btn-danger btn-sm" [disabled]="debtsStore.isSaving() || !!payment.reconciledExpenseId || paymentForeign(payment)" [attr.title]="payment.reconciledExpenseId ? 'Conciliado: desvincule primero' : null" (click)="deletePayment(payment)">Eliminar</button>
                         </div>
                       }
@@ -1448,11 +1448,7 @@ export class DebtsPageComponent implements OnInit {
       expenseDescription: ''
     });
     for (const control of [this.paymentForm.controls.paymentType, this.paymentForm.controls.capitalAmount, this.paymentForm.controls.interestAmount, this.paymentForm.controls.paymentDate]) {
-      if (payment.reconciledExpenseId) {
-        control.disable();
-      } else {
-        control.enable();
-      }
+      control.enable();
     }
     this.showPaymentForm.set(true);
   }
