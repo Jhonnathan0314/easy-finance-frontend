@@ -48,7 +48,9 @@ export const IMPORT_TYPES: readonly ImportTypeConfig[] = [
       col('AplicaPagoDeuda', false, 'Indica si la fila es un pago de deuda.', 'Aplica pago de deuda'),
       col('Deuda', false, 'Deuda a la que se aplica el pago.'),
       col('TipoPagoDeuda', false, 'Cuota o abono a capital.', 'Tipo de pago de deuda'),
-      col('NotasPagoDeuda', false, 'Notas del pago de deuda.', 'Notas del pago de deuda')
+      col('NotasPagoDeuda', false, 'Notas del pago de deuda.', 'Notas del pago de deuda'),
+      col('Participante', false, 'Participante de la cuenta.'),
+      col('Estado', false, 'ACTIVE o CANCELLED; vacío = activo.')
     ],
     notes: [
       'La plantilla se genera con las categorías de gasto y los medios de pago activos de esta cuenta.',
@@ -68,7 +70,12 @@ export const IMPORT_TYPES: readonly ImportTypeConfig[] = [
       col('Fecha', true, 'Fecha del ingreso.'),
       col('Descripción', true, 'Descripción del ingreso.'),
       col('Categoría', true, 'Debe existir, estar activa y ser de ingreso.'),
-      col('Monto', true, 'Valor mayor que cero.')
+      col('Monto', true, 'Valor mayor que cero.'),
+      col('Participante', false, 'Participante de la cuenta.'),
+      col('Cuenta financiera', false, 'Cuenta financiera de destino.'),
+      col('Estado', false, 'ACTIVE o CANCELLED; vacío = activo.'),
+      col('Año periodo', false, 'Período asignado (año); va junto con el mes.'),
+      col('Mes periodo', false, 'Período asignado (mes); va junto con el año.')
     ],
     notes: [
       'La plantilla se genera con las categorías de ingreso activas de esta cuenta e incluye todas las columnas disponibles (también las opcionales): descárgala para ver el detalle.',
@@ -90,7 +97,11 @@ export const IMPORT_TYPES: readonly ImportTypeConfig[] = [
       col('FechaInicio', true, 'Fecha en que inició la deuda.', 'Fecha de inicio'),
       col('NumeroCuotas', false, 'Debe completarse junto con el valor de la cuota.', 'Número de cuotas'),
       col('ValorCuota', false, 'Debe completarse junto con el número de cuotas.', 'Valor de la cuota'),
-      col('SaldoPendiente', false, 'Lo que queda por pagar hoy; si se deja vacío, queda el capital completo.', 'Saldo pendiente')
+      col('SaldoPendiente', false, 'Lo que queda por pagar hoy; si se deja vacío, queda el capital completo.', 'Saldo pendiente'),
+      col('Modalidad', false, 'STANDARD o INTEREST_ONLY.'),
+      col('TasaInteresMensual', false, 'Tasa de interés mensual (porcentaje).', 'Tasa de interés mensual'),
+      col('IncluirEnPresupuesto', false, 'SI o NO.', 'Incluir en presupuesto'),
+      col('CategoriaPresupuesto', false, 'Categoría de gasto si se incluye en presupuesto.', 'Categoría de presupuesto')
     ],
     notes: [
       'Solo crea deudas manuales: las derivadas de gastos en cuotas no se pueden importar.',
@@ -108,11 +119,12 @@ export const IMPORT_TYPES: readonly ImportTypeConfig[] = [
     createsLabel: 'presupuestos',
     columns: [
       col('Año', true, 'Año del presupuesto.'),
-      col('Mes', true, 'Mes del presupuesto.'),
-      col('NombrePresupuesto', true, 'Nombre del presupuesto.', 'Presupuesto'),
+      col('Mes', false, 'Mes del presupuesto; «Todos» o vacío aplica a todo el año.'),
+      col('NombrePresupuesto', false, 'Nombre del presupuesto.', 'Presupuesto'),
       col('Categoría', true, 'Debe existir y estar activa.'),
       col('NombreSubpresupuesto', true, 'Nombre del subpresupuesto.', 'Subpresupuesto'),
-      col('Valor', true, 'Valor planeado.')
+      col('Valor', true, 'Valor planeado.'),
+      col('Participante', false, 'Participante de la cuenta.')
     ],
     notes: ['Si ya existe presupuesto para el año, el sistema te lo indicará al validar.']
   },
@@ -125,7 +137,7 @@ export const IMPORT_TYPES: readonly ImportTypeConfig[] = [
     requiresAdmin: true,
     templateFilename: 'plantilla-importacion-categorias.xlsx',
     createsLabel: 'categorías',
-    columns: [col('Nombre', true, 'Nombre de la categoría.'), col('Tipo', true, 'Gasto o Ingreso.'), col('Descripción', false, 'Descripción opcional.')],
+    columns: [col('Nombre', true, 'Nombre de la categoría.'), col('Tipo', true, 'Gasto o Ingreso.'), col('Descripción', false, 'Descripción opcional.'), col('Estado', false, 'ACTIVO o INACTIVO.'), col('CategoriaPadre', false, 'Categoría padre existente.', 'Categoría padre')],
     notes: ['Las categorías con un nombre que ya existe se reportan como posibles duplicados.']
   },
   {
@@ -137,7 +149,7 @@ export const IMPORT_TYPES: readonly ImportTypeConfig[] = [
     requiresAdmin: true,
     templateFilename: 'plantilla-importacion-medios-de-pago.xlsx',
     createsLabel: 'medios de pago',
-    columns: [col('Nombre', true, 'Nombre del medio de pago.'), col('Tipo', true, 'Efectivo, cuenta bancaria, tarjeta, etc.'), col('Descripción', false, 'Descripción opcional.')],
+    columns: [col('Nombre', true, 'Nombre del medio de pago.'), col('Tipo', true, 'Efectivo, cuenta bancaria, tarjeta, etc.'), col('Descripción', false, 'Descripción opcional.'), col('Estado', false, 'ACTIVO o INACTIVO.')],
     notes: ['Los medios de pago con un nombre que ya existe se reportan como posibles duplicados.']
   }
 ];
