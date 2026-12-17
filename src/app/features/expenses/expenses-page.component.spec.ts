@@ -896,7 +896,7 @@ describe('ExpensesPageComponent', () => {
 
       fixture.componentInstance.goToRelatedDebt(debtPaymentExpense);
 
-      expect(router.navigate).toHaveBeenCalledWith(['/app/accounts', 1, 'debts'], { queryParams: { openDebtId: 30, openPaymentId: 5 } });
+      expect(router.navigate).toHaveBeenCalledWith(['/app/accounts', 1, 'debts'], { queryParams: { openDebtId: 30 } });
     });
 
     it('maps the origin filter select to the debtPaymentOrigin flag when applying filters', () => {
@@ -978,7 +978,7 @@ describe('ExpensesPageComponent', () => {
 
       component.goToRelatedDebt(reconciled);
 
-      expect(router.navigate).toHaveBeenCalledWith(['/app/accounts', 1, 'debts'], { queryParams: { openDebtId: 30 } });
+      expect(router.navigate).toHaveBeenCalledWith(['/app/accounts', 1, 'debts'], { queryParams: { openDebtId: 30, openPaymentId: 5 } });
     });
 
     it('refuses to cancel or duplicate a reconciled expense and explains why', () => {
