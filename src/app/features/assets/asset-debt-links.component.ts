@@ -6,9 +6,8 @@ import { take } from 'rxjs';
 import { AssetsApiService } from '../../core/assets/assets-api.service';
 import { assetErrorMessage } from '../../core/assets/assets-errors';
 import { IdempotencyKeyHolder, asList, money, statusLabel } from '../../core/assets/assets.utils';
-import { DebtsApiService } from '../../core/debts/debts-api.service';
 import { AccountStore } from '../../core/state/account.store';
-import { AssetFinancingView, AssetView, DebtLinkView, DebtResponseDto } from '../../shared/models';
+import { AssetFinancingView, AssetView, DebtAllocationOption, DebtLinkView } from '../../shared/models';
 import { ReasonBoxComponent } from '../receivables/reason-box.component';
 import { ASSETS_STYLES } from './assets-styles';
 
@@ -38,14 +37,14 @@ import { ASSETS_STYLES } from './assets-styles';
         }
         @for (d of f.debts; track d.debtId) {
           <details class="info" [attr.data-testid]="'financing-debt-' + d.debtId">
-            <summary><strong>{{ d.name }}</strong> · {{ status(d.state) }} · pendiente {{ money(d.capitalPending) }}</summary>
+            <summary><strong>{{ d.name }}</strong> · {{ status(d.state) }} · asignado {{ allocationFor(d.debtId) }}% · pendiente {{ money(d.capitalPending) }}</summary>
             <p class="meta">Financiado {{ money(d.financedCapital) }} · amortizado {{ money(d.capitalAmortized) }} · intereses {{ money(d.interestPaid) }} · excedentes {{ money(excessFor(d)) }} · total pagado (capital + intereses) {{ money(d.totalPaid) }}</p>
             @if (linkFor(d.debtId); as link) {
-              @if (canManage() && link.status === 'ACTIVE') { <button type="button" class="button secondary" (click)="cancelling.set(link)">Desvincular deuda</button> }
+              @if (canManage() && link.status === 'ACTIVE') { <button type="button" class="button secondary" (click)="openEdit(link)">Ajustar asignación</button> <button type="button" class="button secondary" (click)="cancelling.set(link)">Desvincular deuda</button> }
             }
             <ul class="plain">
               @for (p of d.payments; track p.paymentId) {
-                <li><strong>{{ p.paymentDate }}</strong> · {{ money(p.amount) }} (capital {{ money(p.capitalAmount) }}, intereses {{ money(p.interestAmount) }})
+                <li><strong>{{ p.paymentDate }}</strong> · atribuido al activo {{ money(p.amount) }} (pago original {{ money(p.originalAmount) }}; capital {{ money(p.capitalAmount) }}, intereses {{ money(p.interestAmount) }})
                   @if (p.excessAmount > 0) { · excedente real {{ money(p.excessAmount) }} }
                   @if (p.visibleExpenseId) { · gasto #{{ p.visibleExpenseId }} } @else { · sin gasto asociado }
                   <button type="button" class="button secondary" (click)="openPayment(d.debtId, p.paymentId)">Consultar / editar pago</button>
@@ -68,12 +67,18 @@ import { ASSETS_STYLES } from './assets-styles';
             </select>
             <select [formControl]="debt" data-testid="link-debt">
               <option value="">Selecciona</option>
-              @for (d of filteredDebts(); track d.id) { <option [value]="d.id">{{ d.name }} · {{ status(d.state) }} · pendiente {{ money(d.remainingAmount) }}</option> }
+              @for (d of filteredDebts(); track d.debtId) { <option [value]="d.debtId">{{ d.name }} · {{ status(d.state) }} · disponible {{ money(d.availableCapital) }}</option> }
             </select>
           </label>
+          @if (selectedOption(); as selected) {
+            <div class="meta wide" data-testid="allocation-capital">Capital financiado {{ money(selected.financedCapital) }} · disponible para asignar {{ money(selected.availableCapital) }} ({{ selected.availablePercent }}%)</div>
+            <label class="field"><span>Importe correspondiente al activo</span><input type="number" min="0.01" step="0.01" [formControl]="allocationAmount" data-testid="allocation-amount" /></label>
+            <p class="meta" data-testid="allocation-percent">Porcentaje calculado: {{ allocationPercentText() }}%</p>
+            @if (editingLink()) { <label class="field wide"><span>Motivo del ajuste</span><input type="text" [formControl]="allocationReason" data-testid="allocation-reason" /></label> }
+          }
           @if (error(); as text) { <p class="form-error wide" role="alert" data-testid="link-error">{{ text }}</p> }
           <div class="actions wide">
-            <button class="button btn-success" type="submit" data-testid="link-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : 'Vincular' }}</button>
+            <button class="button btn-success" type="submit" data-testid="link-save" [disabled]="saving()" [attr.aria-busy]="saving() ? 'true' : null">{{ saving() ? 'Guardando…' : (editingLink() ? 'Ajustar asignación' : 'Vincular') }}</button>
             <button class="button secondary" type="button" (click)="formOpen.set(false)">Cancelar</button>
           </div>
         </form>
@@ -95,13 +100,12 @@ export class AssetDebtLinksComponent implements OnInit {
 
   private readonly api = inject(AssetsApiService);
   private readonly router = inject(Router);
-  private readonly debtsApi = inject(DebtsApiService);
   private readonly accountStore = inject(AccountStore);
   private readonly key = new IdempotencyKeyHolder();
   private readonly accountId = computed(() => this.accountStore.selectedAccountId() ?? 0);
 
   readonly items = signal<DebtLinkView[]>([]);
-  readonly debts = signal<DebtResponseDto[]>([]);
+  readonly options = signal<DebtAllocationOption[]>([]);
   readonly financing = signal<AssetFinancingView | null>(null);
   readonly financingError = signal<string | null>(null);
   readonly listError = signal<string | null>(null);
@@ -112,15 +116,23 @@ export class AssetDebtLinksComponent implements OnInit {
   readonly cancelling = signal<DebtLinkView | null>(null);
   readonly cancelBusy = signal(false);
   readonly cancelError = signal<string | null>(null);
+  readonly editingLink = signal<DebtLinkView | null>(null);
   readonly debt = new FormControl('', { nonNullable: true });
   readonly debtSearch = new FormControl('', { nonNullable: true });
   readonly debtState = new FormControl('ALL', { nonNullable: true });
   readonly debtSearchValue = signal('');
   readonly debtStateValue = signal('ALL');
+  readonly allocationAmount = new FormControl<number | null>(null);
+  readonly allocationReason = new FormControl('', { nonNullable: true });
+  readonly debtValue = signal('');
+  readonly selectedOption = computed(() => this.options().find(d => d.debtId === Number(this.debtValue())) ?? null);
   readonly filteredDebts = computed(() => {
     const text = this.debtSearchValue().trim().toLowerCase();
     const state = this.debtStateValue();
-    return this.debts().filter(d => (!text || d.name.toLowerCase().includes(text)) && (state === 'ALL' || d.state === state));
+    const editingDebt = this.editingLink()?.debtId;
+    const linked = new Set(this.items().filter(l => l.status === 'ACTIVE').map(l => l.debtId));
+    return this.options().filter(d => (!text || d.name.toLowerCase().includes(text)) && (state === 'ALL' || d.state === state)
+      && (!linked.has(d.debtId) || d.debtId === editingDebt));
   });
 
   protected readonly money = money;
@@ -128,6 +140,16 @@ export class AssetDebtLinksComponent implements OnInit {
 
   linkFor(debtId: number): DebtLinkView | undefined {
     return this.items().find(link => link.debtId === debtId && link.status === 'ACTIVE');
+  }
+
+  allocationFor(debtId: number): string {
+    return (this.linkFor(debtId)?.allocationPercent ?? 100).toString();
+  }
+
+  allocationPercentText(): string {
+    const option = this.selectedOption();
+    const amount = Number(this.allocationAmount.value ?? 0);
+    return option && amount > 0 ? ((amount / option.financedCapital) * 100).toFixed(6).replace(/0+$/, '').replace(/\.$/, '') : '0';
   }
 
   excessFor(debt: AssetFinancingView['debts'][number]): number {
@@ -142,6 +164,7 @@ export class AssetDebtLinksComponent implements OnInit {
     this.reload();
     this.loadFinancing();
     this.debt.valueChanges.subscribe(() => {
+      this.debtValue.set(this.debt.value);
       if (!this.saving()) {
         this.key.renew();
       }
@@ -168,33 +191,32 @@ export class AssetDebtLinksComponent implements OnInit {
   }
 
   openForm(): void {
+    this.editingLink.set(null);
     this.debt.setValue('');
+    this.allocationAmount.setValue(null);
+    this.allocationReason.setValue('');
     this.error.set(null);
     this.formOpen.set(true);
-    this.loadDebtStates(['ACTIVE', 'PAID'], 0, []);
+    this.loadOptions();
   }
 
-  private loadDebtStates(states: Array<'ACTIVE' | 'PAID'>, stateIndex: number, all: DebtResponseDto[]): void {
-    if (stateIndex >= states.length) {
-      const linked = new Set(this.items().map((l) => l.debtId));
-      this.debts.set(all.filter((d) => d.state !== 'CANCELLED' && !linked.has(d.id)));
-      return;
-    }
-    this.loadDebtPage(states, stateIndex, 0, all);
+  openEdit(link: DebtLinkView): void {
+    this.editingLink.set(link);
+    this.debt.setValue(String(link.debtId));
+    this.allocationReason.setValue('');
+    this.error.set(null);
+    this.formOpen.set(true);
+    this.loadOptions();
   }
 
-  private loadDebtPage(states: Array<'ACTIVE' | 'PAID'>, stateIndex: number, page: number, all: DebtResponseDto[]): void {
-    const state = states[stateIndex];
-    this.debtsApi.listDebts(this.accountId(), { page, size: 100, state }).pipe(take(1)).subscribe({
-      next: (result) => {
-        const combined = [...all, ...result.content];
-        if (page + 1 < result.totalPages) {
-          this.loadDebtPage(states, stateIndex, page + 1, combined);
-          return;
-        }
-        this.loadDebtStates(states, stateIndex + 1, combined);
+  private loadOptions(): void {
+    this.api.debtAllocationOptions(this.accountId(), this.asset().id).pipe(take(1)).subscribe({
+      next: options => {
+        this.options.set(options);
+        const selected = options.find(o => o.debtId === Number(this.debt.value));
+        if (selected && this.editingLink()) this.allocationAmount.setValue(selected.financedCapital * (this.editingLink()?.allocationPercent ?? 0) / 100);
       },
-      error: () => this.debts.set([])
+      error: () => this.options.set([])
     });
   }
 
@@ -207,14 +229,29 @@ export class AssetDebtLinksComponent implements OnInit {
       this.error.set('Elige la deuda que quieres vincular.');
       return;
     }
+    const option = this.selectedOption();
+    const amount = Number(this.allocationAmount.value ?? 0);
+    const percent = option && amount > 0 ? amount / option.financedCapital * 100 : 0;
+    if (!option || percent <= 0 || percent > option.availablePercent + 0.000001) {
+      this.error.set('El importe debe ser mayor que cero y no superar el capital disponible para asignar.');
+      return;
+    }
+    if (this.editingLink() && this.allocationReason.value.trim().length < 3) {
+      this.error.set('Indica el motivo del ajuste.');
+      return;
+    }
     this.error.set(null);
     this.saving.set(true);
-    this.api.linkDebt(this.accountId(), this.asset().id, { debtId, idempotencyKey: this.key.current }).pipe(take(1)).subscribe({
+    const request = { debtId, allocationPercent: percent, reason: this.allocationReason.value || null, idempotencyKey: this.key.current };
+    const operation = this.editingLink() ? this.api.replaceDebtLink(this.accountId(), this.asset().id, this.editingLink()!.id, request) : this.api.linkDebt(this.accountId(), this.asset().id, request);
+    operation.pipe(take(1)).subscribe({
       next: (result) => {
         this.saving.set(false);
         this.key.renew();
+        const wasEditing = this.editingLink() !== null;
         this.formOpen.set(false);
-        this.message.set('Deuda vinculada.');
+        this.editingLink.set(null);
+        this.message.set(wasEditing ? 'Asignación ajustada.' : 'Deuda vinculada.');
         this.assetChanged.emit(result.asset);
         this.reload();
         this.loadFinancing();

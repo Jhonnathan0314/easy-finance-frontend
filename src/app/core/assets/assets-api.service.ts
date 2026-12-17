@@ -5,6 +5,7 @@ import { ApiClient } from '../http/api-client';
 import {
   AssetFilters,
   AssetFinancingView,
+  DebtAllocationOption,
   AssetResult,
   AssetView,
   CapitalizationCandidate,
@@ -108,8 +109,16 @@ export class AssetsApiService {
     return this.api.get<DebtLinkView[]>(`${this.one(accountId, assetId)}/debt-links`);
   }
 
+  debtAllocationOptions(accountId: number, excludingAssetId?: number): Observable<DebtAllocationOption[]> {
+    return this.api.get<DebtAllocationOption[]>(`${this.base(accountId)}/debt-allocation-options`, { excludingAssetId });
+  }
+
   linkDebt(accountId: number, assetId: number, request: DebtLinkRequest): Observable<DebtLinkResult> {
     return this.api.post<DebtLinkResult, DebtLinkRequest>(`${this.one(accountId, assetId)}/debt-links`, request);
+  }
+
+  replaceDebtLink(accountId: number, assetId: number, linkId: number, request: DebtLinkRequest): Observable<DebtLinkResult> {
+    return this.api.post<DebtLinkResult, DebtLinkRequest>(`${this.one(accountId, assetId)}/debt-links/${linkId}/replace`, request);
   }
 
   cancelDebtLink(accountId: number, assetId: number, linkId: number, reason: string): Observable<DebtLinkResult> {

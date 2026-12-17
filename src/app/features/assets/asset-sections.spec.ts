@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
 import { copText } from '../../core/assets/assets.utils';
-import { AssetView, DebtListFilters } from '../../shared/models';
+import { AssetView } from '../../shared/models';
 import { AssetCapitalizationsComponent } from './asset-capitalizations.component';
 import { AssetDebtLinksComponent } from './asset-debt-links.component';
 import { AssetDisposalsComponent } from './asset-disposals.component';
@@ -169,8 +169,11 @@ describe('AssetDebtLinksComponent (EF-12)', () => {
     cmp.submit();
     expect(cmp.error()).toContain('Elige la deuda');
     cmp.debt.setValue('5');
+    cmp.allocationAmount.setValue(120_000_000);
+    expect(cmp.allocationPercentText()).toBe('100');
     cmp.submit();
     expect(ctx.api.linkDebt.calls.mostRecent().args[2].debtId).toBe(5);
+    expect(ctx.api.linkDebt.calls.mostRecent().args[2].allocationPercent).toBe(100);
     expect(ctx.api.linkDebt.calls.mostRecent().args[2].idempotencyKey.length).toBeGreaterThanOrEqual(8);
   });
 
@@ -178,26 +181,24 @@ describe('AssetDebtLinksComponent (EF-12)', () => {
     const { cmp, ctx, click, fixture, q } = mount(AssetDebtLinksComponent);
     ctx.api.listDebtLinks.and.returnValue(of([debtLink({ debtId: 8, status: 'CANCELLED' })]));
     cmp.reload();
-    ctx.debts.listDebts.and.callFake((_accountId: number, filters?: DebtListFilters) => of({
-      content: filters?.state === 'PAID'
-        ? [{ id: 7, name: 'Cuota inicial pagada', state: 'PAID', remainingAmount: 0 }]
-        : [{ id: 8, name: 'Ya vinculada', state: 'ACTIVE', remainingAmount: 10 }, { id: 9, name: 'Hipoteca vigente', state: 'ACTIVE', remainingAmount: 120_000_000 }],
-      page: 0, size: 100, totalElements: filters?.state === 'PAID' ? 1 : 2, totalPages: 1
-    }) as never);
+    ctx.api.debtAllocationOptions.and.returnValue(of([
+      { debtId: 7, name: 'Cuota inicial pagada', state: 'PAID', financedCapital: 20_000_000, remainingCapital: 0, allocatedPercent: 0, availablePercent: 100, availableCapital: 20_000_000 },
+      { debtId: 8, name: 'Ya vinculada', state: 'ACTIVE', financedCapital: 10, remainingCapital: 10, allocatedPercent: 100, availablePercent: 0, availableCapital: 0 },
+      { debtId: 9, name: 'Hipoteca vigente', state: 'ACTIVE', financedCapital: 120_000_000, remainingCapital: 120_000_000, allocatedPercent: 0, availablePercent: 100, availableCapital: 120_000_000 }
+    ]));
     click('link-new');
     fixture.detectChanges();
-    expect(ctx.debts.listDebts.calls.allArgs()).toEqual([
-      [1, { page: 0, size: 100, state: 'ACTIVE' }],
-      [1, { page: 0, size: 100, state: 'PAID' }]
-    ]);
+    expect(ctx.api.debtAllocationOptions).toHaveBeenCalledWith(1, 1);
     expect((q('link-debt') as HTMLSelectElement).textContent).toContain('Cuota inicial pagada');
     expect((q('link-debt') as HTMLSelectElement).textContent).toContain('Hipoteca vigente');
-    expect((q('link-debt') as HTMLSelectElement).textContent).not.toContain('Ya vinculada');
+    expect((q('link-debt') as HTMLSelectElement).textContent).toContain('Ya vinculada');
   });
 
   it('maps ASSET_DEBT_ALREADY_LINKED and cancels with a reason', () => {
     const { cmp, ctx } = mount(AssetDebtLinksComponent);
+    cmp.options.set([{ debtId: 5, name: 'Hipoteca', state: 'ACTIVE', financedCapital: 120_000_000, remainingCapital: 120_000_000, allocatedPercent: 0, availablePercent: 100, availableCapital: 120_000_000 }]);
     cmp.debt.setValue('5');
+    cmp.allocationAmount.setValue(120_000_000);
     ctx.api.linkDebt.and.returnValue(throwError(() => httpError(422, 'ASSET_DEBT_ALREADY_LINKED')));
     cmp.submit();
     expect(cmp.error()).toContain('ya está vinculada');

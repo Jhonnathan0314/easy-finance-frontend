@@ -46,7 +46,7 @@ export function ownership(partial: Partial<OwnershipVersionView> = {}): Ownershi
 }
 
 export function debtLink(partial: Partial<DebtLinkView> = {}): DebtLinkView {
-  return { id: 9, assetId: 1, debtId: 5, debtName: 'Hipoteca', remainingAmount: 120_000_000, status: 'ACTIVE', ...partial };
+  return { id: 9, assetId: 1, debtId: 5, allocationPercent: 100, debtName: 'Hipoteca', remainingAmount: 120_000_000, status: 'ACTIVE', ...partial };
 }
 
 export function financing(partial: Partial<AssetFinancingView> = {}): AssetFinancingView {
@@ -78,7 +78,7 @@ export function disposal(partial: Partial<DisposalView> = {}): DisposalView {
 
 export const ASSETS_API_METHODS = [
   'list', 'get', 'create', 'update', 'changeState', 'listValuations', 'createValuation', 'cancelValuation', 'replaceValuation', 'listOwnership', 'adjustOwnership', 'cancelOwnership', 'replaceOwnership',
-  'listDebtLinks', 'linkDebt', 'cancelDebtLink', 'financing', 'listCapitalizations', 'capitalize', 'cancelCapitalization', 'replaceCapitalization', 'capitalizationCandidates', 'listDisposals', 'dispose', 'cancelDisposal'
+  'listDebtLinks', 'debtAllocationOptions', 'linkDebt', 'replaceDebtLink', 'cancelDebtLink', 'financing', 'listCapitalizations', 'capitalize', 'cancelCapitalization', 'replaceCapitalization', 'capitalizationCandidates', 'listDisposals', 'dispose', 'cancelDisposal'
 ] as const;
 
 export function assetsApiSpy(): jasmine.SpyObj<AssetsApiService> {
@@ -88,6 +88,7 @@ export function assetsApiSpy(): jasmine.SpyObj<AssetsApiService> {
   spy.listValuations.and.returnValue(of([valuation()]));
   spy.listOwnership.and.returnValue(of([ownership()]));
   spy.listDebtLinks.and.returnValue(of([debtLink()]));
+  spy.debtAllocationOptions.and.returnValue(of([{ debtId: 5, name: 'Hipoteca', state: 'ACTIVE', financedCapital: 120_000_000, remainingCapital: 120_000_000, allocatedPercent: 0, availablePercent: 100, availableCapital: 120_000_000 }]));
   spy.financing.and.returnValue(of(financing()));
   spy.listCapitalizations.and.returnValue(of([capitalization()]));
   spy.listDisposals.and.returnValue(of([]));
