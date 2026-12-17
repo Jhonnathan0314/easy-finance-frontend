@@ -53,10 +53,6 @@ export const appRoutes: Routes = [
         redirectTo: 'accounts'
       },
       {
-        path: 'analytics',
-        redirectTo: 'accounts'
-      },
-      {
         path: 'imports',
         redirectTo: 'accounts'
       },

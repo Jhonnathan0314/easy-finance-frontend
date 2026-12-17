@@ -31,5 +31,4 @@
 - `features/budgets/budgets.routes.ts`
 - `features/income/income.routes.ts`
 - `features/imports/imports.routes.ts`
-- `features/analytics/analytics.routes.ts`
 

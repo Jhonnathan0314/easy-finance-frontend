@@ -122,18 +122,11 @@ describe('PrivateLayoutComponent', () => {
     expect(link.getAttribute('href')).toBe('/app/profile');
   });
 
-  it('keeps the summary in navigation and hides Analytics placeholder link', () => {
+  it('keeps the summary in navigation and removes the financial consultation link', () => {
     const text = fixture.nativeElement.textContent;
 
     expect(text).toContain('Resumen general');
-    expect(text).toContain('Consulta financiera');
-  });
-
-  it('shows the Consulta financiera menu entry at the account-scoped analytics route', () => {
-    const link = (Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[]).find((item) => item.textContent?.trim() === 'Consulta financiera');
-
-    expect(link).toBeDefined();
-    expect(link?.getAttribute('href')).toBe('/app/accounts/1/analytics');
+    expect(text).not.toContain('Consulta financiera');
   });
 
   it('shows the Cuentas financieras menu entry pointing at the selected account liquidity page', () => {
