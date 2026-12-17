@@ -957,7 +957,12 @@ export class ExpensesPageComponent implements OnInit {
       return;
     }
 
-    this.router.navigate(['/app/accounts', this.accountId(), 'debts'], { queryParams: { openDebtId: debtId } });
+    this.router.navigate(['/app/accounts', this.accountId(), 'debts'], {
+      queryParams: {
+        openDebtId: debtId,
+        ...(expense.reconciledDebtPaymentId ? { openPaymentId: expense.reconciledDebtPaymentId } : {})
+      }
+    });
   }
 
   /** EF-04: installment purchases show the derived state; an older backend (no field) keeps the historic payment-state badge. */

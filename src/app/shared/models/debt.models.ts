@@ -68,7 +68,7 @@ export interface RegisterDebtPaymentRequest {
 
 export type UpdateDebtPaymentRequest = Pick<
   RegisterDebtPaymentRequest,
-  'paymentType' | 'capitalAmount' | 'interestAmount' | 'paymentDate' | 'notes'
+  'paymentType' | 'capitalAmount' | 'interestAmount' | 'paymentDate' | 'notes' | 'paymentMethodId' | 'expenseDescription'
 >;
 
 /** EF-05: bloque de intereses (solo INTEREST_ONLY; tasas como fracción). */

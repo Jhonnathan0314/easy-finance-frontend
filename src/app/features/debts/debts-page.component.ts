@@ -517,6 +517,12 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                   <span>Fecha pago</span>
                   <input type="date" formControlName="paymentDate">
                 </label>
+                @if (editingPayment() && (editingPayment()?.reconciledExpenseId || editingPayment()?.hasAssociatedExpense)) {
+                  <label class="field wide">
+                    <span>Descripción del gasto asociado (opcional)</span>
+                    <input type="text" formControlName="expenseDescription" maxlength="500">
+                  </label>
+                }
                 <label class="field wide">
                   <span>Notas</span>
                   <textarea rows="3" formControlName="notes"></textarea>
@@ -571,9 +577,9 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
                 @if (paymentForm.controls.alreadyWithheld.value) {
                   <p class="hint wide">El pago actualizará la deuda, pero no se contabilizará nuevamente como salida de caja. Por eso no se puede crear ni vincular un gasto ni indicar un medio de pago.</p>
                   <p class="hint wide" data-testid="withheld-no-method">Un pago ya descontado de tus ingresos no mueve dinero: no tiene medio de pago.</p>
-                } @else if (expenseMode() === 'NONE') {
+                } @else if (expenseMode() === 'NONE' || editingPayment()) {
                   <label class="field wide" data-testid="payment-method-field">
-                    <span>Medio de pago de este pago (opcional)</span>
+                    <span>{{ editingPayment() ? 'Medio de pago del pago asociado (opcional)' : 'Medio de pago de este pago (opcional)' }}</span>
                     <select formControlName="cashPaymentMethodId" data-testid="payment-method-select">
                       <option [ngValue]="0">Sin medio de pago</option>
                       @for (method of paymentMethods(); track method.id) {
@@ -1036,6 +1042,7 @@ export class DebtsPageComponent implements OnInit {
 
   private openDebtFromQueryParam(): void {
     const openDebtId = Number(this.route.snapshot.queryParamMap.get('openDebtId'));
+    const openPaymentId = Number(this.route.snapshot.queryParamMap.get('openPaymentId'));
 
     if (!openDebtId) {
       return;
@@ -1045,7 +1052,15 @@ export class DebtsPageComponent implements OnInit {
     this.showPaymentForm.set(false);
     this.detailTab.set('summary');
     this.debtsStore.getDebt(this.accountId(), openDebtId).pipe(take(1)).subscribe({ error: () => undefined });
-    this.debtsStore.loadPayments(this.accountId(), openDebtId).pipe(take(1)).subscribe({ error: () => undefined });
+    this.debtsStore.loadPayments(this.accountId(), openDebtId).pipe(take(1)).subscribe({
+      next: (page) => {
+        const payment = openPaymentId ? page.find(item => item.id === openPaymentId) : null;
+        if (payment) {
+          queueMicrotask(() => this.startEditPayment(payment));
+        }
+      },
+      error: () => undefined
+    });
   }
 
   applyDebtFilters(): void {
@@ -1444,7 +1459,7 @@ export class DebtsPageComponent implements OnInit {
       alreadyWithheld: false,
       categoryId: 0,
       paymentMethodId: 0,
-      cashPaymentMethodId: 0,
+      cashPaymentMethodId: payment.paymentMethodId ?? 0,
       expenseDescription: ''
     });
     for (const control of [this.paymentForm.controls.paymentType, this.paymentForm.controls.capitalAmount, this.paymentForm.controls.interestAmount, this.paymentForm.controls.paymentDate]) {
@@ -1612,7 +1627,9 @@ export class DebtsPageComponent implements OnInit {
         capitalAmount: raw.capitalAmount,
         interestAmount,
         paymentDate: raw.paymentDate,
-        notes: raw.notes || null
+        notes: raw.notes || null,
+        paymentMethodId: raw.cashPaymentMethodId ? raw.cashPaymentMethodId : null,
+        expenseDescription: raw.expenseDescription?.trim() || null
       })
       .pipe(take(1))
       .subscribe({

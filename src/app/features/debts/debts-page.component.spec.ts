@@ -1006,13 +1006,15 @@ describe('DebtsPageComponent', () => {
       component.paymentForm.patchValue({ notes: 'Nota actualizada' });
       component.savePayment();
 
-      expect(store.updatePayment).toHaveBeenCalledWith(1, 1, 5, {
+      expect(store.updatePayment).toHaveBeenCalledWith(1, 1, 5, jasmine.objectContaining({
         paymentType: 'INSTALLMENT',
         capitalAmount: 100000,
         interestAmount: 0,
         paymentDate: '2026-05-12',
-        notes: 'Nota actualizada'
-      });
+        notes: 'Nota actualizada',
+        paymentMethodId: null,
+        expenseDescription: null
+      }));
       component.closePaymentForm();
       expect(component.paymentForm.controls.capitalAmount.enabled).toBeTrue();
     });
