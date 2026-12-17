@@ -1,0 +1,65 @@
+import { serverMessageOrGeneric } from '../errors/error-text';
+
+/** Única tabla código → mensaje en español para importaciones (errores HTTP, locales y de fila). */
+export const IMPORT_ERROR_TEXT: Record<string, string> = {
+  IMPORT_HAS_INVALID_ROWS: 'El archivo tiene filas con errores. Corrígelas y vuelve a cargarlo, o marca «Omitir las filas con errores».',
+  IMPORT_POSSIBLE_DUPLICATES_NOT_ACCEPTED: 'Hay filas que podrían estar duplicadas. Confirma que entiendes el riesgo para continuar.',
+  IMPORT_FILE_ALREADY_IMPORTED: 'Este mismo archivo ya fue importado antes. No se puede importar de nuevo.',
+  IMPORT_FILE_INVALID_TYPE: 'El archivo no es válido. Debe ser un Excel con extensión .xlsx.',
+  IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamaño máximo permitido (5 MB).',
+  IMPORT_FILE_TEMPLATE_INVALID: 'El archivo no corresponde a la plantilla. Descarga la plantilla actual, diligénciala y vuelve a cargarla.',
+  IMPORT_TEMPLATE_INVALID: 'El archivo no corresponde a la plantilla. Descarga la plantilla actual, diligénciala y vuelve a cargarla.',
+  IMPORT_FILE_EMPTY: 'El archivo no tiene filas para importar.',
+  IMPORT_TOO_MANY_ROWS: 'El archivo supera el máximo de filas permitido.',
+  IMPORT_BATCH_NOT_FOUND: 'La previsualización ya no existe. Carga el archivo de nuevo.',
+  IMPORT_BATCH_EXPIRED: 'La previsualización venció. Carga el archivo de nuevo.',
+  IMPORT_BATCH_ALREADY_CONFIRMED: 'Esta importación ya fue confirmada.',
+  IMPORT_FILE_REQUIRED: 'Selecciona un archivo .xlsx para continuar.',
+  IMPORT_NOT_CONFIRMABLE: 'Esta previsualización no se puede confirmar. Carga el archivo de nuevo.',
+  IMPORT_CONFIRM_IN_PROGRESS: 'La confirmación ya está en curso.',
+  IMPORT_FILE_CLIENT_INVALID_TYPE: 'El archivo debe ser un Excel con extensión .xlsx.',
+  ACCOUNT_NOT_ACTIVE: 'La cuenta no está activa, por eso no admite importaciones.',
+  FORBIDDEN: 'No tienes permiso para realizar esta importación. Esta opción requiere ser administrador de la cuenta.',
+  ACCESS_DENIED: 'No tienes permiso para realizar esta importación.',
+  UNAUTHORIZED: 'Tu sesión expiró. Inicia sesión de nuevo.',
+  IDEMPOTENCY_KEY_REUSED: 'Esta confirmación ya se había enviado con otras opciones. Carga el archivo de nuevo.',
+  IDEMPOTENCY_KEY_REQUIRED: 'No se pudo identificar la confirmación. Inténtalo de nuevo.',
+  IDEMPOTENCY_KEY_INVALID: 'No se pudo identificar la confirmación. Inténtalo de nuevo.',
+  HTTP_ERROR: 'No fue posible completar la importación. Inténtalo de nuevo.',
+  UNKNOWN_ERROR: 'No fue posible completar la importación. Inténtalo de nuevo.'
+};
+
+const BY_STATUS: Record<number, string> = {
+  0: 'No hay conexión con el servidor. Verifica tu conexión e inténtalo de nuevo.',
+  403: IMPORT_ERROR_TEXT['FORBIDDEN'],
+  413: IMPORT_ERROR_TEXT['IMPORT_FILE_TOO_LARGE'],
+  429: 'Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.'
+};
+
+export interface ImportErrorInfo {
+  code: string;
+  message: string;
+}
+
+/** Traduce un error HTTP/local a `{code, message}` en español. */
+export function toImportError(error: unknown): ImportErrorInfo {
+  const http = (error && typeof error === 'object' ? error : {}) as { status?: number; error?: unknown; code?: unknown; message?: unknown };
+  const body = (http.error && typeof http.error === 'object' ? http.error : http) as { code?: unknown; message?: unknown };
+  const code = typeof body.code === 'string' ? body.code : 'UNKNOWN_ERROR';
+  const known = IMPORT_ERROR_TEXT[code];
+
+  if (known && code !== 'HTTP_ERROR' && code !== 'UNKNOWN_ERROR') {
+    return { code, message: known };
+  }
+  const byStatus = http.status !== undefined ? BY_STATUS[http.status] : undefined;
+  if (byStatus) {
+    return { code, message: byStatus };
+  }
+  const fallback = IMPORT_ERROR_TEXT['UNKNOWN_ERROR'];
+  return { code, message: known ?? serverMessageOrGeneric(code, typeof body.message === 'string' ? body.message : '', fallback) };
+}
+
+/** Motivo de un error o advertencia de fila: tabla primero, luego el mensaje del servidor si está en español. */
+export function rowIssueText(code: string, message: string | null | undefined, fallback = 'Valor no válido.'): string {
+  return IMPORT_ERROR_TEXT[code] ?? serverMessageOrGeneric(code, message, fallback);
+}
