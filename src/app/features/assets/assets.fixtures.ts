@@ -50,7 +50,7 @@ export function debtLink(partial: Partial<DebtLinkView> = {}): DebtLinkView {
 }
 
 export function financing(partial: Partial<AssetFinancingView> = {}): AssetFinancingView {
-  return { assetId: 1, summary: { capitalFinanced: 120_000_000, capitalAmortized: 0, interestPaid: 0, totalPaid: 0, capitalPending: 120_000_000, attributableValue: 250_000_000, netWorth: 130_000_000 }, debts: [], historicalDataComplete: true, ...partial };
+  return { assetId: 1, summary: { capitalFinanced: 120_000_000, capitalAmortized: 0, interestPaid: 0, totalPaid: 0, capitalPending: 120_000_000, excessPaid: 0, attributableValue: 250_000_000, netWorth: 130_000_000 }, debts: [], historicalDataComplete: true, historicalLimitations: [], ...partial };
 }
 
 export function capitalization(partial: Partial<CapitalizationView> = {}): CapitalizationView {

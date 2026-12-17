@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { take } from 'rxjs';
 
@@ -26,19 +27,28 @@ import { ASSETS_STYLES } from './assets-styles';
           <div class="figure"><dt>Capital financiado</dt><dd>{{ money(f.summary.capitalFinanced) }}</dd></div>
           <div class="figure"><dt>Capital amortizado</dt><dd>{{ money(f.summary.capitalAmortized) }}</dd></div>
           <div class="figure"><dt>Intereses pagados</dt><dd>{{ money(f.summary.interestPaid) }}</dd></div>
+          <div class="figure"><dt>Excedentes reales</dt><dd>{{ money(f.summary.excessPaid) }}</dd></div>
           <div class="figure"><dt>Total pagado</dt><dd>{{ money(f.summary.totalPaid) }}</dd></div>
           <div class="figure liability"><dt>Capital pendiente</dt><dd>{{ money(f.summary.capitalPending) }}</dd></div>
           <div class="figure net"><dt>Patrimonio neto del activo</dt><dd>{{ f.summary.netWorth != null ? money(f.summary.netWorth) : 'Sin información' }}</dd></div>
         </dl>
-        @if (!f.historicalDataComplete) { <p class="notice">La información histórica de financiación está incompleta.</p> }
+        @if (!f.historicalDataComplete) {
+          <p class="notice">La información histórica de financiación está incompleta; no se inventan pagos faltantes.</p>
+          @for (limitation of f.historicalLimitations ?? []; track limitation) { <p class="meta">{{ limitation }}</p> }
+        }
         @for (d of f.debts; track d.debtId) {
           <details class="info" [attr.data-testid]="'financing-debt-' + d.debtId">
             <summary><strong>{{ d.name }}</strong> · {{ status(d.state) }} · pendiente {{ money(d.capitalPending) }}</summary>
-            <p class="meta">Financiado {{ money(d.financedCapital) }} · amortizado {{ money(d.capitalAmortized) }} · intereses {{ money(d.interestPaid) }} · total pagado {{ money(d.totalPaid) }}</p>
+            <p class="meta">Financiado {{ money(d.financedCapital) }} · amortizado {{ money(d.capitalAmortized) }} · intereses {{ money(d.interestPaid) }} · excedentes {{ money(excessFor(d)) }} · total pagado {{ money(d.totalPaid) }}</p>
+            @if (linkFor(d.debtId); as link) {
+              @if (canManage() && link.status === 'ACTIVE') { <button type="button" class="button secondary" (click)="cancelling.set(link)">Desvincular deuda</button> }
+            }
             <ul class="plain">
               @for (p of d.payments; track p.paymentId) {
                 <li><strong>{{ p.paymentDate }}</strong> · {{ money(p.amount) }} (capital {{ money(p.capitalAmount) }}, intereses {{ money(p.interestAmount) }})
+                  @if (p.excessAmount > 0) { · excedente real {{ money(p.excessAmount) }} }
                   @if (p.visibleExpenseId) { · gasto #{{ p.visibleExpenseId }} } @else { · sin gasto asociado }
+                  <button type="button" class="button secondary" (click)="openPayment(d.debtId, p.paymentId)">Consultar / editar pago</button>
                 </li>
               }
             </ul>
@@ -68,18 +78,8 @@ import { ASSETS_STYLES } from './assets-styles';
           </div>
         </form>
       }
-      @if (items().length === 0) {
+      @if (financing()?.debts?.length === 0) {
         <p class="meta" data-testid="links-empty">Este activo no tiene deuda vinculada.</p>
-      } @else {
-        <ul class="plain">
-          @for (l of items(); track l.id) {
-            <li [attr.data-testid]="'link-row-' + l.id" [class.cancelled]="l.status !== 'ACTIVE'">
-              <strong>{{ l.debtName || 'Deuda #' + l.debtId }}</strong>@if (l.remainingAmount != null) { · pendiente {{ money(l.remainingAmount) }} } · {{ status(l.status) }}
-              @if (l.cancelReason) { · motivo: {{ l.cancelReason }} }
-              @if (canManage() && l.status === 'ACTIVE') { <button type="button" class="button secondary" [attr.data-testid]="'link-cancel-' + l.id" (click)="cancelling.set(l)">Anular vínculo</button> }
-            </li>
-          }
-        </ul>
       }
       @if (cancelling(); as target) {
         <ef-reason-box data-testid="link-cancel-box" heading="Anular vínculo con la deuda" description="La deuda sigue existiendo y restándose del patrimonio; solo deja de estar asociada a este activo."
@@ -94,6 +94,7 @@ export class AssetDebtLinksComponent implements OnInit {
   readonly assetChanged = output<AssetView>();
 
   private readonly api = inject(AssetsApiService);
+  private readonly router = inject(Router);
   private readonly debtsApi = inject(DebtsApiService);
   private readonly accountStore = inject(AccountStore);
   private readonly key = new IdempotencyKeyHolder();
@@ -124,6 +125,18 @@ export class AssetDebtLinksComponent implements OnInit {
 
   protected readonly money = money;
   protected readonly status = statusLabel;
+
+  linkFor(debtId: number): DebtLinkView | undefined {
+    return this.items().find(link => link.debtId === debtId && link.status === 'ACTIVE');
+  }
+
+  excessFor(debt: AssetFinancingView['debts'][number]): number {
+    return debt.payments.reduce((total, payment) => total + payment.excessAmount, 0);
+  }
+
+  openPayment(debtId: number, paymentId: number): void {
+    this.router.navigate(['/app/accounts', this.accountId(), 'debts'], { queryParams: { openDebtId: debtId, openPaymentId: paymentId } });
+  }
 
   ngOnInit(): void {
     this.reload();

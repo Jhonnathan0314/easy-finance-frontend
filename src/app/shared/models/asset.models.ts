@@ -187,6 +187,7 @@ export interface FinancingExpense {
   description: string;
   technical: boolean;
   reconciled: boolean;
+  excessAmount: number;
 }
 
 export interface FinancingPayment {
@@ -196,6 +197,7 @@ export interface FinancingPayment {
   amount: number;
   capitalAmount: number;
   interestAmount: number;
+  excessAmount: number;
   expenses: FinancingExpense[];
   visibleExpenseId?: number | null;
 }
@@ -218,6 +220,7 @@ export interface FinancingSummary {
   interestPaid: number;
   totalPaid: number;
   capitalPending: number;
+  excessPaid: number;
   attributableValue?: number | null;
   netWorth?: number | null;
 }
@@ -227,6 +230,7 @@ export interface AssetFinancingView {
   summary: FinancingSummary;
   debts: LinkedDebtFinance[];
   historicalDataComplete: boolean;
+  historicalLimitations?: string[];
 }
 
 /* ---- Capitalizaciones ---- */
