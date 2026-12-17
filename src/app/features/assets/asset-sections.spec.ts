@@ -169,8 +169,11 @@ describe('AssetDebtLinksComponent (EF-12)', () => {
     cmp.submit();
     expect(cmp.error()).toContain('Elige la deuda');
     cmp.debt.setValue('5');
+    cmp.allocationAmount.setValue(120_000_000);
+    expect(cmp.allocationPercentText()).toBe('100');
     cmp.submit();
     expect(ctx.api.linkDebt.calls.mostRecent().args[2].debtId).toBe(5);
+    expect(ctx.api.linkDebt.calls.mostRecent().args[2].allocationPercent).toBe(100);
     expect(ctx.api.linkDebt.calls.mostRecent().args[2].idempotencyKey.length).toBeGreaterThanOrEqual(8);
   });
 
@@ -197,7 +200,9 @@ describe('AssetDebtLinksComponent (EF-12)', () => {
 
   it('maps ASSET_DEBT_ALREADY_LINKED and cancels with a reason', () => {
     const { cmp, ctx } = mount(AssetDebtLinksComponent);
+    cmp.options.set([{ debtId: 5, name: 'Hipoteca', state: 'ACTIVE', financedCapital: 120_000_000, remainingCapital: 120_000_000, allocatedPercent: 0, availablePercent: 100, availableCapital: 120_000_000 }]);
     cmp.debt.setValue('5');
+    cmp.allocationAmount.setValue(120_000_000);
     ctx.api.linkDebt.and.returnValue(throwError(() => httpError(422, 'ASSET_DEBT_ALREADY_LINKED')));
     cmp.submit();
     expect(cmp.error()).toContain('ya está vinculada');

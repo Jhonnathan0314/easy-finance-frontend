@@ -164,6 +164,7 @@ export interface DebtLinkView {
   id: number;
   assetId: number;
   debtId: number;
+  allocationPercent: number;
   debtName?: string | null;
   remainingAmount?: number | null;
   status: RecordStatus;
@@ -172,7 +173,20 @@ export interface DebtLinkView {
 
 export interface DebtLinkRequest {
   debtId: number;
+  allocationPercent?: number | null;
+  reason?: string | null;
   idempotencyKey: string;
+}
+
+export interface DebtAllocationOption {
+  debtId: number;
+  name: string;
+  state: string;
+  financedCapital: number;
+  remainingCapital: number;
+  allocatedPercent: number;
+  availablePercent: number;
+  availableCapital: number;
 }
 
 export interface DebtLinkResult {
