@@ -21,10 +21,11 @@ const GOAL_STATE_BADGE: Record<string, string> = { ACTIVE: 'ok', PAUSED: 'warn',
 const GOAL_STYLES = `${LIQUIDITY_STYLES}
   .goal-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .goal-toolbar .button.active { border-color: var(--color-accent); background: var(--color-info-bg); color: var(--color-accent-hover); font-weight: 700; }
-  .goals-table { min-width: 58rem; }
+  .goals-table { min-width: 64rem; }
   .goals-table th, .goals-table td { vertical-align: top; text-align: left; padding: 0.65rem 0.6rem; }
   .goals-table td.num { text-align: right; }
-  .goal-name { display: grid; gap: 0.25rem; min-width: 12rem; font-weight: 600; }
+  .goals-table th[scope='row'] { font-weight: 600; }
+  .goal-name { display: grid; gap: 0.25rem; min-width: 12rem; }
   .goal-name a { overflow-wrap: anywhere; }
   .goal-purpose { font-weight: 400; color: var(--color-text-secondary); font-size: 0.85rem; overflow-wrap: anywhere; }
   .goal-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; }
@@ -35,8 +36,9 @@ const GOAL_STYLES = `${LIQUIDITY_STYLES}
   .goal-progress .pct { font-weight: 700; white-space: nowrap; }
   .goal-money { display: grid; gap: 0.1rem; white-space: nowrap; }
   .goal-money strong { font-size: 1rem; }
-  .goal-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; min-width: 11rem; }
+  .goal-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; min-width: 15rem; }
   .goal-actions .button { padding: 0.3rem 0.6rem; font-size: 0.85rem; white-space: nowrap; }
+  .goal-actions .button:disabled { background: transparent; border: 1px dashed var(--color-border-strong); color: var(--color-text-secondary); opacity: 0.6; }
   .goal-history { display: grid; gap: 0.25rem; }
 `;
 
@@ -91,10 +93,10 @@ const GOAL_STYLES = `${LIQUIDITY_STYLES}
             <tbody>
               @for (goal of store.goals(); track goal.id) {
                 <tr>
-                  <th scope="row" class="goal-name">
-                    <a [routerLink]="['/app/accounts', accountId(), 'funds', goal.fundId]">{{ goal.fund.name }}</a>
+                  <th scope="row">
+                    <div class="goal-name"><a [routerLink]="['/app/accounts', accountId(), 'funds', goal.fundId]">{{ goal.fund.name }}</a>
                     <span class="goal-purpose">{{ goal.purpose || 'Sin propósito' }}</span>
-                    <span class="goal-tags"><span class="badge muted">Prioridad {{ labelFor('goalPriority', goal.priority).toLowerCase() }}</span></span>
+                    <span class="goal-tags"><span class="badge muted">Prioridad {{ labelFor('goalPriority', goal.priority).toLowerCase() }}</span></span></div>
                   </th>
                   <td><span class="goal-tags"><span class="badge" [class]="'badge ' + stateBadge(goal.goalState)">{{ labelFor('goalState', goal.goalState) }}</span><span class="badge muted">{{ labelFor('scope', goal.fund.scope) }}</span></span></td>
                   <td>
@@ -103,7 +105,7 @@ const GOAL_STYLES = `${LIQUIDITY_STYLES}
                       <small class="meta">{{ labelFor('goalAchievement', goal.achievement) }}</small>
                     </div>
                   </td>
-                  <td><div class="goal-money"><strong>{{ money(goal.fund.balance) }}</strong><span class="meta">de {{ goal.fund.target?.amount != null ? money(goal.fund.target?.amount) : 'sin objetivo' }}</span></div></td>
+                  <td><div class="goal-money"><strong>{{ money(goal.fund.balance) }}</strong><span class="meta">{{ goal.fund.target?.amount != null ? 'de ' + money(goal.fund.target?.amount) : 'Sin objetivo' }}</span></div></td>
                   <td><div class="goal-money"><strong>{{ contribution(goal).main }}</strong>@if (contribution(goal).note; as note) { <span class="meta">{{ note }}</span> }</div></td>
                   <td class="num">{{ goal.projects.length }}</td>
                   <td>
