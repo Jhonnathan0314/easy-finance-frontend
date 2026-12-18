@@ -3,13 +3,19 @@ import { serverMessageOrGeneric } from '../errors/error-text';
 /** Única tabla código → mensaje en español para importaciones (errores HTTP, locales y de fila). */
 export const IMPORT_ERROR_TEXT: Record<string, string> = {
   IMPORT_HAS_INVALID_ROWS: 'El archivo tiene filas con errores y no se importó nada (la importación es atómica). Corrígelas y vuelve a cargarlo, o marca «Omitir las filas con errores».',
-  CONFIRMATION_FAILED: 'No se pudo confirmar la importación y no se importó ninguna fila. Corrige el archivo y vuelve a cargarlo.',
+  IMPORT_CONFIRMATION_FAILED: 'No se pudo confirmar la importación y no se importó ninguna fila. Corrige el archivo y vuelve a cargarlo.',
   IMPORT_POSSIBLE_DUPLICATES_NOT_ACCEPTED: 'Hay filas que podrían estar duplicadas. Confirma que entiendes el riesgo para continuar.',
   IMPORT_FILE_ALREADY_IMPORTED: 'Este mismo archivo ya fue importado antes. No se puede importar de nuevo.',
   IMPORT_FILE_INVALID_TYPE: 'El archivo no es válido. Debe ser un Excel con extensión .xlsx.',
   IMPORT_FILE_TOO_LARGE: 'El archivo supera el tamaño máximo permitido (5 MB).',
   IMPORT_FILE_TEMPLATE_INVALID: 'El archivo no corresponde a la plantilla. Descarga la plantilla actual, diligénciala y vuelve a cargarla.',
   IMPORT_TEMPLATE_INVALID: 'El archivo no corresponde a la plantilla. Descarga la plantilla actual, diligénciala y vuelve a cargarla.',
+  IMPORT_EMPTY_FILE: 'El archivo no tiene filas para importar.',
+  IMPORT_FILE_CORRUPT: 'El archivo está dañado o no es un Excel (.xlsx) válido.',
+  IMPORT_FILE_TOO_LARGE_UNCOMPRESSED: 'El archivo, una vez descomprimido, supera el tamaño máximo permitido.',
+  IMPORT_NO_VALID_ROWS: 'El archivo no tiene filas válidas para importar.',
+  IMPORT_ROW_LIMIT_EXCEEDED: 'El archivo supera el máximo de filas permitido.',
+  IMPORT_TYPE_NOT_FOUND: 'Tipo de importación no reconocido.',
   IMPORT_FILE_EMPTY: 'El archivo no tiene filas para importar.',
   IMPORT_TOO_MANY_ROWS: 'El archivo supera el máximo de filas permitido.',
   IMPORT_BATCH_NOT_FOUND: 'La previsualización ya no existe. Carga el archivo de nuevo.',
@@ -40,7 +46,7 @@ const BY_STATUS: Record<number, string> = {
 export interface ImportErrorInfo {
   code: string;
   message: string;
-  /** Número de fila del archivo al que se refiere el error (p. ej. CONFIRMATION_FAILED), si el servidor lo informa. */
+  /** Número de fila del archivo al que se refiere el error (p. ej. IMPORT_CONFIRMATION_FAILED), si el servidor lo informa. */
   row?: number;
 }
 
@@ -52,6 +58,12 @@ export function toImportError(error: unknown): ImportErrorInfo {
   const known = IMPORT_ERROR_TEXT[code];
   const row = rowOf(body);
 
+  if (code === 'IMPORT_CONFIRMATION_FAILED' && known) {
+    // El servidor indica la fila y el motivo dentro del mensaje: se conserva junto al texto fijo.
+    const detail = typeof body.message === 'string' ? body.message.trim() : '';
+    const message = detail ? `${known} Detalle: ${detail}` : known;
+    return row ? { code, message, row } : { code, message };
+  }
   if (known && code !== 'HTTP_ERROR' && code !== 'UNKNOWN_ERROR') {
     return row ? { code, message: known, row } : { code, message: known };
   }

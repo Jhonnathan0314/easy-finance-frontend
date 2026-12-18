@@ -112,12 +112,12 @@ describe('ImportsStore', () => {
     expect(store.stateOf('expenses').omitInvalidRows).toBeFalse();
   });
 
-  it('CONFIRMATION_FAILED conserva el lote y expone la fila', () => {
+  it('IMPORT_CONFIRMATION_FAILED conserva el lote y expone la fila', () => {
     store.selectFile(1, 'expenses', xlsx());
     store.preview(1, 'expenses').subscribe();
     http.expectOne(`${BASE}/expenses/preview`).flush(batch());
     store.confirm(1, 'expenses').subscribe({ error: () => undefined });
-    http.expectOne(`${BASE}/expenses/batches/9/confirm`).flush({ code: 'CONFIRMATION_FAILED', details: { row: 5 } }, { status: 422, statusText: 'x' });
+    http.expectOne(`${BASE}/expenses/batches/9/confirm`).flush({ code: 'IMPORT_CONFIRMATION_FAILED', details: { row: 5 } }, { status: 422, statusText: 'x' });
     expect(store.stateOf('expenses').batch?.status).toBe('PREVIEW');
     expect(store.stateOf('expenses').error?.row).toBe(5);
   });

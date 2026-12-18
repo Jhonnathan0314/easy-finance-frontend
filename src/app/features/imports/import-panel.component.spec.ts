@@ -223,7 +223,7 @@ describe('ImportPanelComponent', () => {
     setup();
     previewWith();
     byId('confirm')!.click();
-    http.expectOne(`${BASE}/expenses/batches/9/confirm`).flush({ code: 'CONFIRMATION_FAILED', message: 'x', details: { row: 7 } }, { status: 422, statusText: 'x' });
+    http.expectOne(`${BASE}/expenses/batches/9/confirm`).flush({ code: 'IMPORT_CONFIRMATION_FAILED', message: 'x', details: { row: 7 } }, { status: 422, statusText: 'x' });
     fixture.detectChanges();
     expect(byId('import-error')!.textContent).toContain('no se importó ninguna fila');
     expect(byId('import-error-row')!.textContent).toContain('7');
