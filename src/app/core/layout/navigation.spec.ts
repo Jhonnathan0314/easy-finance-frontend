@@ -13,7 +13,7 @@ describe('navigation', () => {
   it('exposes every account-scoped route of the application', () => {
     const exposed = items.filter((entry) => entry.segment).map((entry) => itemSegments(entry).join('/'));
 
-    for (const segment of ['quick-actions', 'dashboard', 'expenses', 'debts', 'receivables', 'liquidity', 'cards', 'funds', 'funds/goals', 'projects', 'alerts', 'assets', 'net-worth', 'financial-flows', 'forecasts', 'budgets', 'income', 'catalogs', 'imports', 'exports', 'audit', 'settings/members']) {
+    for (const segment of ['quick-actions', 'dashboard', 'expenses', 'debts', 'receivables', 'liquidity', 'cards', 'funds', 'projects', 'alerts', 'assets', 'net-worth', 'financial-flows', 'forecasts', 'budgets', 'income', 'catalogs', 'imports', 'exports', 'audit', 'settings/members']) {
       expect(exposed).toContain(segment);
     }
   });
@@ -26,16 +26,14 @@ describe('navigation', () => {
     expect(isItemActive(item('Mis cuentas'), '/app/accounts/1/expenses')).toBeFalse();
   });
 
-  it('keeps Fondos and Metas de ahorro mutually exclusive', () => {
+  it('marks Fondos active for its nested routes', () => {
     expect(isItemActive(item('Fondos'), '/app/accounts/1/funds/availability')).toBeTrue();
     expect(isItemActive(item('Fondos'), '/app/accounts/1/funds/7')).toBeTrue();
-    expect(isItemActive(item('Fondos'), '/app/accounts/1/funds/goals')).toBeFalse();
-    expect(isItemActive(item('Metas de ahorro'), '/app/accounts/1/funds/goals')).toBeTrue();
   });
 
   it('finds the group of the active route', () => {
     expect(activeGroupId('/app/accounts/1/forecasts')).toBe('analisis-avisos');
-    expect(activeGroupId('/app/accounts/1/funds/goals')).toBe('dinero-patrimonio');
+    expect(activeGroupId('/app/accounts/1/funds')).toBe('dinero-patrimonio');
     expect(activeGroupId('/app/profile')).toBeNull();
   });
 });

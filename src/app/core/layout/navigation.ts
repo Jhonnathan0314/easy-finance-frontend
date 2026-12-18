@@ -5,8 +5,6 @@ export interface NavigationItem {
   /** Segmento(s) bajo `/app/accounts/:id`; `null` apunta a la lista de cuentas. */
   segment: string | string[] | null;
   icon: IconName;
-  /** Prefijos de ruta (bajo la cuenta) que pertenecen a otro ítem y no deben activar este. */
-  excludeSegments?: string[][];
 }
 
 export interface NavigationGroup {
@@ -53,8 +51,7 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
     label: 'Dinero y patrimonio',
     items: [
       { label: 'Cuentas financieras', segment: 'liquidity', icon: 'bank' },
-      { label: 'Fondos', segment: 'funds', icon: 'funds', excludeSegments: [['funds', 'goals']] },
-      { label: 'Metas de ahorro', segment: ['funds', 'goals'], icon: 'goal' },
+      { label: 'Fondos', segment: 'funds', icon: 'funds' },
       { label: 'Activos', segment: 'assets', icon: 'assets' },
       { label: 'Patrimonio neto', segment: 'net-worth', icon: 'netWorth' },
       { label: 'Proyectos', segment: 'projects', icon: 'project' }
@@ -86,8 +83,7 @@ export function itemSegments(item: NavigationItem): string[] {
 }
 
 /**
- * ¿La URL pertenece a este ítem? Compara por segmentos completos (no por prefijo de texto) y respeta las exclusiones:
- * "Fondos" no se marca dentro de `funds/goals`, que es "Metas de ahorro".
+ * ¿La URL pertenece a este ítem? Compara por segmentos completos (no por prefijo de texto).
  */
 export function isItemActive(item: NavigationItem, url: string): boolean {
   const path = url.split(/[?#]/)[0].split('/').filter(Boolean);
@@ -106,7 +102,7 @@ export function isItemActive(item: NavigationItem, url: string): boolean {
   const rest = base.slice(1);
   const startsWith = (prefix: string[]) => prefix.every((segment, index) => rest[index] === segment);
 
-  return startsWith(itemSegments(item)) && !(item.excludeSegments ?? []).some(startsWith);
+  return startsWith(itemSegments(item));
 }
 
 export function activeGroupId(url: string): string | null {
