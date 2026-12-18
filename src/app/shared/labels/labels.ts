@@ -10,18 +10,6 @@ export const UNRECOGNIZED_TEXT = 'Valor no reconocido';
 
 export type LabelMap = Readonly<Record<string, string>>;
 
-const GOAL_STATE: LabelMap = { ACTIVE: 'Activa', PAUSED: 'Pausada', ACHIEVED: 'Cumplida', CLOSED: 'Cerrada' };
-const GOAL_PRIORITY: LabelMap = { LOW: 'Baja', MEDIUM: 'Media', HIGH: 'Alta', CRITICAL: 'Crítica' };
-const GOAL_ACHIEVEMENT: LabelMap = {
-  FULFILLED: 'Objetivo alcanzado',
-  ACHIEVED_WITHDRAWN: 'Cumplida y con el dinero retirado',
-  IN_PROGRESS: 'En progreso',
-  NO_TARGET: 'Sin objetivo definido',
-  NOT_STARTED: 'Sin avance'
-};
-const GOAL_CHANGE: LabelMap = { INITIAL: 'Creación', UPDATE: 'Actualización', PAUSE: 'Pausada', RESUME: 'Reanudada', ACHIEVE: 'Marcada como cumplida', CLOSE: 'Cerrada', REOPEN: 'Reabierta', TRANSITION: 'Cambio de estado' };
-const SUGGESTION_STATUS: LabelMap = { ACTIVE: 'Vigente', SUSPENDED: 'Suspendido', SUSPENDIDA: 'Suspendido', NONE: 'Sin aporte sugerido', ACHIEVED: 'Meta cumplida' };
-
 const PROJECT_STATE: LabelMap = { PLANNED: 'Planificado', COMPLETED: 'Completado', CANCELLED: 'Cancelado', DRAFT: 'Borrador', ACTIVE: 'Activo', ON_HOLD: 'En pausa', CLOSED: 'Cerrado', ARCHIVED: 'Archivado' };
 const PROJECT_ROLE: LabelMap = { TARGET: 'Activo objetivo', RELATED: 'Relacionado', IMPROVEMENT: 'Mejora' };
 const PROJECT_SOURCE: LabelMap = { OWN_FUNDS: 'Recursos propios', FUND: 'Fondo', DEBT: 'Deuda' };
@@ -62,11 +50,6 @@ const AUDIT_ACTION: LabelMap = {
 };
 
 export const LABEL_DOMAINS = {
-  goalState: GOAL_STATE,
-  goalPriority: GOAL_PRIORITY,
-  goalAchievement: GOAL_ACHIEVEMENT,
-  goalChange: GOAL_CHANGE,
-  suggestionStatus: SUGGESTION_STATUS,
   projectState: PROJECT_STATE,
   projectRole: PROJECT_ROLE,
   projectSource: PROJECT_SOURCE,

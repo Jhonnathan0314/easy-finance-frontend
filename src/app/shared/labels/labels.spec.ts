@@ -4,22 +4,22 @@ import { enumLabel } from '../ui/enum-labels';
 describe('labels', () => {
   it('translates by domain and never leaks codes', () => {
     expect(labelFor('projectState', 'ON_HOLD')).toBe('En pausa');
-    expect(labelFor('goalPriority', 'CRITICAL')).toBe('Crítica');
+    expect(labelFor('alertSeverity', 'CRITICAL')).toBe('Crítica');
     expect(labelFor('alertState', 'SNOOZED')).toBe('Pospuesta');
     expect(labelFor('scope', 'FAMILY')).toBe('Familiar');
   });
 
   it('separates missing from unrecognised values', () => {
-    expect(labelFor('goalState', null)).toBe('Sin información');
-    expect(labelFor('goalState', undefined)).toBe('Sin información');
-    expect(labelFor('goalState', 'SOMETHING_NEW')).toBe(UNRECOGNIZED_TEXT);
+    expect(labelFor('projectState', null)).toBe('Sin información');
+    expect(labelFor('projectState', undefined)).toBe('Sin información');
+    expect(labelFor('projectState', 'SOMETHING_NEW')).toBe(UNRECOGNIZED_TEXT);
     spyOn(console, 'warn');
-    labelFor('goalState', 'OTHER_NEW');
+    labelFor('projectState', 'OTHER_NEW');
     expect(console.warn).toHaveBeenCalled();
   });
 
   it('keeps free text untouched', () => {
-    expect(labelFor('goalState', 'Texto libre')).toBe('Texto libre');
+    expect(labelFor('projectState', 'Texto libre')).toBe('Texto libre');
   });
 
   it('composes audit event names in Spanish', () => {
