@@ -155,3 +155,8 @@ button:disabled {
 .live:empty {
   display: none;
 }
+
+.atomic-note {
+  border-left: 4px solid var(--color-border);
+  padding-left: 0.75rem;
+}

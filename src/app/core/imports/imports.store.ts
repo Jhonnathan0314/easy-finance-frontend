@@ -66,7 +66,7 @@ export class ImportsStore {
   }
 
   setOmitInvalidRows(type: ImportTypeKey, value: boolean): void {
-    this.patch(type, { omitInvalidRows: value });
+    this.patch(type, { omitInvalidRows: value && (this.stateOf(type).batch?.invalidRows ?? 0) > 0 });
   }
 
   downloadTemplate(accountId: number, type: ImportTypeKey): Observable<Blob> {
@@ -110,12 +110,14 @@ export class ImportsStore {
     if (!batch || batch.status !== 'PREVIEW') {
       return this.failLocal(type, 'IMPORT_NOT_CONFIRMABLE');
     }
+    // Omitir filas exige autorización explícita: solo se envía true con la casilla marcada y filas inválidas en el lote.
+    const omitInvalidRows = state.omitInvalidRows === true && batch.invalidRows > 0;
     this.patch(type, { confirming: true, error: null });
 
     return this.api
       .confirm(accountId, importTypeConfig(type), batch.batchId, {
         acceptPossibleDuplicates: state.acceptPossibleDuplicates,
-        omitInvalidRows: state.omitInvalidRows
+        omitInvalidRows
       })
       .pipe(
         tap((confirmed) => this.patch(type, { batch: confirmed })),

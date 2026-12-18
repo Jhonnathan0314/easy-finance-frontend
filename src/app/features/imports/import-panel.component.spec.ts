@@ -179,6 +179,58 @@ describe('ImportPanelComponent', () => {
     expect(byId<HTMLButtonElement>('confirm')!.disabled).toBeFalse();
   });
 
+  const bad3 = () => row(3, { valid: false, errors: [{ column: 'Monto', code: 'X', message: 'Monto inválido' }] });
+  const withInvalid = () => batch({ totalRows: 3, validRows: 2, invalidRows: 1, rows: [row(2), bad3(), row(4)] });
+
+  it('explica la importación atómica y deja la casilla desmarcada con etiquetas claras', () => {
+    setup();
+    previewWith(withInvalid());
+    expect(byId('atomic-note')!.textContent).toContain('Por defecto la importación es atómica: se importa todo o nada');
+    const box = byId<HTMLInputElement>('omit-invalid')!;
+    expect(box.checked).toBeFalse();
+    expect(box.parentElement!.textContent).toContain('1 filas con errores se omitirán y NO se importarán');
+    expect(byId('confirm')!.textContent!.trim()).toBe('Importar 2 filas');
+    check('omit-invalid');
+    expect(byId('confirm')!.textContent!.trim()).toBe('Importar 2 filas y omitir 1 con errores');
+  });
+
+  it('sin la casilla nunca se envía omitInvalidRows=true y se reinicia al cargar otro archivo', () => {
+    setup();
+    previewWith(withInvalid());
+    check('omit-invalid');
+    byId('reset')!.click();
+    fixture.detectChanges();
+    previewWith(withInvalid());
+    expect(byId<HTMLInputElement>('omit-invalid')!.checked).toBeFalse();
+    expect(byId<HTMLButtonElement>('confirm')!.disabled).toBeTrue();
+    expect(TestBed.inject(ImportsStore).stateOf('expenses').omitInvalidRows).toBeFalse();
+  });
+
+  it('resultado con omitidas: avisa que NO se importaron y cómo corregirlas', () => {
+    setup();
+    previewWith(withInvalid());
+    check('omit-invalid');
+    byId('confirm')!.click();
+    http.expectOne(`${BASE}/expenses/batches/9/confirm`).flush(batch({ status: 'CONFIRMED', result: { imported: 1, omitted: 1, rejected: 1 } }));
+    fixture.detectChanges();
+    expect(byId('result-omitted-notice')!.textContent).toContain('NO se importaron');
+    expect(byId('result-omitted-notice')!.textContent).toContain('vuelve a cargarlo');
+    expect(byId('result-rejected-notice')!.textContent).toContain('revalidarlas');
+    expect(el().textContent).toContain('Omitidas por error');
+  });
+
+  it('error atómico del confirm: no es éxito parcial y conserva la previsualización', () => {
+    setup();
+    previewWith();
+    byId('confirm')!.click();
+    http.expectOne(`${BASE}/expenses/batches/9/confirm`).flush({ code: 'CONFIRMATION_FAILED', message: 'x', details: { row: 7 } }, { status: 422, statusText: 'x' });
+    fixture.detectChanges();
+    expect(byId('import-error')!.textContent).toContain('no se importó ninguna fila');
+    expect(byId('import-error-row')!.textContent).toContain('7');
+    expect(byId('result')).toBeNull();
+    expect(el().querySelector('ef-import-preview')).not.toBeNull();
+  });
+
   it('«Cargar otro archivo» limpia el estado del tipo', () => {
     setup();
     previewWith();

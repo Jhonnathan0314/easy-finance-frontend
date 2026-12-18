@@ -95,6 +95,33 @@ describe('ImportsStore', () => {
     expect(store.stateOf('expenses').error).toEqual({ code: 'IMPORT_FILE_ALREADY_IMPORTED', message: IMPORT_ERROR_TEXT['IMPORT_FILE_ALREADY_IMPORTED'] });
   });
 
+  it('no envía omitInvalidRows=true sin casilla marcada ni sin filas inválidas', () => {
+    const file = xlsx();
+    store.selectFile(1, 'expenses', file);
+    store.preview(1, 'expenses').subscribe();
+    http.expectOne(`${BASE}/expenses/preview`).flush(batch({ invalidRows: 1, validRows: 1, totalRows: 2 }));
+    store.confirm(1, 'expenses').subscribe({ error: () => undefined });
+    expect(http.expectOne(`${BASE}/expenses/batches/9/confirm`).request.body.omitInvalidRows).toBeFalse();
+  });
+
+  it('la casilla se ignora si el lote no tiene filas inválidas', () => {
+    store.selectFile(1, 'expenses', xlsx());
+    store.preview(1, 'expenses').subscribe();
+    http.expectOne(`${BASE}/expenses/preview`).flush(batch());
+    store.setOmitInvalidRows('expenses', true);
+    expect(store.stateOf('expenses').omitInvalidRows).toBeFalse();
+  });
+
+  it('CONFIRMATION_FAILED conserva el lote y expone la fila', () => {
+    store.selectFile(1, 'expenses', xlsx());
+    store.preview(1, 'expenses').subscribe();
+    http.expectOne(`${BASE}/expenses/preview`).flush(batch());
+    store.confirm(1, 'expenses').subscribe({ error: () => undefined });
+    http.expectOne(`${BASE}/expenses/batches/9/confirm`).flush({ code: 'CONFIRMATION_FAILED', details: { row: 5 } }, { status: 422, statusText: 'x' });
+    expect(store.stateOf('expenses').batch?.status).toBe('PREVIEW');
+    expect(store.stateOf('expenses').error?.row).toBe(5);
+  });
+
   it('rechaza confirmar sin lote vigente', (done) => {
     store.confirm(1, 'debts').subscribe({
       error: (error) => {

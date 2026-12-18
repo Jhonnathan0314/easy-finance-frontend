@@ -102,8 +102,17 @@ export const IMPORT_STEPS = [
 
     @if (state().error; as error) {
       <div class="panel error-panel" role="alert" data-testid="import-error">
-        <strong>No se pudo completar</strong>
-        <span>{{ error.message }}</span>
+        @if (state().batch) {
+          <strong>La importación no se realizó: no se importó ninguna fila</strong>
+          <span>{{ error.message }}</span>
+          @if (error.row) {
+            <span data-testid="import-error-row">Fila con problema: {{ error.row }}.</span>
+          }
+          <span class="muted">Tu previsualización sigue aquí. Corrige el archivo y cárgalo de nuevo, o ajusta las opciones y reintenta.</span>
+        } @else {
+          <strong>No se pudo completar</strong>
+          <span>{{ error.message }}</span>
+        }
       </div>
     }
 
@@ -113,16 +122,34 @@ export const IMPORT_STEPS = [
           <h3 id="result-title" #resultHeading tabindex="-1">Resultado de la importación</h3>
           <dl class="result-grid" aria-live="polite">
             <div><dt>Importadas</dt><dd data-testid="result-imported">{{ result.imported }}</dd></div>
-            <div><dt>Omitidas</dt><dd data-testid="result-omitted">{{ result.omitted }}</dd></div>
-            <div><dt>Rechazadas</dt><dd data-testid="result-rejected">{{ result.rejected }}</dd></div>
+            <div><dt>Omitidas por error</dt><dd data-testid="result-omitted">{{ result.omitted }}</dd></div>
+            <div><dt>Rechazadas al revalidar</dt><dd data-testid="result-rejected">{{ result.rejected }}</dd></div>
           </dl>
           <p>Archivo {{ batch.fileName }}: se importaron {{ result.imported }} {{ config().createsLabel }}.</p>
+          @if (result.omitted > 0) {
+            <p class="warning-panel inline" role="alert" data-testid="result-omitted-notice">
+              {{ result.omitted }} filas con errores se omitieron por decisión tuya y NO se importaron. Para incluirlas, corrígelas en el archivo
+              y vuelve a cargarlo con «Cargar otro archivo».
+            </p>
+          }
+          @if (result.rejected > 0) {
+            <p class="warning-panel inline" role="alert" data-testid="result-rejected-notice">
+              {{ result.rejected }} filas dejaron de ser válidas al revalidarlas al confirmar y NO se importaron. Revisa el archivo y vuelve a cargarlo.
+            </p>
+          }
+          <div class="actions">
+            <button type="button" data-testid="reset-result" (click)="reset(fileInput)">Cargar otro archivo</button>
+          </div>
         </section>
       } @else {
         <ef-import-preview [batch]="batch" [config]="config()" />
 
         <section class="panel step-panel confirm" aria-labelledby="confirm-title">
           <h3 id="confirm-title">Confirma la importación</h3>
+          <p class="atomic-note" data-testid="atomic-note">
+            <strong>Por defecto la importación es atómica: se importa todo o nada.</strong>
+            Si hay filas con errores y no eliges omitirlas, no se importa ninguna fila.
+          </p>
 
           @if (batch.alreadyImported; as already) {
             <div class="warning-panel inline" role="alert" data-testid="already-imported">
@@ -134,7 +161,7 @@ export const IMPORT_STEPS = [
           @if (batch.invalidRows > 0) {
             <label class="check">
               <input type="checkbox" data-testid="omit-invalid" [checked]="state().omitInvalidRows" (change)="setOmitInvalid($event)" [disabled]="state().confirming" />
-              Omitir las filas con errores
+              <span>Omitir las filas con errores: {{ batch.invalidRows }} filas con errores se omitirán y NO se importarán; solo se importarán las {{ batch.validRows }} válidas.</span>
             </label>
           }
           @if (batch.possibleDuplicateRows > 0) {
@@ -151,7 +178,7 @@ export const IMPORT_STEPS = [
 
           <div class="actions">
             <button class="button btn-success" type="button" data-testid="confirm" (click)="confirm()" [disabled]="!canConfirm()">
-              {{ state().confirming ? 'Importando...' : 'Confirmar importación' }}
+              {{ state().confirming ? 'Importando...' : confirmLabel() }}
             </button>
           </div>
         </section>
@@ -233,12 +260,21 @@ export class ImportPanelComponent {
     const omitted = s.omitInvalidRows ? batch.invalidRows : 0;
     let text = `Se importarán ${batch.validRows} de ${batch.totalRows} filas.`;
     if (omitted > 0) {
-      text += ` Se omitirán ${omitted} filas con errores.`;
+      text += ` Se omitirán ${omitted} filas con errores y no se importarán.`;
     }
     if (batch.possibleDuplicateRows > 0 && s.acceptPossibleDuplicates) {
       text += ` Incluye ${batch.possibleDuplicateRows} filas que podrían estar duplicadas.`;
     }
     return text;
+  });
+
+  readonly confirmLabel = computed(() => {
+    const batch = this.state().batch;
+    if (!batch) {
+      return 'Confirmar importación';
+    }
+    const text = `Importar ${batch.validRows} filas`;
+    return batch.invalidRows > 0 && this.state().omitInvalidRows ? `${text} y omitir ${batch.invalidRows} con errores` : text;
   });
 
   readonly helpText = computed(() => {

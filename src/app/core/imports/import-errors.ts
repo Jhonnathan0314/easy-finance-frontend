@@ -2,7 +2,8 @@ import { serverMessageOrGeneric } from '../errors/error-text';
 
 /** Única tabla código → mensaje en español para importaciones (errores HTTP, locales y de fila). */
 export const IMPORT_ERROR_TEXT: Record<string, string> = {
-  IMPORT_HAS_INVALID_ROWS: 'El archivo tiene filas con errores. Corrígelas y vuelve a cargarlo, o marca «Omitir las filas con errores».',
+  IMPORT_HAS_INVALID_ROWS: 'El archivo tiene filas con errores y no se importó nada (la importación es atómica). Corrígelas y vuelve a cargarlo, o marca «Omitir las filas con errores».',
+  CONFIRMATION_FAILED: 'No se pudo confirmar la importación y no se importó ninguna fila. Corrige el archivo y vuelve a cargarlo.',
   IMPORT_POSSIBLE_DUPLICATES_NOT_ACCEPTED: 'Hay filas que podrían estar duplicadas. Confirma que entiendes el riesgo para continuar.',
   IMPORT_FILE_ALREADY_IMPORTED: 'Este mismo archivo ya fue importado antes. No se puede importar de nuevo.',
   IMPORT_FILE_INVALID_TYPE: 'El archivo no es válido. Debe ser un Excel con extensión .xlsx.',
@@ -39,6 +40,8 @@ const BY_STATUS: Record<number, string> = {
 export interface ImportErrorInfo {
   code: string;
   message: string;
+  /** Número de fila del archivo al que se refiere el error (p. ej. CONFIRMATION_FAILED), si el servidor lo informa. */
+  row?: number;
 }
 
 /** Traduce un error HTTP/local a `{code, message}` en español. */
@@ -47,9 +50,10 @@ export function toImportError(error: unknown): ImportErrorInfo {
   const body = (http.error && typeof http.error === 'object' ? http.error : http) as { code?: unknown; message?: unknown };
   const code = typeof body.code === 'string' ? body.code : 'UNKNOWN_ERROR';
   const known = IMPORT_ERROR_TEXT[code];
+  const row = rowOf(body);
 
   if (known && code !== 'HTTP_ERROR' && code !== 'UNKNOWN_ERROR') {
-    return { code, message: known };
+    return row ? { code, message: known, row } : { code, message: known };
   }
   const byStatus = http.status !== undefined ? BY_STATUS[http.status] : undefined;
   if (byStatus) {
@@ -57,6 +61,12 @@ export function toImportError(error: unknown): ImportErrorInfo {
   }
   const fallback = IMPORT_ERROR_TEXT['UNKNOWN_ERROR'];
   return { code, message: known ?? serverMessageOrGeneric(code, typeof body.message === 'string' ? body.message : '', fallback) };
+}
+
+function rowOf(body: { code?: unknown; message?: unknown }): number | undefined {
+  const source = body as { row?: unknown; rowNumber?: unknown; details?: { row?: unknown; rowNumber?: unknown } | null };
+  const value = source.row ?? source.rowNumber ?? source.details?.row ?? source.details?.rowNumber;
+  return typeof value === 'number' && value > 0 ? value : undefined;
 }
 
 /** Motivo de un error o advertencia de fila: tabla primero, luego el mensaje del servidor si está en español. */
