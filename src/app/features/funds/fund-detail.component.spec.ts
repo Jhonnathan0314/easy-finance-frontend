@@ -75,6 +75,9 @@ describe('FundDetailComponent (EF-10)', () => {
     expect(q('movement-row-10')?.textContent).toContain('Aporte');
     expect(q('movement-row-11')?.textContent).toContain('Anulado');
     expect(q('movement-row-11')?.textContent).toContain('Motivo: Error');
+    expect(q('fund-history')).withContext('el historial no es permanente: solo en su opción').toBeNull();
+    click('tab-history');
+    expect(q('fund-movements')).toBeNull();
     expect(q('history-row-1')?.textContent).toContain('Renovación');
     expect(q('history-row-1')?.textContent).toMatch(/250\.000/);
   });
@@ -310,5 +313,85 @@ describe('FundDetailComponent (EF-10)', () => {
     fixture.detectChanges();
     expect(q('fund-error')?.textContent).toContain('no existe o no tienes acceso');
     expect(q('fund-balance')).toBeNull();
+  });
+  describe('selector de opciones (simplificación visual)', () => {
+    const tabLabels = () => Array.from(fixture.nativeElement.querySelectorAll('[role="tab"]')).map((t) => (t as HTMLElement).textContent!.trim());
+    const selected = () => Array.from(fixture.nativeElement.querySelectorAll('[role="tab"][aria-selected="true"]')).map((t) => (t as HTMLElement).textContent!.trim());
+
+    it('muestra las opciones en el orden pedido y selecciona Movimientos por defecto', () => {
+      setup();
+      expect(tabLabels()).toEqual(['Movimientos', 'Aportar', 'Retirar', 'Utilizar', 'Declarar saldo inicial', 'Historial de objetivos', 'Editar', 'Archivar', 'Cerrar', 'Renovar']);
+      expect(selected()).toEqual(['Movimientos']);
+      expect(q('fund-movements')).not.toBeNull();
+      expect(q('movement-form')).toBeNull();
+      expect(q('fund-history')).toBeNull();
+    });
+
+    it('Reabrir ocupa la posición de Cerrar', () => {
+      setup(fund({ state: 'CLOSED' }));
+      expect(tabLabels()).toEqual(['Movimientos', 'Historial de objetivos', 'Editar', 'Archivar', 'Reabrir', 'Renovar']);
+    });
+
+    it('muestra solo el contenido de la opción activa y no ejecuta nada al seleccionarla', () => {
+      const ctx = setup();
+      click('action-contribute');
+      expect(selected()).toEqual(['Aportar']);
+      expect(q('movement-form')).not.toBeNull();
+      expect(q('fund-movements')).toBeNull();
+      click('action-edit');
+      expect(selected()).toEqual(['Editar']);
+      expect(q('movement-form')).toBeNull();
+      expect(q('fund-movements')).toBeNull();
+      click('action-close');
+      expect(q('state-box')).not.toBeNull();
+      expect(ctx.api.changeState).not.toHaveBeenCalled();
+      click('action-renew');
+      expect(q('state-box')).toBeNull();
+      expect(q('renew-form')).not.toBeNull();
+      expect(document.querySelectorAll('[data-testid="movement-form"], [data-testid="renew-form"]').length).toBe(1);
+    });
+
+    it('cancelar un formulario o volver de una confirmación regresa a Movimientos', () => {
+      setup();
+      click('action-withdraw');
+      (q('movement-form')!.querySelector('button[type="button"]') as HTMLButtonElement | null)?.click();
+      fixture.componentInstance.closeMovement();
+      fixture.detectChanges();
+      expect(selected()).toEqual(['Movimientos']);
+      click('action-close');
+      (fixture.nativeElement.querySelector('[data-testid="state-box"] button.secondary') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(selected()).toEqual(['Movimientos']);
+      expect(q('state-box')).toBeNull();
+    });
+
+    it('tras registrar un movimiento regresa a Movimientos con el saldo actualizado', () => {
+      setup();
+      click('action-contribute');
+      fixture.componentInstance.onMovement(fund({ balance: 999_000 }));
+      fixture.detectChanges();
+      expect(selected()).toEqual(['Movimientos']);
+      expect(q('movement-form')).toBeNull();
+      expect(q('fund-balance')?.textContent).toMatch(/999\.000/);
+      expect(q('fund-message')?.textContent).toContain('Movimiento registrado');
+    });
+
+    it('las tarjetas de aporte sugerido y cuenta donde se guarda viven en la fila superior de cifras', () => {
+      setup(fund({ heldFinancialAccountId: 11, held: { financialAccountId: 11, name: 'Ahorros', ownerParticipantId: 7 } as never }));
+      const figures = q('fund-figures')!;
+      expect(figures.contains(q('fund-suggestion'))).toBeTrue();
+      expect(figures.contains(q('fund-held'))).toBeTrue();
+    });
+
+    it('con flechas y Fin se recorren las opciones', () => {
+      setup();
+      const list = fixture.nativeElement.querySelector('[role="tablist"]') as HTMLElement;
+      const first = list.querySelector('[role="tab"]') as HTMLButtonElement;
+      first.focus();
+      list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      expect((document.activeElement as HTMLElement).textContent!.trim()).toBe('Aportar');
+      list.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+      expect((document.activeElement as HTMLElement).textContent!.trim()).toBe('Renovar');
+    });
   });
 });
