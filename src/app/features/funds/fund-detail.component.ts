@@ -4,7 +4,7 @@ import { take } from 'rxjs';
 
 import { FundsApiService } from '../../core/funds/funds-api.service';
 import { fundErrorDetails, fundErrorMessage, fundWarningText, isCloseRequiresConfirmation } from '../../core/funds/funds-errors';
-import { FundMovementType, FundMovementView, FundTargetHistoryView, FundView } from '../../core/funds/funds.models';
+import { FundMovementView, FundTargetHistoryView, FundView } from '../../core/funds/funds.models';
 import { FundsStore } from '../../core/funds/funds.store';
 import { CYCLE_TRANSITION_NOTE, VIRTUAL_NOTICE, allowedMovementTypes, canManageFund, copText, coverageText, cycleNote, heldAccountForeign, kindLabel, movementTypeLabel, scopeLabel, stateBadgeClass, stateLabel, suggestionText, targetDateText, targetText } from '../../core/funds/funds.utils';
 import { FUNDING_MODE_LABELS, HISTORY_CHANGE_LABELS } from '../../shared/labels/domains/funds.labels';
@@ -21,9 +21,7 @@ import { labelFor } from '../../shared/labels/labels';
 import { DateEsPipe } from '../../shared/format/format.pipes';
 
 type StateAction = 'close' | 'reopen' | 'archive';
-type Tab = 'movements' | 'contribute' | 'withdraw' | 'utilize' | 'opening' | 'history' | 'edit' | 'archive' | 'close' | 'renew';
-const TAB_MOVEMENT_TYPE: Partial<Record<Tab, FundMovementType>> = { contribute: 'CONTRIBUTION', withdraw: 'WITHDRAWAL', utilize: 'UTILIZATION', opening: 'OPENING_BALANCE' };
-const MOVEMENT_TYPE_TAB: Record<string, Tab> = { CONTRIBUTION: 'contribute', WITHDRAWAL: 'withdraw', UTILIZATION: 'utilize', OPENING_BALANCE: 'opening' };
+type Tab = 'movements' | 'register' | 'history' | 'edit' | 'archive' | 'close' | 'renew';
 
 const STATE_ACTION_TEXT: Record<StateAction, { title: string; help: string; button: string }> = {
   close: { title: 'Cerrar fondo', help: 'Conserva los movimientos y el saldo, pero el fondo deja de reservar dinero. Puedes reabrirlo o renovarlo.', button: 'Cerrar fondo' },
@@ -117,12 +115,7 @@ const STATE_ACTION_TEXT: Record<StateAction, { title: string; help: string; butt
         @if (heldBlocked()) { <p class="notice" role="note" data-testid="held-blocked">La cuenta financiera de este fondo no es tuya: no puedes registrar movimientos en él.</p> }
         <div class="tabs" role="tablist" aria-label="Operaciones del fondo" data-testid="fund-actions" (keydown)="onTabKey($event)">
           <button type="button" role="tab" class="tab" id="ft-movements" data-testid="tab-movements" [class.active]="tab() === 'movements'" [attr.aria-selected]="tab() === 'movements'" [attr.tabindex]="tab() === 'movements' ? 0 : -1" (click)="select('movements')">Movimientos</button>
-          @if (!heldBlocked()) {
-            @if (types().includes('CONTRIBUTION')) { <button type="button" role="tab" class="tab" id="ft-contribute" data-testid="action-contribute" [class.active]="tab() === 'contribute'" [attr.aria-selected]="tab() === 'contribute'" [attr.tabindex]="tab() === 'contribute' ? 0 : -1" (click)="select('contribute')">Aportar</button> }
-            @if (types().includes('WITHDRAWAL')) { <button type="button" role="tab" class="tab" id="ft-withdraw" data-testid="action-withdraw" [class.active]="tab() === 'withdraw'" [attr.aria-selected]="tab() === 'withdraw'" [attr.tabindex]="tab() === 'withdraw' ? 0 : -1" (click)="select('withdraw')">Retirar</button> }
-            @if (types().includes('UTILIZATION')) { <button type="button" role="tab" class="tab" id="ft-utilize" data-testid="action-utilize" [class.active]="tab() === 'utilize'" [attr.aria-selected]="tab() === 'utilize'" [attr.tabindex]="tab() === 'utilize' ? 0 : -1" (click)="select('utilize')">Utilizar</button> }
-            @if (types().includes('OPENING_BALANCE')) { <button type="button" role="tab" class="tab" id="ft-opening" data-testid="action-opening" [class.active]="tab() === 'opening'" [attr.aria-selected]="tab() === 'opening'" [attr.tabindex]="tab() === 'opening' ? 0 : -1" (click)="select('opening')">Declarar saldo inicial</button> }
-          }
+          @if (canRegister()) { <button type="button" role="tab" class="tab" id="ft-register" data-testid="tab-register" [class.active]="tab() === 'register'" [attr.aria-selected]="tab() === 'register'" [attr.tabindex]="tab() === 'register' ? 0 : -1" (click)="select('register')">Registrar movimiento</button> }
           <button type="button" role="tab" class="tab" id="ft-history" data-testid="tab-history" [class.active]="tab() === 'history'" [attr.aria-selected]="tab() === 'history'" [attr.tabindex]="tab() === 'history' ? 0 : -1" (click)="select('history')">Historial de objetivos</button>
           @if (canManage()) {
             @if (f.state !== 'ARCHIVED') { <button type="button" role="tab" class="tab" id="ft-edit" data-testid="action-edit" [class.active]="tab() === 'edit'" [attr.aria-selected]="tab() === 'edit'" [attr.tabindex]="tab() === 'edit' ? 0 : -1" (click)="select('edit')">Editar</button> }
@@ -159,8 +152,8 @@ const STATE_ACTION_TEXT: Record<StateAction, { title: string; help: string; butt
           <ef-fund-form [fund]="f" (saved)="onSaved($event)" (conflict)="onConflict()" (cancelled)="select('movements')" />
         } @else if (tab() === 'renew') {
           <ef-fund-renew-form [fund]="f" (renewed)="onRenewed($event.fund)" (cancelled)="select('movements')" />
-        } @else if (movementType$(); as movementKind) {
-          <ef-fund-movement-form [fund]="f" [presetType]="movementKind" [replacing]="replacing()" (done)="onMovement($event.fund)" (cancelled)="closeMovement()" />
+        } @else if (tab() === 'register') {
+          <ef-fund-movement-form [fund]="f" [presetType]="replacing()?.movementType ?? null" [replacing]="replacing()" (done)="onMovement($event.fund)" (cancelled)="closeMovement()" />
         }
 
         @if (tab() === 'movements') {
@@ -264,7 +257,6 @@ export class FundDetailComponent {
   readonly historyError = signal<string | null>(null);
   /** Opción seleccionada del detalle: por defecto Movimientos; solo se muestra el contenido de la activa. */
   readonly tab = signal<Tab>('movements');
-  protected readonly movementType$ = computed(() => TAB_MOVEMENT_TYPE[this.tab()] ?? null);
   readonly replacing = signal<FundMovementView | null>(null);
   readonly stateAction = signal<StateAction | null>(null);
   readonly stateReason = signal('');
@@ -308,6 +300,9 @@ export class FundDetailComponent {
 
     return !!f && heldAccountForeign(this.store.actor(), f, (id) => this.store.financialAccountOwner(id));
   });
+
+  /** «Registrar movimiento» solo existe si el usuario puede registrar al menos un tipo (permisos, estado y cuenta retenida). */
+  protected readonly canRegister = computed(() => !this.heldBlocked() && this.types().length > 0);
 
   constructor() {
     effect(() => {
@@ -398,7 +393,7 @@ export class FundDetailComponent {
     this.message.set(null);
     this.actionError.set(null);
     this.cancelling.set(null);
-    if (!(tab in TAB_MOVEMENT_TYPE) || this.tab() !== tab) {
+    if (tab !== 'register' || this.tab() !== 'register') {
       this.replacing.set(null);
     }
     if (tab === 'close') {
@@ -432,7 +427,7 @@ export class FundDetailComponent {
     this.actionError.set(null);
     this.stateAction.set(null);
     this.replacing.set(movement);
-    this.tab.set(MOVEMENT_TYPE_TAB[movement.movementType] ?? 'contribute');
+    this.tab.set('register');
   }
 
   closeMovement(): void {

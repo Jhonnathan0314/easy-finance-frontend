@@ -84,7 +84,7 @@ describe('FundDetailComponent (EF-10)', () => {
 
   it('ADMIN sees every operation; closing calls the API and updates the state', () => {
     const { api } = setup();
-    for (const id of ['action-edit', 'action-renew', 'action-close', 'action-archive', 'action-contribute', 'action-withdraw', 'action-utilize', 'action-opening']) {
+    for (const id of ['action-edit', 'action-renew', 'action-close', 'action-archive', 'tab-register']) {
       expect(q(id)).withContext(id).not.toBeNull();
     }
     api.changeState.and.returnValue(of(fund({ state: 'CLOSED' })));
@@ -96,7 +96,7 @@ describe('FundDetailComponent (EF-10)', () => {
     expect(api.changeState).toHaveBeenCalledWith(1, 1, 'close', 'Meta cumplida', true);
     expect(q('fund-state')?.textContent).toContain('Cerrado');
     expect(q('action-reopen')).not.toBeNull();
-    expect(q('action-contribute')).toBeNull();
+    expect(q('tab-register')).toBeNull();
     expect(q('inactive-note')?.textContent).toContain('reábrelo');
   });
 
@@ -218,8 +218,8 @@ describe('FundDetailComponent (EF-10)', () => {
 
   it('MEMBER in a FAMILY fund can only contribute: no edit, renew, close, withdraw, utilize or opening', () => {
     setup(fund({ scope: 'FAMILY' }), { role: 'ACCOUNT_MEMBER' });
-    expect(q('action-contribute')).not.toBeNull();
-    for (const id of ['action-edit', 'action-renew', 'action-close', 'action-archive', 'action-withdraw', 'action-utilize', 'action-opening', 'movement-cancel-10', 'movement-replace-10']) {
+    expect(q('tab-register')).not.toBeNull();
+    for (const id of ['action-edit', 'action-renew', 'action-close', 'action-archive', 'movement-cancel-10', 'movement-replace-10']) {
       expect(q(id)).withContext(id).toBeNull();
     }
     expect(q('member-note')).not.toBeNull();
@@ -227,7 +227,7 @@ describe('FundDetailComponent (EF-10)', () => {
 
   it('MEMBER operates its own INDIVIDUAL fund completely', () => {
     setup(fund({ scope: 'INDIVIDUAL', ownerParticipantId: 9 }), { role: 'ACCOUNT_MEMBER' });
-    for (const id of ['action-edit', 'action-renew', 'action-close', 'action-withdraw', 'action-utilize', 'movement-cancel-10']) {
+    for (const id of ['action-edit', 'action-renew', 'action-close', 'tab-register', 'movement-cancel-10']) {
       expect(q(id)).withContext(id).not.toBeNull();
     }
   });
@@ -235,13 +235,13 @@ describe('FundDetailComponent (EF-10)', () => {
   it('MEMBER with a held account of someone else cannot register movements', () => {
     setup(fund({ scope: 'FAMILY', heldFinancialAccountId: 11, held: { financialAccountId: 11, ownerParticipantId: 7 } }), { role: 'ACCOUNT_MEMBER' });
     expect(q('held-blocked')).not.toBeNull();
-    expect(q('action-contribute')).toBeNull();
+    expect(q('tab-register')).toBeNull();
   });
 
   it('archived account is read-only', () => {
     setup(fund(), { archived: true });
     expect(q('archived-note')).not.toBeNull();
-    for (const id of ['action-edit', 'action-renew', 'action-close', 'action-contribute', 'movement-cancel-10']) {
+    for (const id of ['action-edit', 'action-renew', 'action-close', 'tab-register', 'movement-cancel-10']) {
       expect(q(id)).withContext(id).toBeNull();
     }
   });
@@ -320,7 +320,7 @@ describe('FundDetailComponent (EF-10)', () => {
 
     it('muestra las opciones en el orden pedido y selecciona Movimientos por defecto', () => {
       setup();
-      expect(tabLabels()).toEqual(['Movimientos', 'Aportar', 'Retirar', 'Utilizar', 'Declarar saldo inicial', 'Historial de objetivos', 'Editar', 'Archivar', 'Cerrar', 'Renovar']);
+      expect(tabLabels()).toEqual(['Movimientos', 'Registrar movimiento', 'Historial de objetivos', 'Editar', 'Archivar', 'Cerrar', 'Renovar']);
       expect(selected()).toEqual(['Movimientos']);
       expect(q('fund-movements')).not.toBeNull();
       expect(q('movement-form')).toBeNull();
@@ -334,8 +334,8 @@ describe('FundDetailComponent (EF-10)', () => {
 
     it('muestra solo el contenido de la opción activa y no ejecuta nada al seleccionarla', () => {
       const ctx = setup();
-      click('action-contribute');
-      expect(selected()).toEqual(['Aportar']);
+      click('tab-register');
+      expect(selected()).toEqual(['Registrar movimiento']);
       expect(q('movement-form')).not.toBeNull();
       expect(q('fund-movements')).toBeNull();
       click('action-edit');
@@ -353,7 +353,7 @@ describe('FundDetailComponent (EF-10)', () => {
 
     it('cancelar un formulario o volver de una confirmación regresa a Movimientos', () => {
       setup();
-      click('action-withdraw');
+      click('tab-register');
       (q('movement-form')!.querySelector('button[type="button"]') as HTMLButtonElement | null)?.click();
       fixture.componentInstance.closeMovement();
       fixture.detectChanges();
@@ -367,7 +367,7 @@ describe('FundDetailComponent (EF-10)', () => {
 
     it('tras registrar un movimiento regresa a Movimientos con el saldo actualizado', () => {
       setup();
-      click('action-contribute');
+      click('tab-register');
       fixture.componentInstance.onMovement(fund({ balance: 999_000 }));
       fixture.detectChanges();
       expect(selected()).toEqual(['Movimientos']);
@@ -383,13 +383,35 @@ describe('FundDetailComponent (EF-10)', () => {
       expect(figures.contains(q('fund-held'))).toBeTrue();
     });
 
+    it('Registrar movimiento ofrece en su selector solo los tipos permitidos y se oculta si no hay ninguno', () => {
+      setup();
+      click('tab-register');
+      const options = () => Array.from(q('movement-type')!.querySelectorAll('option')).map((o) => (o as HTMLOptionElement).value);
+      expect(options()).toEqual(['CONTRIBUTION', 'WITHDRAWAL', 'UTILIZATION', 'OPENING_BALANCE']);
+      TestBed.resetTestingModule();
+      setup(fund({ scope: 'FAMILY' }), { role: 'ACCOUNT_MEMBER' });
+      click('tab-register');
+      expect(options()).toEqual(['CONTRIBUTION']);
+      TestBed.resetTestingModule();
+      setup(fund({ state: 'ARCHIVED' }));
+      expect(q('tab-register')).toBeNull();
+    });
+
+    it('Reemplazar abre Registrar movimiento con el tipo del movimiento original', () => {
+      setup();
+      click('movement-replace-10');
+      expect(selected()).toEqual(['Registrar movimiento']);
+      expect((q('movement-type') as HTMLSelectElement).value).toBe('CONTRIBUTION');
+      expect(q('fund-movements')).toBeNull();
+    });
+
     it('con flechas y Fin se recorren las opciones', () => {
       setup();
       const list = fixture.nativeElement.querySelector('[role="tablist"]') as HTMLElement;
       const first = list.querySelector('[role="tab"]') as HTMLButtonElement;
       first.focus();
       list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-      expect((document.activeElement as HTMLElement).textContent!.trim()).toBe('Aportar');
+      expect((document.activeElement as HTMLElement).textContent!.trim()).toBe('Registrar movimiento');
       list.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
       expect((document.activeElement as HTMLElement).textContent!.trim()).toBe('Renovar');
     });
