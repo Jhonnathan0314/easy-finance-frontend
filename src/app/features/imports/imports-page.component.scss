@@ -1,124 +1,18 @@
-.page-header,
-.summary-heading,
-.rows-heading,
-.confirm-row,
-.actions,
-.selected-file,
-.tabs,
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .mode-tabs {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.page-header,
-.summary-heading,
-.rows-heading {
-  justify-content: space-between;
-}
-
-.warning-panel {
-  border-color: var(--color-warning-border);
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
-}
-
-.success-panel {
-  border-color: var(--color-success-border);
-  background: var(--color-success-bg);
-  color: var(--color-success-text);
-}
-
-.error-panel {
-  display: grid;
-  gap: 0.25rem;
-  border-color: var(--color-error-border);
-  background: var(--color-error-bg);
-  color: var(--color-error-text);
-}
-
-.instructions {
-  display: grid;
-  gap: 1rem;
-}
-
-.template-download {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  border: 1px solid var(--color-info-border);
-  border-radius: 8px;
-  background: var(--color-info-bg);
-  padding: 0.75rem;
-}
-
-.instructions h2,
-.instructions p,
-.summary-heading h2,
-.summary-heading p,
-.empty-state h2,
-.empty-state p {
-  margin: 0;
-}
-
-.headers-list,
-.summary-grid {
-  display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 0.75rem;
 }
 
-.headers-list span,
-.badge {
-  border-radius: 999px;
-  background: var(--color-info-bg);
-  color: var(--color-info-text);
-  padding: 0.25rem 0.55rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.upload-panel,
-.batch-summary,
-.rows-panel {
-  display: grid;
-  gap: 1rem;
-}
-
-.file-field {
-  display: grid;
-  gap: 0.4rem;
-  min-width: 0;
-}
-
-.file-field input {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-.selected-file {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-}
-
-.muted,
-.empty-state p,
-.selected-file span {
-  color: var(--color-text-secondary);
-}
-
-.form-error {
-  margin: 0;
-  color: var(--color-error-text);
-}
-
-.actions button,
-.template-download button,
-.selected-file button,
-.tabs button,
 .mode-tabs button {
   border: 1px solid var(--color-border-strong);
   border-radius: 6px;
@@ -128,127 +22,24 @@
   cursor: pointer;
 }
 
-.actions {
-  flex-wrap: wrap;
-}
-
-.tabs button.active {
-  border-color: var(--color-accent);
-  background: var(--color-info-bg);
-  color: var(--color-accent-hover);
-}
-
-.mode-tabs {
-  border-bottom: 1px solid var(--color-border);
-  padding-bottom: 0.75rem;
-}
-
 .mode-tabs button.active {
   border-color: var(--color-accent);
   background: var(--color-info-bg);
   color: var(--color-accent-hover);
 }
 
-.summary-grid {
-  margin: 0;
-}
-
-.summary-grid div {
-  min-width: 9rem;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 0.75rem;
-}
-
-.summary-grid dt {
+.tab-note {
   color: var(--color-text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 
-.summary-grid dd {
-  margin: 0;
-  font-weight: 700;
-}
-
-.catalog-cta {
-  border: 1px solid var(--color-warning-border);
-  border-radius: 8px;
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
-  padding: 0.75rem;
-}
-
-.catalog-cta a {
-  font-weight: 700;
-}
-
-.badge.success {
-  background: var(--color-success-bg);
-  color: var(--color-success-text);
-}
-
-.badge.danger {
-  background: var(--color-error-bg);
-  color: var(--color-error-text);
-}
-
-.badge.debt {
-  background: var(--color-success-bg);
-  color: var(--color-brand);
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 88rem;
-}
-
-.compact-table table {
-  min-width: 48rem;
-}
-
-th,
-td {
-  border-bottom: 1px solid var(--color-border);
-  padding: 0.65rem;
-  text-align: left;
-  vertical-align: top;
-}
-
-th {
-  color: var(--color-text-secondary);
-  font-size: 0.8rem;
-}
-
-tr.invalid {
-  background: var(--color-warning-bg);
-}
-
-.row-errors {
-  margin: 0;
-  padding-left: 1rem;
-}
-
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
+[role='tabpanel'] {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
 }
 
 @media (max-width: 760px) {
-  .page-header,
-  .summary-heading,
-  .rows-heading,
-  .confirm-row,
-  .template-download,
-  .tabs {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
   .mode-tabs {
     align-items: stretch;
     flex-direction: column;

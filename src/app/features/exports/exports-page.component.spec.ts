@@ -1,121 +1,155 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { ExportsApiService } from '../../core/exports/exports-api.service';
-import { PeriodStore } from '../../core/periods/period.store';
-import { PeriodsApiService } from '../../core/periods/periods-api.service';
+import { BackupStatus, DownloadedFile } from '../../core/exports/exports.models';
 import { AccountStore } from '../../core/state/account.store';
-import { ExportsPageComponent, exportFilename } from './exports-page.component';
+import { AccountResponseDto } from '../../shared/models';
+import { ExportsPageComponent } from './exports-page.component';
+
+const account = (role: AccountResponseDto['currentUserRole'] = 'ACCOUNT_ADMIN'): AccountResponseDto => ({
+  id: 1,
+  name: 'Casa',
+  description: null,
+  status: 'ACTIVE',
+  currentUserRole: role,
+  createdAt: '',
+  updatedAt: ''
+});
 
 describe('ExportsPageComponent', () => {
   let api: jasmine.SpyObj<ExportsApiService>;
-  let clicked: string[];
+  let fixture: ComponentFixture<ExportsPageComponent>;
+  let saved: string[];
 
-  function configure(cycleStartDay?: number): ExportsPageComponent {
-    api = jasmine.createSpyObj<ExportsApiService>('ExportsApiService', ['download']);
-    api.download.and.returnValue(of(new Blob(['x'])));
+  function setup(status: BackupStatus | 'error', role: AccountResponseDto['currentUserRole'] = 'ACCOUNT_ADMIN'): void {
+    api = jasmine.createSpyObj<ExportsApiService>('ExportsApiService', ['financialReport', 'backupStatus', 'backupDownload']);
+    api.backupStatus.and.returnValue(status === 'error' ? throwError(() => ({ status: 403 })) : of(status));
+    api.financialReport.and.returnValue(of({ blob: new Blob(['x']), filename: 'informe-servidor.xlsx' }));
+    api.backupDownload.and.returnValue(of({ blob: new Blob(['z']), filename: 'respaldo-servidor.zip' }));
     TestBed.configureTestingModule({
       imports: [ExportsPageComponent],
       providers: [
         { provide: ExportsApiService, useValue: api },
-        { provide: AccountStore, useValue: { selectedAccountId: signal(1) } },
-        {
-          provide: PeriodsApiService,
-          useValue: {
-            resolvePeriod: (_id: number, p: { year: number; month: number }) =>
-              of({ year: p.year, month: p.month, start: '2026-12-15', end: '2027-01-14', days: 31, periodType: 'FINANCIAL_CYCLE', transition: false })
-          }
-        }
+        { provide: AccountStore, useValue: { selectedAccount: signal(account(role)), selectedAccountId: signal(1) } }
       ]
     });
-
-    if (cycleStartDay) {
-      (TestBed.inject(PeriodStore) as unknown as { setState(state: object): void }).setState({
-        accountId: 1,
-        mode: 'FINANCIAL_CYCLE',
-        businessDate: null,
-        currentPeriod: null,
-        configs: [{ cycleStartDay, effectiveYear: 2027, effectiveMonth: 1 }],
-        pendingConfig: null
-      });
-    }
-
-    const fixture = TestBed.createComponent(ExportsPageComponent);
+    fixture = TestBed.createComponent(ExportsPageComponent);
     fixture.detectChanges();
-    return fixture.componentInstance;
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const byId = <T extends HTMLElement>(id: string) => el().querySelector(`[data-testid="${id}"]`) as T | null;
+
+  function type(id: string, value: string): void {
+    const input = byId<HTMLInputElement>(id) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function chooseRange(): void {
+    const radio = el().querySelector<HTMLInputElement>('input[value="range"]') as HTMLInputElement;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
   }
 
   beforeEach(() => {
-    jasmine.clock().install();
-    jasmine.clock().mockDate(new Date(2027, 0, 20, 12, 0, 0));
-    clicked = [];
+    saved = [];
     spyOn(URL, 'createObjectURL').and.returnValue('blob:x');
     spyOn(URL, 'revokeObjectURL');
     spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
-      clicked.push(this.download);
+      saved.push(this.download);
     });
   });
 
-  afterEach(() => {
-    jasmine.clock().uninstall();
-    TestBed.resetTestingModule();
+  it('muestra exactamente dos tarjetas con su texto y formato cuando el respaldo está autorizado', () => {
+    setup({ enabled: true, authorized: true, reason: null });
+    expect(el().querySelectorAll('.export-card').length).toBe(2);
+    const text = el().textContent!;
+    expect(text).toContain('Respaldo completo');
+    expect(text).toContain('Formato: ZIP');
+    expect(text).toContain('información financiera y personal sensible');
+    expect(text).toContain('Informe financiero general');
+    expect(text).toContain('Formato: XLSX');
+    expect(text).not.toContain('compatibles con las plantillas');
   });
 
-  it('builds calendar file names exactly as before', () => {
-    expect(exportFilename('incomes', 2026, 5)).toBe('easy-finance-incomes-export-2026-05.xlsx');
-    expect(exportFilename('expenses', 2026)).toBe('easy-finance-expenses-export-2026.xlsx');
-    expect(exportFilename('debts')).toBe('easy-finance-debts-export.xlsx');
+  it('oculta la tarjeta de respaldo si no está autorizado, está deshabilitado o falla el estado', () => {
+    for (const status of [{ enabled: true, authorized: false, reason: 'x' }, { enabled: false, authorized: true, reason: 'off' }, 'error' as const]) {
+      TestBed.resetTestingModule();
+      setup(status);
+      expect(byId('backup-card')).toBeNull();
+      expect(el().querySelectorAll('.export-card').length).toBe(1);
+      expect(el().textContent).not.toContain('off');
+    }
   });
 
-  it('builds cycle file names with the effective range (A.3)', () => {
-    const cycle = { year: 2027, month: 1, start: '2026-12-15', end: '2027-01-14', days: 31, periodType: 'FINANCIAL_CYCLE' as const, transition: false };
-
-    expect(exportFilename('incomes', 2027, 1, cycle)).toBe('easy-finance-incomes-export-2027-01-ciclo_20261215-20270114.xlsx');
+  it('descarga el informe de todo el histórico con el nombre del servidor', () => {
+    setup({ enabled: false, authorized: false, reason: null });
+    byId('report-download')!.click();
+    expect(api.financialReport).toHaveBeenCalledWith(1, null, null);
+    expect(saved).toEqual(['informe-servidor.xlsx']);
   });
 
-  it('exports a calendar year without period params', () => {
-    const component = configure();
+  it('envía el rango de fechas y valida desde ≤ hasta', () => {
+    setup({ enabled: false, authorized: false, reason: null });
+    chooseRange();
+    expect(byId('range-error')!.textContent).toContain('al menos una fecha');
+    type('from', '2026-07-01');
+    type('to', '2026-06-01');
+    expect(byId('range-error')!.textContent).toContain('no puede ser posterior');
+    expect(byId<HTMLButtonElement>('report-download')!.disabled).toBeTrue();
 
-    component.download('incomes');
-
-    expect(api.download).toHaveBeenCalledWith(1, 'incomes', 2027, undefined, undefined);
-    expect(clicked).toEqual(['easy-finance-incomes-export-2027.xlsx']);
+    type('to', '2026-12-31');
+    expect(byId('range-error')).toBeNull();
+    byId('report-download')!.click();
+    expect(api.financialReport).toHaveBeenCalledWith(1, '2026-07-01', '2026-12-31');
   });
 
-  it('does not send period params for modules without period', () => {
-    const component = configure(15);
-
-    component.download('debts');
-
-    expect(api.download).toHaveBeenCalledWith(1, 'debts', undefined, undefined, undefined);
-    expect(clicked).toEqual(['easy-finance-debts-export.xlsx']);
+  it('un miembro ve el informe deshabilitado con explicación', () => {
+    setup({ enabled: false, authorized: false, reason: null }, 'ACCOUNT_MEMBER');
+    expect(byId('report-admin-note')).not.toBeNull();
+    expect(byId<HTMLButtonElement>('report-download')!.disabled).toBeTrue();
   });
 
-  it('defaults to the current cycle on cycle accounts and names the file with the range', () => {
-    const component = configure(15);
-
-    expect(component.selection()).toEqual(jasmine.objectContaining({ periodType: 'FINANCIAL_CYCLE', year: 2027, month: 2 }));
-    component.selection.set({ periodType: 'FINANCIAL_CYCLE', year: 2027, month: 1, cycleStartDay: 15 });
-    component.download('expenses');
-
-    expect(api.download.calls.mostRecent().args[4]).toEqual(jasmine.objectContaining({ periodType: 'FINANCIAL_CYCLE' }));
-    expect(clicked).toEqual(['easy-finance-expenses-export-2027-01-ciclo_20261215-20270114.xlsx']);
+  it('muestra error del informe sin afectar el respaldo', () => {
+    setup({ enabled: true, authorized: true, reason: null });
+    api.financialReport.and.returnValue(throwError(() => ({ status: 403 })));
+    byId('report-download')!.click();
+    fixture.detectChanges();
+    expect(byId('report-error')!.textContent).toContain('administradores');
+    expect(byId<HTMLButtonElement>('backup-download')!.disabled).toBeFalse();
   });
 
-  it('supports retrospective exports with an explicit start day', () => {
-    const component = configure();
-    component.selection.set({ periodType: 'RETROSPECTIVE_CYCLE', year: 2026, month: 12, cycleStartDay: 15 });
+  it('respaldo: indica progreso, deshabilita solo su opción y guarda el zip', () => {
+    setup({ enabled: true, authorized: true, reason: null });
+    const pending = new Subject<DownloadedFile>();
+    api.backupDownload.and.returnValue(pending as Observable<DownloadedFile>);
+    byId('backup-download')!.click();
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Preparando respaldo, puede tardar varios minutos');
+    expect(byId<HTMLButtonElement>('backup-download')!.disabled).toBeTrue();
+    expect(byId<HTMLButtonElement>('report-download')!.disabled).toBeFalse();
 
-    component.download('budgets');
+    pending.next({ blob: new Blob(['z']), filename: 'respaldo-servidor.zip' });
+    pending.complete();
+    fixture.detectChanges();
+    expect(saved).toEqual(['respaldo-servidor.zip']);
+    expect(byId<HTMLButtonElement>('backup-download')!.disabled).toBeFalse();
+  });
 
-    expect(api.download.calls.mostRecent().args).toEqual([
-      1,
-      'budgets',
-      2026,
-      12,
-      jasmine.objectContaining({ periodType: 'RETROSPECTIVE_CYCLE', cycleStartDay: 15 })
-    ]);
-    expect(clicked).toEqual(['easy-finance-budgets-export-2026-12-ciclo_20261115-20261214.xlsx']);
+  it('respaldo: mapea 403, 409 y 429 a mensajes en español', () => {
+    setup({ enabled: true, authorized: true, reason: null });
+    const expected: Record<number, string> = { 403: 'No tienes autorización', 409: 'Ya hay un respaldo', 429: 'demasiados respaldos' };
+
+    for (const status of [403, 409, 429]) {
+      api.backupDownload.and.returnValue(throwError(() => ({ status })));
+      byId('backup-download')!.click();
+      fixture.detectChanges();
+      expect(byId('backup-error')!.textContent).toContain(expected[status]);
+    }
   });
 });
