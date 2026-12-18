@@ -116,7 +116,7 @@ export const IMPORT_TYPES: readonly ImportTypeConfig[] = [
     description: 'Crea los presupuestos y subpresupuestos de un año desde un archivo de Excel.',
     requiresAdmin: true,
     templateFilename: 'plantilla-importacion-presupuesto-anual.xlsx',
-    createsLabel: 'presupuestos',
+    createsLabel: 'presupuestos y subpresupuestos',
     columns: [
       col('Año', true, 'Año del presupuesto.'),
       col('Mes', false, 'Mes del presupuesto; «Todos» o vacío aplica a todo el año.'),

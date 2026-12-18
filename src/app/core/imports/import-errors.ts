@@ -83,5 +83,7 @@ function rowOf(body: { code?: unknown; message?: unknown }): number | undefined 
 
 /** Motivo de un error o advertencia de fila: tabla primero, luego el mensaje del servidor si está en español. */
 export function rowIssueText(code: string, message: string | null | undefined, fallback = 'Valor no válido.'): string {
-  return IMPORT_ERROR_TEXT[code] ?? serverMessageOrGeneric(code, message, fallback);
+  // El backend ya antepone «Fila N:»; la interfaz muestra la fila en su propia columna.
+  const clean = typeof message === 'string' ? message.replace(/^Fila\s+\d+:\s*/i, '') : message;
+  return IMPORT_ERROR_TEXT[code] ?? serverMessageOrGeneric(code, clean, fallback);
 }

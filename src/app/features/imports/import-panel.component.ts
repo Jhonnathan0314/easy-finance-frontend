@@ -125,7 +125,7 @@ export const IMPORT_STEPS = [
             <div><dt>Omitidas por error</dt><dd data-testid="result-omitted">{{ result.omitted }}</dd></div>
             <div><dt>Rechazadas al revalidar</dt><dd data-testid="result-rejected">{{ result.rejected }}</dd></div>
           </dl>
-          <p>Archivo {{ batch.fileName }}: se importaron {{ result.imported }} {{ config().createsLabel }}.</p>
+          <p>Archivo {{ batch.fileName }}: se importaron {{ result.imported }} {{ result.imported === 1 ? 'registro' : 'registros' }} ({{ config().createsLabel }}).</p>
           @if (result.omitted > 0) {
             <p class="warning-panel inline" role="alert" data-testid="result-omitted-notice">
               {{ result.omitted }} filas con errores se omitieron por decisión tuya y NO se importaron. Para incluirlas, corrígelas en el archivo
