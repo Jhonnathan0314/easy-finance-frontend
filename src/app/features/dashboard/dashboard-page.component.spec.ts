@@ -679,6 +679,18 @@ describe('DashboardPageComponent', () => {
       expect(store.applyFilters).toHaveBeenCalledWith(1, jasmine.objectContaining({ from: '2026-10-01', to: '2026-12-14' }));
     });
 
+    it('resolves «Este año» as the financial year of the current label, not Jan 1 - Dec 31', () => {
+      jasmine.clock().mockDate(new Date(2026, 11, 20, 12, 0, 0));
+      const fixture = configure({ cycleStartDay: 15 });
+      const store = TestBed.inject(AnalyticsStore) as jasmine.SpyObj<AnalyticsStore>;
+
+      store.applyFilters.calls.reset();
+      fixture.componentInstance.selectPeriod('this-year');
+
+      expect(store.applyFilters).toHaveBeenCalledWith(1, jasmine.objectContaining({ from: '2026-12-15', to: '2027-12-14' }));
+      expect(fixture.componentInstance.periodMode()).toBe('this-year');
+    });
+
     it('enables the budget comparison panel when the range matches a resolved cycle', () => {
       const fixture = configure({ cycleStartDay: 15 });
 
