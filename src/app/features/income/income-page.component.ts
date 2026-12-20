@@ -186,7 +186,7 @@ import { confirmGuarded } from '../../shared/dialog/guarded-action';
             </label>
             <p class="ef-meta">Cuándo entró el dinero.</p>
           </div>
-          <ef-income-period-select class="period-field" [date]="formDate()" [(value)]="formPeriodKey" />
+          <ef-income-period-select class="period-field" [date]="formDate()" [suggested]="formSuggested()" [(value)]="formPeriodKey" />
           <label class="field">
             <span>Participante</span>
             <select formControlName="participantId">
@@ -421,6 +421,12 @@ export class IncomePageComponent implements OnInit {
   /** CICLOS-01 F1: período elegido en el formulario («AUTO» o «año-mes») y fecha de recepción para recalcular el automático. */
   readonly formPeriodKey = signal<IncomePeriodKey>(AUTO_PERIOD_KEY);
   readonly formDate = signal(today());
+  /** Período automático del backend, solo mientras la fecha del formulario sea la guardada del ingreso editado. */
+  readonly formSuggested = computed(() => {
+    const income = this.editingIncome();
+
+    return income && (income.receivedDate ?? income.incomeDate) === this.formDate() ? income.suggestedPeriod ?? null : null;
+  });
   /** Panel «Cambiar período» (un ingreso) o «Asignar período» (selección múltiple). */
   readonly periodPanel = signal<{ kind: 'single'; income: IncomeResponseDto } | { kind: 'bulk' } | null>(null);
   readonly panelKey = signal<IncomePeriodKey>(AUTO_PERIOD_KEY);

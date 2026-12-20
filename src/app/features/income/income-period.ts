@@ -1,6 +1,6 @@
 import { PeriodStore } from '../../core/periods/period.store';
-import { MONTH_SHORT_NAMES, parseIsoDate } from '../../core/periods/period-dates';
-import { addMonthsToLabel, formatPeriodLabel, labelForDateOperative } from '../../core/periods/period-resolver';
+import { MONTH_SHORT_NAMES, localIsoDate, parseIsoDate } from '../../core/periods/period-dates';
+import { addMonthsToLabel, formatPeriodLabel } from '../../core/periods/period-resolver';
 import { FinancialPeriodInput, IncomeResponseDto, PeriodLabel } from '../../shared/models';
 
 /** CICLOS-01 F1: «AUTO» o «año-mes» de la etiqueta (mes de cierre) elegida. */
@@ -45,15 +45,16 @@ export function keyForIncome(income: Pick<IncomeResponseDto, 'financialPeriod'>)
   return period?.source === 'EXPLICIT' ? periodKey(period) : AUTO_PERIOD_KEY;
 }
 
-/** Período automático para una fecha con las vigencias de la cuenta (resolver espejo). */
-export function suggestedLabel(periods: PeriodStore, date: string | null | undefined): PeriodLabel {
-  const parts = parseIsoDate(date ?? '');
+/**
+ * ÚNICA regla local del período automático de un ingreso: mes calendario de recepción + 1 mes, sin importar el día
+ * (15/10 y 31/10 -> Noviembre; cualquier día de diciembre -> Enero del año siguiente). No usa el resolver de ciclos.
+ * Solo para la vista previa antes de guardar: cuando el backend entrega `suggestedPeriod`/`financialPeriod`, se muestra ese.
+ * Fecha inválida o ausente: se toma la fecha de hoy.
+ */
+export function suggestedLabel(date: string | null | undefined, today: string = localIsoDate()): PeriodLabel {
+  const parts = parseIsoDate(date ?? '') ?? parseIsoDate(today) ?? { year: new Date().getFullYear(), month: new Date().getMonth() + 1, day: 1 };
 
-  if (!parts) {
-    return periods.labelForToday();
-  }
-
-  return labelForDateOperative(date as string, periods.entries()) ?? { year: parts.year, month: parts.month };
+  return addMonthsToLabel({ year: parts.year, month: parts.month }, 1);
 }
 
 export function periodText(periods: PeriodStore, label: PeriodLabel): string {
