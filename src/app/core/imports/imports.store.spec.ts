@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { AnalyticsStore } from '../analytics/analytics.store';
 import { IMPORT_ERROR_TEXT, rowIssueText, toImportError } from './import-errors';
 import { ImportsStore } from './imports.store';
 import { batch, xlsx } from './imports-test-fixtures';
@@ -63,6 +64,23 @@ describe('ImportsStore', () => {
     request.flush(batch({ status: 'CONFIRMED', result: { imported: 1, omitted: 1, rejected: 0 } }));
     expect(store.stateOf('categories').batch?.result?.imported).toBe(1);
     expect(store.stateOf('categories').confirming).toBeFalse();
+  });
+
+  it('invalida los datos dependientes al confirmar una importación de ingresos (y no otras)', () => {
+    const clear = spyOn(TestBed.inject(AnalyticsStore), 'clear');
+    store.selectFile(1, 'incomes', xlsx('ing.xlsx'));
+    store.preview(1, 'incomes').subscribe();
+    http.expectOne(`${BASE}/incomes/preview`).flush(batch({ importType: 'INCOMES' }));
+    store.confirm(1, 'incomes').subscribe();
+    http.expectOne(`${BASE}/incomes/batches/9/confirm`).flush(batch({ status: 'CONFIRMED', result: { imported: 1, omitted: 0, rejected: 0 } }));
+    expect(clear).toHaveBeenCalledTimes(1);
+
+    store.selectFile(1, 'categories', xlsx('cat.xlsx'));
+    store.preview(1, 'categories').subscribe();
+    http.expectOne(`${BASE}/categories/preview`).flush(batch({ importType: 'CATEGORIES' }));
+    store.confirm(1, 'categories').subscribe();
+    http.expectOne(`${BASE}/categories/batches/9/confirm`).flush(batch({ status: 'CONFIRMED' }));
+    expect(clear).toHaveBeenCalledTimes(1);
   });
 
   it('reintenta la confirmación con la misma Idempotency-Key tras un error de red', () => {

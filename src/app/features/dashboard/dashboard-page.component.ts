@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, debounceTime, merge, switchMap } from 'rxjs';
 
 import { AnalyticsStore } from '../../core/analytics/analytics.store';
-import { localIsoDate, monthDateRange, monthsBetweenIso, parseIsoDate } from '../../core/periods/period-dates';
+import { localIsoDate, monthDateRange, monthName, monthsBetweenIso, parseIsoDate } from '../../core/periods/period-dates';
 import { PeriodStore } from '../../core/periods/period.store';
 import { formatPeriodLabel, formatPeriodRange, resolveSelectionPeriod } from '../../core/periods/period-resolver';
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
@@ -1105,7 +1105,7 @@ export class DashboardPageComponent implements OnInit {
   }
 
   periodLabel(year: number, month: number): string {
-    return `${year}-${String(month).padStart(2, '0')}`;
+    return `${monthName(month)} ${year}`;
   }
 
   /** Período devuelto por el backend (snapshot del presupuesto); null si la respuesta no trae los campos. */
@@ -1148,7 +1148,7 @@ export class DashboardPageComponent implements OnInit {
     return `El presupuesto de esta etiqueta es de tipo ${typeName} (${range(actual.start, actual.end)}) y no coincide con el período seleccionado (${range(raw.from, raw.to)}); los importes corresponden al rango del presupuesto.`;
   }
 
-  /** Rango de un preset; los de ciclo usan el resolver de la cuenta, los de mes el calendario local. */
+  /** Rango de un preset; en cuentas con ciclos todos (incluido «Este año») usan el resolver de períodos de la cuenta. */
   private presetRange(preset: PeriodPreset): { from: string; to: string } {
     const [yearText, monthText] = localIsoDate(new Date()).split('-');
     const year = Number(yearText);
@@ -1174,8 +1174,17 @@ export class DashboardPageComponent implements OnInit {
           to: monthDateRange(year, month + 1).to
         };
       }
-      case 'this-year':
+      case 'this-year': {
+        if (this.periodStore.usesCycles()) {
+          // Año financiero: períodos Ene..Dic del año de la etiqueta vigente (p. ej. 15 dic (X-1) a 14 dic X).
+          const labelYear = this.periodStore.labelForToday().year;
+          return {
+            from: this.periodStore.resolveDefault({ year: labelYear, month: 1 }).start,
+            to: this.periodStore.resolveDefault({ year: labelYear, month: 12 }).end
+          };
+        }
         return { from: `${year}-01-01`, to: `${year}-12-31` };
+      }
       default:
         return monthDateRange(year, month + 1);
     }

@@ -15,6 +15,7 @@ import {
   UpdateIncomeRequest
 } from '../../shared/models';
 import { FeatureFilterStorageService } from '../filters/feature-filter-storage.service';
+import { FinancialDataInvalidator } from '../state/financial-data-invalidator';
 import { GlobalErrorStore } from '../state/global-error.store';
 import { IncomeApiService } from './income-api.service';
 
@@ -66,6 +67,7 @@ export class IncomeStore {
   private readonly incomeApi = inject(IncomeApiService);
   private readonly filterStorage = inject(FeatureFilterStorageService);
   private readonly globalError = inject(GlobalErrorStore);
+  private readonly invalidator = inject(FinancialDataInvalidator);
   private readonly currentAccountId = signal<number | null>(null);
 
   readonly incomes = signal<IncomeResponseDto[]>([]);
@@ -122,6 +124,7 @@ export class IncomeStore {
     this.error.set(null);
 
     return this.incomeApi.duplicateIncome(accountId, incomeId, request).pipe(
+      tap(() => this.invalidator.invalidateAfterIncomeChange()),
       switchMap((income) =>
         this.loadIncomes(accountId).pipe(
           tap(() => this.selectedIncome.set(income)),
@@ -145,6 +148,7 @@ export class IncomeStore {
     this.error.set(null);
 
     return this.incomeApi.assignPeriods(accountId, incomeIds, financialPeriod).pipe(
+      tap(() => this.invalidator.invalidateAfterIncomeChange()),
       switchMap((result) => this.loadIncomes(accountId).pipe(map(() => result))),
       catchError((error: unknown) => this.handleError(error, true)),
       finalize(() => this.isSaving.set(false))
@@ -205,6 +209,7 @@ export class IncomeStore {
     this.error.set(null);
 
     return request$.pipe(
+      tap(() => this.invalidator.invalidateAfterIncomeChange()),
       switchMap(() => this.loadIncomes(accountId)),
       catchError((error: unknown) => this.handleError(error, periodPanelError)),
       finalize(() => this.isSaving.set(false))

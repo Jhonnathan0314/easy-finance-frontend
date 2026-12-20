@@ -2,6 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
 import { IncomeResponseDto } from '../../shared/models';
+import { AnalyticsStore } from '../analytics/analytics.store';
+import { FinancialFlowsStore } from '../financial-flows/financial-flows.store';
+import { NetWorthStore } from '../net-worth/net-worth.store';
 import { GlobalErrorStore } from '../state/global-error.store';
 import { IncomeApiService } from './income-api.service';
 import { IncomeStore } from './income.store';
@@ -53,6 +56,69 @@ describe('IncomeStore', () => {
   });
 
   afterEach(() => localStorage.clear());
+
+  describe('invalidación de datos dependientes', () => {
+    let analyticsClear: jasmine.Spy;
+    let flowsClear: jasmine.Spy;
+    let netWorthClear: jasmine.Spy;
+
+    beforeEach(() => {
+      analyticsClear = spyOn(TestBed.inject(AnalyticsStore), 'clear');
+      flowsClear = spyOn(TestBed.inject(FinancialFlowsStore), 'clear');
+      netWorthClear = spyOn(TestBed.inject(NetWorthStore), 'clear');
+    });
+
+    function expectInvalidated(): void {
+      expect(analyticsClear).toHaveBeenCalled();
+      expect(flowsClear).toHaveBeenCalled();
+      expect(netWorthClear).toHaveBeenCalled();
+    }
+
+    it('invalida analytics, flujos y patrimonio al asignar período (MANUAL y AUTO)', (done) => {
+      store.assignPeriod(10, 1, { year: 2027, month: 1 } as never).subscribe(() => {
+        expectInvalidated();
+        analyticsClear.calls.reset();
+        store.assignPeriod(10, 1, { auto: true } as never).subscribe(() => {
+          expect(analyticsClear).toHaveBeenCalledTimes(1);
+          done();
+        });
+      });
+    });
+
+    it('invalida al asignar períodos de forma masiva', (done) => {
+      store.assignPeriods(10, [1], { year: 2027, month: 1 } as never).subscribe(() => {
+        expectInvalidated();
+        done();
+      });
+    });
+
+    it('invalida al editar, crear, duplicar y cancelar', (done) => {
+      store.updateIncome(10, 1, {} as never).subscribe(() => {
+        expectInvalidated();
+        analyticsClear.calls.reset();
+        store.createIncome(10, {} as never).subscribe(() => {
+          expect(analyticsClear).toHaveBeenCalledTimes(1);
+          store.duplicateIncome(10, 1, {} as never).subscribe(() => {
+            expect(analyticsClear).toHaveBeenCalledTimes(2);
+            store.cancelIncome(10, 1).subscribe(() => {
+              expect(analyticsClear).toHaveBeenCalledTimes(3);
+              done();
+            });
+          });
+        });
+      });
+    });
+
+    it('no invalida si la operación falla', (done) => {
+      service.updateIncomePeriod.and.returnValue(throwError(() => ({ status: 409 })));
+      store.assignPeriod(10, 1, { year: 2027, month: 1 } as never).subscribe({
+        error: () => {
+          expect(analyticsClear).not.toHaveBeenCalled();
+          done();
+        }
+      });
+    });
+  });
 
   it('loads incomes and clears stale data when account changes', (done) => {
     store.getIncome(10, 1).subscribe(() => {
