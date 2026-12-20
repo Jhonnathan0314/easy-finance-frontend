@@ -4,6 +4,7 @@ import { Observable, catchError, finalize, tap, throwError } from 'rxjs';
 import { ImportBatchResponse, ImportTypeKey } from '../../shared/models';
 import { IMPORT_TYPES, MAX_IMPORT_FILE_SIZE_BYTES, importTypeConfig } from './import-types';
 import { ImportErrorInfo, IMPORT_ERROR_TEXT, toImportError } from './import-errors';
+import { FinancialDataInvalidator } from '../state/financial-data-invalidator';
 import { ImportsApiService } from './imports-api.service';
 
 /** Estado completo de un tipo de importación; cada pestaña tiene el suyo (incluido el flag de la plantilla). */
@@ -43,6 +44,7 @@ export function formatFileSize(bytes: number): string {
 @Injectable({ providedIn: 'root' })
 export class ImportsStore {
   private readonly api = inject(ImportsApiService);
+  private readonly invalidator = inject(FinancialDataInvalidator);
   private accountId: number | null = null;
   private readonly states = signal<Record<ImportTypeKey, ImportTypeState>>(initialStates());
 
@@ -120,7 +122,12 @@ export class ImportsStore {
         omitInvalidRows
       })
       .pipe(
-        tap((confirmed) => this.patch(type, { batch: confirmed })),
+        tap((confirmed) => {
+          this.patch(type, { batch: confirmed });
+          if (type === 'incomes') {
+            this.invalidator.invalidateAfterIncomeChange();
+          }
+        }),
         catchError((error: unknown) => this.handleError(type, error)),
         finalize(() => this.patch(type, { confirming: false }))
       );
