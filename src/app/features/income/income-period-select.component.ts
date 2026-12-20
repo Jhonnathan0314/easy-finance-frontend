@@ -2,7 +2,7 @@ import { Component, computed, inject, input, model, signal } from '@angular/core
 
 import { PeriodStore } from '../../core/periods/period.store';
 import { DateEsPipe } from '../../shared/format/format.pipes';
-import { PeriodSelection } from '../../shared/models';
+import { IncomeSuggestedPeriod, PeriodSelection } from '../../shared/models';
 import { PeriodSelectorComponent } from '../../shared/ui/period-selector/period-selector.component';
 import {
   AUTO_PERIOD_KEY,
@@ -23,8 +23,7 @@ interface PeriodOption {
 }
 
 /**
- * CICLOS-01 F1: selector de «Período financiero» de un ingreso. Opción automática (resuelta con el resolver espejo y
- * la fecha de recepción) y períodos cercanos como asignación explícita. En modo `bulk` no hay una fecha única:
+ * CICLOS-01 F1: selector de «Período financiero» de un ingreso. Opción automática (mes siguiente al mes de recepción) y períodos cercanos como asignación explícita. En modo `bulk` no hay una fecha única:
  * el automático se describe de forma genérica y las opciones se centran en el período actual.
  */
 @Component({
@@ -53,7 +52,7 @@ interface PeriodOption {
         @if (bulk()) {
           El período solo afecta al análisis presupuestario; la fecha de recepción de cada ingreso no cambia.
         } @else {
-          El dinero se registra el {{ date() | dateEs }} en caja; el período solo afecta al análisis presupuestario.
+          El dinero se registra el {{ date() | dateEs }} en caja; el período solo afecta al análisis presupuestario. El automático es el mes siguiente al de recepción.
         }
       </p>
     }
@@ -98,17 +97,23 @@ export class IncomePeriodSelectComponent {
   readonly date = input<string | null>(null);
   readonly bulk = input(false);
   readonly label = input('Período financiero');
+  /** Período automático entregado por el backend para esta misma fecha; tiene prioridad sobre la vista previa local. */
+  readonly suggested = input<IncomeSuggestedPeriod | null>(null);
   /** «AUTO» o «año-mes». */
   readonly value = model<IncomePeriodKey>(AUTO_PERIOD_KEY);
 
-  private readonly autoLabel = computed(() => suggestedLabel(this.periods, this.bulk() ? null : this.date()));
+  private readonly autoLabel = computed(() => {
+    const backend = this.suggested();
+
+    return !this.bulk() && backend ? { year: backend.year, month: backend.month } : suggestedLabel(this.bulk() ? null : this.date());
+  });
 
   readonly options = computed<PeriodOption[]>(() => {
     const auto = this.autoLabel();
     const bulk = this.bulk();
-    const anchor = bulk ? this.periods.labelForToday() : auto;
+    const anchor = auto;
     const autoText = bulk
-      ? 'Automático (según la fecha de recepción de cada ingreso)'
+      ? 'Automático (mes siguiente al mes de recepción de cada ingreso)'
       : `Automático · ${periodText(this.periods, auto)}`;
     const list: PeriodOption[] = [{ key: AUTO_PERIOD_KEY, text: autoText }];
 

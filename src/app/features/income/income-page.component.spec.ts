@@ -885,11 +885,11 @@ describe('IncomePageComponent', () => {
       expect(root.textContent).toContain('Fecha de recepción');
       expect(root.textContent).toContain('Cuándo entró el dinero.');
       const options = optionTexts(root);
-      expect(options[0]).toBe('Automático · Mayo 2026 (1 may – 31 may)');
+      expect(options[0]).toBe('Automático · Junio 2026 (1 jun – 30 jun)');
       expect(options.length).toBe(8);
-      expect(options[1]).toContain('Marzo 2026');
-      expect(options[3]).toBe('Fijar · Mayo 2026 (1 may – 31 may)');
-      expect(options[6]).toContain('Agosto 2026');
+      expect(options[1]).toContain('Abril 2026');
+      expect(options[3]).toBe('Fijar · Junio 2026 (1 jun – 30 jun)');
+      expect(options[6]).toContain('Septiembre 2026');
       expect(options[7]).toBe('Otro período…');
       expect(root.querySelector('[data-testid="income-period-note"]')).toBeNull();
     });
@@ -907,8 +907,8 @@ describe('IncomePageComponent', () => {
         fixture.detectChanges();
       };
 
-      choose('Fijar · Mayo 2026');
-      expect(fixture.componentInstance.formPeriodKey()).toBe('2026-5');
+      choose('Fijar · Junio 2026');
+      expect(fixture.componentInstance.formPeriodKey()).toBe('2026-6');
 
       expect(root.querySelector('ef-income-period-select ef-period-selector')).toBeNull();
       choose('Otro período');
@@ -930,7 +930,7 @@ describe('IncomePageComponent', () => {
     it('recalculates the automatic period when the date changes with cycle start day 15', () => {
       const fixture = configure({ periodConfig: cycle(15) });
       fixture.componentInstance.startCreateIncome();
-      fixture.componentInstance.incomeForm.patchValue({ incomeDate: '2026-05-10' });
+      fixture.componentInstance.incomeForm.patchValue({ incomeDate: '2026-04-30' });
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
 
@@ -940,6 +940,30 @@ describe('IncomePageComponent', () => {
       fixture.detectChanges();
 
       expect(optionTexts(root)[0]).toBe('Automático · Junio 2026 (15 may – 14 jun)');
+    });
+
+    it('keeps the preview at month + 1 for the 14th and 15th of the cycle account and December rollover', () => {
+      const fixture = configure({ periodConfig: cycle(15) });
+      fixture.componentInstance.startCreateIncome();
+      const root = fixture.nativeElement as HTMLElement;
+
+      for (const date of ['2026-12-14', '2026-12-15']) {
+        fixture.componentInstance.incomeForm.patchValue({ incomeDate: date });
+        fixture.detectChanges();
+        expect(optionTexts(root)[0]).toBe('Automático · Enero 2027 (15 dic – 14 ene)');
+      }
+    });
+
+    it('prefers the backend suggestedPeriod while editing an income with its saved date', () => {
+      const saved = withPeriod(1, 'AUTO', { year: 2026, month: 6 }, { year: 2026, month: 6 });
+      const fixture = configure({ incomes: [saved] });
+      fixture.componentInstance.startEditIncome(saved);
+      fixture.detectChanges();
+      expect(optionTexts(fixture.nativeElement as HTMLElement)[0]).toContain('Junio 2026');
+
+      fixture.componentInstance.incomeForm.patchValue({ incomeDate: '2026-08-03' });
+      fixture.detectChanges();
+      expect(optionTexts(fixture.nativeElement as HTMLElement)[0]).toContain('Septiembre 2026');
     });
 
     it('does not send financialPeriod when creating with automatic period', () => {
@@ -960,11 +984,12 @@ describe('IncomePageComponent', () => {
       component.incomeForm.patchValue({ categoryId: 1, description: 'Bonus', amount: 1000, incomeDate: '2026-12-30' });
       fixture.detectChanges();
       const select = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="income-period-select"]') as HTMLSelectElement;
-      select.value = '2027-1';
+      expect(optionTexts(fixture.nativeElement as HTMLElement)[0]).toContain('Enero 2027');
+      select.value = '2027-2';
       select.dispatchEvent(new Event('change'));
       fixture.detectChanges();
 
-      expect(component.formPeriodKey()).toBe('2027-1');
+      expect(component.formPeriodKey()).toBe('2027-2');
       expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="income-period-note"]')?.textContent).toContain(
         'El dinero se registra el 30/12/2026 en caja; el período solo afecta al análisis presupuestario.'
       );
@@ -973,7 +998,7 @@ describe('IncomePageComponent', () => {
 
       expect(storeOf().createIncome).toHaveBeenCalledWith(1, jasmine.objectContaining({
         incomeDate: '2026-12-30',
-        financialPeriod: { mode: 'EXPLICIT', year: 2027, month: 1 }
+        financialPeriod: { mode: 'EXPLICIT', year: 2027, month: 2 }
       }));
     });
 
