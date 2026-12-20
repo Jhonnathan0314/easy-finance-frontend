@@ -37,7 +37,7 @@ describe('AnalyticsApiService', () => {
       .subscribe();
 
     const request = httpTesting.expectOne(
-      'http://localhost:8080/api/v1/accounts/3/analytics/cashflow-summary?from=2026-05-01&to=2026-05-31&participantId=9&categoryId=2&paymentMethodId=4'
+      'http://localhost:8080/api/v1/accounts/3/analytics/cashflow-summary?from=2026-05-01&to=2026-05-31&participantId=9&categoryId=2&paymentMethodId=4&incomeBasis=ASSIGNED'
     );
     expect(request.request.method).toBe('GET');
     request.flush({});
@@ -124,9 +124,9 @@ describe('AnalyticsApiService', () => {
     service.getIncomesByCategory(4, '2026-05-01', '2026-05-31', { incomeBasis: 'RECEIVED' }).subscribe();
     expectGet('http://localhost:8080/api/v1/accounts/4/analytics/incomes-by-category?from=2026-05-01&to=2026-05-31&incomeBasis=RECEIVED').flush({});
 
-    // real cash flow takes no basis: it is always by received date
-    service.getCashflowSummary(4, '2026-05-01', '2026-05-31', { incomeBasis: 'ASSIGNED' }).subscribe();
-    expectGet('http://localhost:8080/api/v1/accounts/4/analytics/cashflow-summary?from=2026-05-01&to=2026-05-31').flush({});
+    // cash-flow summary always asks for the assigned period; received (real cash) comes in the same response
+    service.getCashflowSummary(4, '2026-05-01', '2026-05-31', { incomeBasis: 'RECEIVED' }).subscribe();
+    expectGet('http://localhost:8080/api/v1/accounts/4/analytics/cashflow-summary?from=2026-05-01&to=2026-05-31&incomeBasis=ASSIGNED').flush({});
   });
 
   it('keeps monthly-summary and budget endpoints unchanged in calendar mode', () => {

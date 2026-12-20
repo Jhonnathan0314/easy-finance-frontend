@@ -64,6 +64,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
         <p class="error" role="alert" data-testid="range-error">{{ problem }}</p>
       } @else if (range(); as r) {
         <p class="meta" aria-live="polite" data-testid="flows-range">Rango consultado: <strong>{{ r.from | dateEs }}</strong> a <strong>{{ r.to | dateEs }}</strong>.</p>
+        <p class="meta" data-testid="flows-basis-note">Ingresos y entradas de esta pantalla: por fecha del movimiento (no por período asignado). Para el resultado por período financiero, consulta el <a [routerLink]="dashboardLink()" data-testid="link-dashboard">Resumen general</a>.</p>
         @if (r.clamped) {
           <p class="info" role="note" data-testid="range-clamped">El período termina en el futuro: se muestra hasta hoy.</p>
         }
@@ -159,6 +160,7 @@ export class FinancialFlowsPageComponent {
   readonly requested = signal(false);
 
   readonly accountId = computed(() => this.accountStore.selectedAccountId());
+  protected readonly dashboardLink = computed(() => ['/app/accounts', this.accountStore.selectedAccountId() ?? '', 'dashboard']);
   protected readonly liquidityLink = computed(() => ['/app/accounts', this.accountStore.selectedAccountId() ?? '', 'liquidity']);
   readonly range = computed(() => this.appliedRange());
   readonly rangeProblem = signal<string | null>(null);

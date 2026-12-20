@@ -19,6 +19,7 @@ import {
   CashflowItemDto,
   CategoryAmountItemDto,
   CategoryAggregationLevel,
+  CashflowSummaryResponseDto,
   CategoryResponseDto,
   IncomeBasis,
   IncomeBridge,
@@ -309,32 +310,32 @@ type AdvancedFilter =
       @switch (activeDashboardTab()) {
         @case ('summary') {
           @if (analyticsStore.cashflowSummary(); as cashflow) {
-            <section class="dashboard-section" aria-label="Flujo de caja real">
+            <section class="dashboard-section" [attr.aria-label]="cashflowTitle(cashflow)">
               <div class="section-heading">
                 <div>
-                  <h2>Flujo de caja real</h2>
-                  <span>{{ cashflow.from }} a {{ cashflow.to }}</span>
+                  <h2>{{ cashflowTitle(cashflow) }}</h2>
+                  <span>{{ periodRangeText(cashflow.from, cashflow.to) }}</span>
                 </div>
-                <span class="badge">Caja real: fecha de recepción</span>
+                <span class="badge">{{ assignedBasis(cashflow) ? 'Ingresos por período financiero asignado' : 'Caja real: fecha de recepción' }}</span>
               </div>
-              @if (bridgeNote(cashflow.incomeBridge); as note) {
-                <p class="basis-note" role="note">{{ note }}</p>
+              @if (!assignedBasis(cashflow) && bridgeNote(cashflow.incomeBridge); as legacyNote) {
+                <p class="basis-note" role="note">{{ legacyNote }}</p>
               }
               <div class="kpi-grid">
                 <article class="metric-card">
-                  <span>Ingresos reales</span>
+                  <span>{{ assignedBasis(cashflow) ? 'Ingresos del período (asignados)' : 'Ingresos recibidos' }}</span>
                   <strong>{{ cashflow.totalIncome | money }}</strong>
                 </article>
                 <article class="metric-card">
-                  <span>Gastos reales pagados</span>
+                  <span>Gastos pagados</span>
                   <strong>{{ cashflow.totalSimpleExpenseOutflow | money }}</strong>
                 </article>
                 <article class="metric-card">
-                  <span>Pagos deuda</span>
+                  <span>Pagos de deuda</span>
                   <strong>{{ cashflow.totalDebtPaymentOutflow | money }}</strong>
                 </article>
                 <article class="metric-card">
-                  <span>Pagos deuda ya descontados del ingreso</span>
+                  <span>Pagos de deuda ya descontados del ingreso</span>
                   <strong>{{ cashflow.totalDebtPaymentAlreadyWithheld | money }}</strong>
                   <small>Reducen la deuda pero no se restan de nuevo del neto.</small>
                 </article>
@@ -343,10 +344,28 @@ type AdvancedFilter =
                   <strong>{{ cashflow.totalOutflow | money }}</strong>
                 </article>
                 <article class="metric-card" [class.positive]="cashflow.netCashflow >= 0" [class.negative]="cashflow.netCashflow < 0">
-                  <span>Neto</span>
+                  <span>{{ assignedBasis(cashflow) ? 'Neto del período' : 'Neto de caja' }}</span>
                   <strong>{{ cashflow.netCashflow | money }}</strong>
                 </article>
               </div>
+              @if (assignedBasis(cashflow) && cashflow.receivedIncome !== null && cashflow.receivedIncome !== undefined) {
+                <div class="secondary-cash" data-testid="real-cash">
+                  <h3>Caja real (fecha de recepción)</h3>
+                  <div class="kpi-grid">
+                    <article class="metric-card">
+                      <span>Ingresos recibidos en el rango</span>
+                      <strong>{{ cashflow.receivedIncome | money }}</strong>
+                    </article>
+                    <article class="metric-card" [class.positive]="receivedNet(cashflow) >= 0" [class.negative]="receivedNet(cashflow) < 0">
+                      <span>Neto de caja</span>
+                      <strong>{{ receivedNet(cashflow) | money }}</strong>
+                    </article>
+                  </div>
+                  @if (bridgeNote(cashflow.incomeBridge); as note) {
+                    <p class="basis-note" role="note">{{ note }}</p>
+                  }
+                </div>
+              }
               @if (hasReconciliation(cashflow.reconciliation); as reconciliation) {
                 <p class="reconciliation-help" data-testid="reconciliation-help">
                   <span>Conciliaciones con pagos de deuda</span>
@@ -954,7 +973,28 @@ export class DashboardPageComponent implements OnInit {
     }
 
     const money = (value: number) => formatMoney(value);
-    return `Por fecha de recepción: ${money(bridge.received)} · Por período asignado: ${money(bridge.assigned)} (diferencia ${money(bridge.difference)}). Un ingreso asignado a otro período cuenta en ese período, no en el de su fecha.`;
+    return `Por fecha de recepción: ${money(bridge.received)} · Por período asignado: ${money(bridge.assigned)} (diferencia ${money(bridge.difference)}). Un ingreso asignado a otro período cuenta en ese período, no en el de su fecha; la caja real solo mira cuándo entró el dinero.`;
+  }
+
+  /** Backends antiguos no envían `incomeBasis`: sus totales son por fecha de recepción. */
+  assignedBasis(cashflow: CashflowSummaryResponseDto): boolean {
+    return (cashflow.incomeBasis ?? (cashflow.assignedIncome != null ? 'ASSIGNED' : 'RECEIVED')) === 'ASSIGNED';
+  }
+
+  cashflowTitle(cashflow: CashflowSummaryResponseDto): string {
+    return this.assignedBasis(cashflow) ? 'Resultado del período financiero' : 'Flujo de caja real';
+  }
+
+  /** Rango consultado y, si coincide con un período resuelto, su nombre («Enero 2027 (15 dic – 14 ene)»). */
+  periodRangeText(from: string, to: string): string {
+    const period = this.periodStore.periodForRange(from, to);
+    const range = `${from} a ${to}`;
+
+    return period ? `${formatPeriodLabel(period, { alwaysRange: true })} · ${range}` : range;
+  }
+
+  receivedNet(cashflow: CashflowSummaryResponseDto): number {
+    return cashflow.netReceivedCashflow ?? (cashflow.receivedIncome ?? 0) - cashflow.totalOutflow;
   }
 
   advancedFilterVisible(filter: AdvancedFilter): boolean {

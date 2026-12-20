@@ -49,7 +49,9 @@ export class AnalyticsApiService {
       to,
       participantId: filters.participantId,
       categoryId: singleCategoryFilter(filters),
-      paymentMethodId: filters.paymentMethodId
+      paymentMethodId: filters.paymentMethodId,
+      // El resultado del período usa siempre el período asignado; la caja real (recibido) llega en la misma respuesta.
+      incomeBasis: 'ASSIGNED'
     });
   }
 
