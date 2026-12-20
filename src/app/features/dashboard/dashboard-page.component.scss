@@ -411,3 +411,16 @@ button:disabled {
   display: inline-flex;
   vertical-align: middle;
 }
+
+.secondary-cash {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  opacity: 0.92;
+
+  h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--color-text-muted, inherit);
+  }
+}

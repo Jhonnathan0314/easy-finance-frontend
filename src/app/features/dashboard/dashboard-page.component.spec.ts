@@ -267,9 +267,9 @@ describe('DashboardPageComponent', () => {
     expect(text).not.toContain('Refrescar');
     expect(text).not.toContain('Aplicar mes');
     expect(text).toContain('Flujo de caja real');
-    expect(text).toContain('Ingresos reales');
-    expect(text).toContain('Gastos reales pagados');
-    expect(text).toContain('Pagos deuda');
+    expect(text).toContain('Ingresos recibidos');
+    expect(text).toContain('Gastos pagados');
+    expect(text).toContain('Pagos de deuda');
     expect(text).toContain('Compras cuotas');
     expect(text).toContain('Total conceptual');
   });
@@ -777,6 +777,50 @@ describe('DashboardPageComponent', () => {
 
   describe('base de los ingresos (CICLOS-01 F4)', () => {
     const bridge = { received: 3000000, assigned: 3500000, difference: 500000 };
+
+    it('shows the period result by assigned income with the real-cash block, for the reported case', () => {
+      const fixture = configure({
+        cashflowSummary: {
+          ...cashflowSummary,
+          from: '2026-12-15',
+          to: '2027-01-14',
+          incomeBasis: 'ASSIGNED',
+          totalIncome: 26667700,
+          totalSimpleExpenseOutflow: 684702,
+          totalDebtPaymentOutflow: 1699354,
+          totalOutflow: 2384056,
+          netCashflow: 24283644,
+          receivedIncome: 5952100,
+          assignedIncome: 26667700,
+          netReceivedCashflow: 3568044,
+          incomeBridge: { received: 5952100, assigned: 26667700, difference: 20715600 }
+        }
+      });
+      const root = fixture.nativeElement as HTMLElement;
+      const clean = (value: string | null) => (value ?? '').replace(/[\u00a0\u202f]/g, ' ');
+      const text = clean(root.textContent);
+
+      expect(text).toContain('Resultado del período financiero');
+      expect(text).toContain('Ingresos por período financiero asignado');
+      expect(text).toContain('Ingresos del período (asignados)');
+      expect(text).toContain('Neto del período');
+      for (const amount of ['26.667.700', '684.702', '1.699.354', '2.384.056', '24.283.644']) {
+        expect(text).toContain(amount);
+      }
+      const real = clean((root.querySelector('[data-testid="real-cash"]') as HTMLElement).textContent);
+      expect(real).toContain('Caja real (fecha de recepción)');
+      expect(real).toContain('5.952.100');
+      expect(real).toContain('3.568.044');
+      expect(real).toContain('Por fecha de recepción:');
+    });
+
+    it('tolerates a backend without the new fields (legacy received basis)', () => {
+      const root = configure().nativeElement as HTMLElement;
+
+      expect(root.querySelector('[data-testid="real-cash"]')).toBeNull();
+      expect(root.textContent).toContain('Flujo de caja real');
+      expect(root.textContent).toContain('Neto de caja');
+    });
 
     it('labels the cash flow as real cash by received date and explains the difference with the assigned period only when there is one', () => {
       const fixture = configure({ cashflowSummary: { ...cashflowSummary, incomeBasis: 'RECEIVED', incomeBridge: bridge } });

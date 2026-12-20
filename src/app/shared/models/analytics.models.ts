@@ -92,8 +92,14 @@ export interface CashflowSummaryResponse {
   totalDebtPaymentAlreadyWithheld: number;
   reconciliation?: ReconciliationAnalyticsSummary | null;
   generatedAt: string;
-  /** Siempre RECEIVED: el flujo de caja real usa la fecha de recepción. */
+  /** Base de `totalIncome` y `netCashflow`: ASSIGNED (período asignado, defecto) o RECEIVED. Ausente en backends antiguos (= RECEIVED). */
   incomeBasis?: IncomeBasis | null;
+  /** Ingresos por fecha de recepción en el rango (caja real). */
+  receivedIncome?: number | null;
+  /** Ingresos por período financiero asignado en el rango. */
+  assignedIncome?: number | null;
+  /** receivedIncome - totalOutflow. */
+  netReceivedCashflow?: number | null;
   incomeBridge?: IncomeBridge | null;
 }
 
