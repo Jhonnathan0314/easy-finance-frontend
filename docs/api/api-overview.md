@@ -116,9 +116,9 @@ Authorization: Bearer <accessToken>
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/v1/accounts/{accountId}/analytics/monthly-summary?year=&month=` | Monthly financial summary. |
-| GET | `/api/v1/accounts/{accountId}/analytics/cashflow-summary?from=&to=` | Real-money cashflow totals. Query: `participantId`, `categoryId`, `paymentMethodId`. |
+| GET | `/api/v1/accounts/{accountId}/analytics/cashflow-summary?from=&to=` | Cashflow totals. Query: `participantId`, `categoryId`, `paymentMethodId`, `incomeBasis` (`ASSIGNED` default, or `RECEIVED`). `totalIncome`/`netCashflow` follow the basis; also returns `incomeBasis`, `receivedIncome`, `assignedIncome`, `netReceivedCashflow`. |
 | GET | `/api/v1/accounts/{accountId}/analytics/expense-summary?from=&to=` | Conceptual expense/purchase totals. Query: `categoryId`, `paymentMethodId`, `participantId`, `status`, `paymentState`, `expenseType`. |
-| GET | `/api/v1/accounts/{accountId}/analytics/cashflow?from=&to=&groupBy=` | Real-money cashflow series grouped by `DAY`, `WEEK`, or `MONTH`. Query: `participantId`. |
+| GET | `/api/v1/accounts/{accountId}/analytics/cashflow?from=&to=&groupBy=` | Real-money cashflow series grouped by `DAY`, `WEEK`, or `MONTH`. Query: `participantId`, `incomeBasis` (`ASSIGNED` default for `CYCLE`, `RECEIVED` for other groupings); response includes `incomeBasis`. |
 | GET | `/api/v1/accounts/{accountId}/analytics/expenses-by-category?from=&to=` | Expense category breakdown. Query: `categoryId`, `paymentMethodId`, `participantId`, `status`, `paymentState`, `expenseType`. |
 | GET | `/api/v1/accounts/{accountId}/analytics/expenses-by-payment-method?from=&to=` | Expense payment-method breakdown. Query: `categoryId`, `paymentMethodId`, `participantId`, `status`, `paymentState`, `expenseType`. |
 | GET | `/api/v1/accounts/{accountId}/analytics/expenses-by-payment-method-type?from=&to=` | Expense payment-method type breakdown. Query: `categoryId`, `participantId`, `status`, `paymentState`, `expenseType`. |
