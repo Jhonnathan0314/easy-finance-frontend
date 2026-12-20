@@ -41,6 +41,12 @@ describe('FinancialFlowsPageComponent (EF-09)', () => {
     expect(q('legacy-note')?.textContent).toContain('consumo conceptual');
   });
 
+  it('states that incomes are by movement date, not by assigned period, and points to the summary', () => {
+    setup();
+    expect(q('flows-basis-note')?.textContent).toContain('por fecha del movimiento (no por período asignado)');
+    expect(q('link-dashboard')).not.toBeNull();
+  });
+
   it('shows economic consumption split into non-financial, paid and withheld financial cost, plus monetary total and economic result', () => {
     setup();
     expect(q('consumption-nonfinancial')?.textContent).toContain('400.000');
