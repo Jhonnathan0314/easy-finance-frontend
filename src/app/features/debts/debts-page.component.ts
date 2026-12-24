@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import {  catchError, debounceTime, merge, of, switchMap, take, finalize } from 'rxjs';
+import { switchMap, take, finalize } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -24,22 +24,20 @@ import {
   DatePrecision,
   RepaymentMode,
   DebtPaymentReconciliation,
-  DuplicatePaymentMatch,
   PaymentMethodResponseDto,
-  ProposedPayment,
-  ReconcileExpenseRequest,
-  RegisterDebtPaymentRequest
+  ReconcileExpenseRequest
 } from '../../shared/models';
 import { enumLabel } from '../../shared/ui/enum-labels';
 import { rememberFocus, restoreFocus } from '../../shared/ui/focus.utils';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
+import { DebtPaymentFormLogic, associatedExpenseValidator, canRegisterDebtPayment, debtPaymentAmountValidator, expectedInterestOf, paymentTypeLabelFor, toCents } from './debt-payment-form.logic';
 import { CapitalMovementsComponent } from './interest-only/capital-movements.component';
 import { InterestSimulatorComponent } from './interest-only/interest-simulator.component';
 import { formatPercent, isInterestOnly, movementDateText, paymentKindText, percentToFraction } from './interest-only/interest-only.utils';
 import { GENERAL_DEBT_MESSAGES, GENERIC_ERROR_MESSAGE, interestOnlyMessage } from './interest-only/interest-only-errors';
 import { ReconcileExpenseDialogComponent } from './reconciliation/reconcile-expense-dialog.component';
 import { ReconciliationDetailDialogComponent } from './reconciliation/reconciliation-detail-dialog.component';
-import { reconciliationMessage, trapTabKey, treatmentShortLabel } from './reconciliation/reconciliation-messages';
+import { reconciliationMessage, trapTabKey } from './reconciliation/reconciliation-messages';
 import { DateEsPipe, MoneyPipe } from '../../shared/format/format.pipes';
 import { serverMessageOrGeneric } from '../../core/errors/error-text';
 import { DialogService } from '../../shared/dialog/dialog.service';
@@ -882,15 +880,20 @@ export class DebtsPageComponent implements OnInit {
   readonly paymentFormError = signal<string | null>(null);
   readonly linkingPayment = signal<DebtPaymentResponseDto | null>(null);
   readonly viewingReconciliationPayment = signal<DebtPaymentResponseDto | null>(null);
-  readonly selectingExistingExpense = signal(false);
+  /** Estado y reglas del formulario de pago (modo registro): compartido con Acciones rápidas (debt-payment-form.logic.ts). */
+  private readonly payLogic = new DebtPaymentFormLogic({
+    debt: () => this.selectedDebt(),
+    active: () => this.showPaymentForm() && !this.editingPayment(),
+    accountId: () => this.accountId()
+  });
+  readonly selectingExistingExpense = this.payLogic.selectingExistingExpense;
   /** EF-03: third option of the expense choice ("vincular un gasto que ya tengo"). */
-  readonly linkMode = signal(false);
-  readonly selectionInvalidated = signal(false);
-  readonly expenseMode = computed<'NONE' | 'CREATE' | 'LINK'>(() => (this.linkMode() ? 'LINK' : this.createExpenseValue() ? 'CREATE' : 'NONE'));
-  private readonly createExpenseValue = signal(false);
-  readonly proposedPayment = signal<ProposedPayment | null>(null);
-  readonly selectedReconciliation = signal<ReconcileExpenseRequest | null>(null);
-  readonly duplicateMatches = signal<DuplicatePaymentMatch[]>([]);
+  readonly linkMode = this.payLogic.linkMode;
+  readonly selectionInvalidated = this.payLogic.selectionInvalidated;
+  readonly expenseMode = this.payLogic.expenseMode;
+  readonly proposedPayment = this.payLogic.proposedPayment;
+  readonly selectedReconciliation = this.payLogic.selectedReconciliation;
+  readonly duplicateMatches = this.payLogic.duplicateMatches;
   readonly reclassifyingPayment = signal<DebtPaymentResponseDto | null>(null);
   readonly reclassifyError = signal<string | null>(null);
   readonly reclassifyForm = this.fb.group({
@@ -976,24 +979,7 @@ export class DebtsPageComponent implements OnInit {
     status: ['ACTIVE' as DebtPaymentStatus]
   });
 
-  readonly paymentForm = this.fb.group(
-    {
-      paymentType: ['INSTALLMENT' as DebtPaymentType, [Validators.required]],
-      capitalAmount: [0, [Validators.required, Validators.min(0)]],
-      interestAmount: [0, [Validators.min(0)]],
-      paymentDate: [today(), [Validators.required]],
-      notes: ['', [Validators.maxLength(1000)]],
-      createExpense: [false],
-      alreadyWithheld: [false],
-      categoryId: [0],
-      paymentMethodId: [0],
-      /** EF-09: medio de pago del pago sin gasto asociado (0 = ninguno). */
-      cashPaymentMethodId: [0],
-      expenseDescription: ['', [Validators.maxLength(500)]],
-      paymentMethodAction: ['KEEP' as 'KEEP' | 'CHANGE' | 'REMOVE']
-    },
-    { validators: [associatedExpenseValidator, debtPaymentAmountValidator] }
-  );
+  readonly paymentForm = this.payLogic.paymentForm;
 
   ngOnInit(): void {
     this.manualDebtForm.controls.repaymentMode.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((mode) => {
@@ -1002,52 +988,7 @@ export class DebtsPageComponent implements OnInit {
         this.manualDebtForm.patchValue({ installmentCount: null, installmentAmount: null }, { emitEvent: false });
       }
     });
-    this.paymentForm.controls.alreadyWithheld.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((withheld) => {
-      const createExpense = this.paymentForm.controls.createExpense;
-      if (withheld) {
-        // ALREADY_WITHHELD no admite medio de pago (422 DEBT_PAYMENT_METHOD_NOT_ALLOWED).
-        this.paymentForm.controls.cashPaymentMethodId.setValue(0);
-        createExpense.setValue(false);
-        createExpense.disable();
-        this.linkMode.set(false);
-        this.selectedReconciliation.set(null);
-      } else {
-        createExpense.enable();
-      }
-    });
-    this.paymentForm.controls.createExpense.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((create) => {
-      this.createExpenseValue.set(!!create);
-      if (create) {
-        this.linkMode.set(false);
-        this.selectedReconciliation.set(null);
-      }
-    });
-    // A selected existing expense was previewed for specific payment data: any change to it invalidates the selection.
-    merge(
-      this.paymentForm.controls.paymentType.valueChanges,
-      this.paymentForm.controls.capitalAmount.valueChanges,
-      this.paymentForm.controls.interestAmount.valueChanges,
-      this.paymentForm.controls.paymentDate.valueChanges
-    )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        if (this.selectedReconciliation()) {
-          this.selectionInvalidated.set(true);
-        }
-        this.selectedReconciliation.set(null);
-      });
-    // Informational duplicate warning: never blocks and never selects anything.
-    merge(
-      this.paymentForm.controls.capitalAmount.valueChanges,
-      this.paymentForm.controls.interestAmount.valueChanges,
-      this.paymentForm.controls.paymentDate.valueChanges
-    )
-      .pipe(
-        debounceTime(400),
-        switchMap(() => this.checkDuplicates()),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe((matches) => this.duplicateMatches.set(matches));
+    this.payLogic.init();
     this.loadCatalogs();
     this.loadMembers();
     this.patchFilterForms(this.debtsStore.loadPersistedFilters(this.accountId()));
@@ -1238,27 +1179,8 @@ export class DebtsPageComponent implements OnInit {
     this.paymentFormTrigger = rememberFocus();
     this.paymentFormError.set(null);
     this.editingPayment.set(null);
-    this.selectedReconciliation.set(null);
-    this.linkMode.set(false);
-    this.createExpenseValue.set(false);
-    this.selectionInvalidated.set(false);
-    this.duplicateMatches.set([]);
     this.detailTab.set('summary');
-    this.paymentForm.reset({
-      paymentType: 'INSTALLMENT',
-      capitalAmount: 0,
-      // EF-05: sugerencia EDITABLE (nunca forzada ni validada contra el esperado) en deudas de interés periódico.
-      interestAmount: isInterestOnly(debt) ? this.expectedInterest(debt) : 0,
-      paymentDate: today(),
-      notes: '',
-      createExpense: false,
-      alreadyWithheld: false,
-      categoryId: 0,
-      paymentMethodId: 0,
-      cashPaymentMethodId: 0,
-      expenseDescription: ''
-    });
-    this.paymentForm.controls.createExpense.enable();
+    this.payLogic.resetForNew(debt);
     this.showPaymentForm.set(true);
   }
 
@@ -1307,80 +1229,23 @@ export class DebtsPageComponent implements OnInit {
   }
 
   startSelectExistingExpense(): void {
-    const debt = this.selectedDebt();
-    const raw = this.paymentForm.getRawValue();
-
-    if (!debt || this.paymentForm.invalid || raw.alreadyWithheld || raw.createExpense) {
-      this.paymentForm.markAllAsTouched();
-      return;
-    }
-
-    this.proposedPayment.set({
-      paymentType: raw.paymentType,
-      capitalAmount: raw.capitalAmount,
-      interestAmount: raw.paymentType === 'CAPITAL_PAYMENT' ? 0 : raw.interestAmount,
-      paymentDate: raw.paymentDate,
-      participantId: this.authStore.user()?.participantId ?? null
-    });
-    this.selectingExistingExpense.set(true);
+    this.payLogic.startSelectExistingExpense();
   }
 
   setExpenseMode(mode: 'NONE' | 'CREATE' | 'LINK'): void {
-    const control = this.paymentForm.controls.createExpense;
-
-    if (this.paymentForm.controls.alreadyWithheld.value && mode !== 'NONE') {
-      return;
-    }
-
-    this.selectionInvalidated.set(false);
-
-    if (mode === 'LINK') {
-      control.setValue(false);
-      this.linkMode.set(true);
-
-      if (!this.selectedReconciliation()) {
-        this.startSelectExistingExpense();
-      }
-
-      return;
-    }
-
-    this.linkMode.set(false);
-    this.selectedReconciliation.set(null);
-    control.setValue(mode === 'CREATE');
+    this.payLogic.setExpenseMode(mode);
   }
 
   onExistingExpenseSelected(request: ReconcileExpenseRequest): void {
-    this.linkMode.set(true);
-    this.selectionInvalidated.set(false);
-    this.selectedReconciliation.set(request);
-    this.selectingExistingExpense.set(false);
-    this.paymentForm.controls.createExpense.setValue(false, { emitEvent: false });
-    this.paymentForm.controls.alreadyWithheld.setValue(false, { emitEvent: false });
+    this.payLogic.onExistingExpenseSelected(request);
   }
 
   clearSelectedReconciliation(): void {
-    this.selectedReconciliation.set(null);
-    this.linkMode.set(false);
+    this.payLogic.clearSelectedReconciliation();
   }
 
   treatmentLabel2(selection: ReconcileExpenseRequest): string {
-    return selection.differenceTreatment ? `Tratamiento de la diferencia: ${treatmentShortLabel(selection.differenceTreatment)}.` : '';
-  }
-
-  private checkDuplicates() {
-    const debt = this.selectedDebt();
-    const raw = this.paymentForm.getRawValue();
-    const amount = Number(raw.capitalAmount || 0) + (raw.paymentType === 'CAPITAL_PAYMENT' ? 0 : Number(raw.interestAmount || 0));
-
-    if (!debt || !this.showPaymentForm() || this.editingPayment() || !raw.paymentDate || amount <= 0) {
-      return of([] as DuplicatePaymentMatch[]);
-    }
-
-    return this.debtsStore.checkPossibleDuplicatePayment(this.accountId(), debt.id, raw.paymentDate, amount).pipe(
-      switchMap((response) => of(response.possibleMatches ?? [])),
-      catchError(() => of([] as DuplicatePaymentMatch[]))
-    );
+    return this.payLogic.treatmentLabel2(selection);
   }
 
   treatmentLabel(treatment: DebtPaymentCashflowTreatment | undefined): string {
@@ -1550,78 +1415,25 @@ export class DebtsPageComponent implements OnInit {
       return;
     }
 
-    if (!debt || this.paymentForm.invalid || !this.canRegisterPayment(debt)) {
-      this.paymentForm.markAllAsTouched();
-      return;
-    }
-
-    const raw = this.paymentForm.getRawValue();
-    const interestAmount = raw.paymentType === 'CAPITAL_PAYMENT' ? 0 : raw.interestAmount;
-
-    if (toCents(raw.capitalAmount) > toCents(debt.remainingAmount)) {
-      this.paymentFormError.set('El pago no puede superar el saldo pendiente.');
-      return;
-    }
-
-    if (this.linkMode() && !raw.alreadyWithheld && !raw.createExpense && !this.selectedReconciliation()) {
-      this.paymentFormError.set('Elegiste vincular un gasto que ya tienes: selecciónalo o cambia la opción a «Solo registrar el pago».');
-      return;
-    }
-
-    const request: RegisterDebtPaymentRequest = {
-      paymentType: raw.paymentType,
-      capitalAmount: raw.capitalAmount,
-      interestAmount,
-      paymentDate: raw.paymentDate,
-      notes: raw.notes || null,
-      createExpense: raw.alreadyWithheld ? false : raw.createExpense,
-      cashflowTreatment: raw.alreadyWithheld ? 'ALREADY_WITHHELD' : 'CASH_OUTFLOW'
-    };
-
-    const reconcileExpense = this.selectedReconciliation();
-
-    if (reconcileExpense && !raw.alreadyWithheld && !request.createExpense) {
-      request.reconcileExpense = reconcileExpense;
-    }
-
-    if (!raw.alreadyWithheld && !request.createExpense && !request.reconcileExpense && raw.cashPaymentMethodId) {
-      // EF-09: solo para pagos CASH_OUTFLOW sin gasto creado ni conciliado.
-      request.paymentMethodId = raw.cashPaymentMethodId;
-    }
-
-    if (request.createExpense) {
-      request.categoryId = raw.categoryId;
-      request.paymentMethodId = raw.paymentMethodId;
-      request.expenseDescription = raw.expenseDescription.trim();
-    }
-
-    this.debtsStore
-      .registerPayment(this.accountId(), debt.id, request)
-      .pipe(take(1))
-      .subscribe({
-        next: (response) => {
-          this.successMessage.set(
-            response.createdExpenseId
-              ? 'Pago registrado y gasto asociado creado.'
-              : request.reconcileExpense
-                ? `Pago registrado y conciliado con el gasto #${request.reconcileExpense.expenseId}.`
-                : 'Pago registrado.'
-          );
-          this.selectedReconciliation.set(null);
-          this.duplicateMatches.set([]);
-          this.paymentFormError.set(null);
-          this.showPaymentForm.set(false);
-          this.detailTab.set('history');
-          restoreFocus(this.paymentFormTrigger, '#detail-register-payment');
-        },
-        error: () => {
-          if (this.debtsStore.error()?.code === 'RECONCILIATION_PREVIEW_STALE') {
-            this.selectedReconciliation.set(null);
-            this.paymentFormError.set('Los datos cambiaron, revise nuevamente el gasto seleccionado antes de registrar el pago.');
-            this.debtsStore.clearError();
-          }
+    this.payLogic.register(debt, {
+      onBlocked: (message) => {
+        if (message) {
+          this.paymentFormError.set(message);
         }
-      });
+      },
+      onSuccess: (message) => {
+        this.successMessage.set(message);
+        this.paymentFormError.set(null);
+        this.showPaymentForm.set(false);
+        this.detailTab.set('history');
+        restoreFocus(this.paymentFormTrigger, '#detail-register-payment');
+      },
+      onError: (staleMessage) => {
+        if (staleMessage) {
+          this.paymentFormError.set(staleMessage);
+        }
+      }
+    });
   }
 
   private saveEditedPayment(debt: DebtResponseDto | null, payment: DebtPaymentResponseDto): void {
@@ -1713,7 +1525,7 @@ export class DebtsPageComponent implements OnInit {
   }
 
   canRegisterPayment(debt: DebtResponseDto): boolean {
-    return this.accountStore.selectedAccount()?.status === 'ACTIVE' && debt.state === 'ACTIVE';
+    return canRegisterDebtPayment(this.accountStore.selectedAccount()?.status, debt);
   }
 
   /** EF-05: una deuda de interés periódico con pagos activos no se puede cancelar (el backend responde 422). */
@@ -1747,7 +1559,7 @@ export class DebtsPageComponent implements OnInit {
   // --- EF-05: cifras de deudas de interés periódico (con respaldo si el bloque no viene) ---
 
   expectedInterest(debt: DebtResponseDto): number {
-    return debt.interest?.expectedInterestPerPeriod ?? Math.round(debt.remainingAmount * (debt.periodicInterestRate ?? 0));
+    return expectedInterestOf(debt);
   }
 
   interestPaid(debt: DebtResponseDto): number {
@@ -1779,7 +1591,7 @@ export class DebtsPageComponent implements OnInit {
   }
 
   paymentTypeLabel(type: DebtPaymentType, debt: DebtResponseDto): string {
-    return isInterestOnly(debt) && type === 'INSTALLMENT' ? 'Cuota' : enumLabel(type);
+    return paymentTypeLabelFor(type, debt, enumLabel);
   }
 
   scheduledTotal(debt: DebtResponseDto): number {
@@ -1946,34 +1758,10 @@ export function budgetCategoryRequiredValidator(control: AbstractControl): Valid
   return control.get('includeInBudget')?.value && !control.get('budgetCategoryId')?.value ? { budgetCategoryRequired: true } : null;
 }
 
-export function debtPaymentAmountValidator(control: AbstractControl): ValidationErrors | null {
-  const paymentType = control.get('paymentType')?.value;
-  const capitalAmount = Number(control.get('capitalAmount')?.value) || 0;
-  const interestAmount = paymentType === 'CAPITAL_PAYMENT' ? 0 : Number(control.get('interestAmount')?.value) || 0;
-
-  return capitalAmount + interestAmount > 0 ? null : { paymentAmountRequired: true };
-}
-
 export function reasonLengthValidator(control: AbstractControl): ValidationErrors | null {
   const length = typeof control.value === 'string' ? control.value.trim().length : 0;
 
   return length >= 5 && length <= 500 ? null : { reasonLength: true };
-}
-
-export function associatedExpenseValidator(control: AbstractControl): ValidationErrors | null {
-  const createExpense = Boolean(control.get('createExpense')?.value);
-
-  if (!createExpense) {
-    return null;
-  }
-
-  const categoryId = Number(control.get('categoryId')?.value);
-  const paymentMethodId = Number(control.get('paymentMethodId')?.value);
-  const expenseDescription = control.get('expenseDescription')?.value;
-
-  return categoryId > 0 && paymentMethodId > 0 && typeof expenseDescription === 'string' && expenseDescription.trim()
-    ? null
-    : { associatedExpenseRequired: true };
 }
 
 function today(): string {
@@ -1985,6 +1773,4 @@ function today(): string {
   return `${year}-${month}-${day}`;
 }
 
-function toCents(value: number): number {
-  return Math.round(value * 100);
-}
+export { associatedExpenseValidator, debtPaymentAmountValidator };
