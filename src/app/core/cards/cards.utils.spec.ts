@@ -1,4 +1,4 @@
-import { BASIS_LEGEND, amountText, basisLabel, canWriteCard, cardLiabilityBasisLabel, dateValueText, directionOf, minimumText, movementErrors, overdueKindText, paymentApplicationLabel, termsHints, termsRuleText } from './cards.utils';
+import { BASIS_LEGEND, amountText, basisLabel, canWriteCard, cardArtFor, cardLiabilityBasisLabel, dateValueText, directionOf, minimumText, movementErrors, overdueKindText, paymentApplicationLabel, termsHints, termsRuleText } from './cards.utils';
 import { OVERDUE_KIND_TEXTS } from '../../shared/labels/domains/cards.labels';
 
 describe('cards.utils (EF-11)', () => {
@@ -70,5 +70,22 @@ describe('cards.utils (EF-11)', () => {
     expect(canWriteCard({ isAdmin: false, active: true, participantId: 9 }, { ownerParticipantId: 7 })).toBeFalse();
     expect(canWriteCard({ isAdmin: false, active: true, participantId: 9 }, { ownerParticipantId: null })).toBeFalse();
     expect(canWriteCard({ isAdmin: true, active: false, participantId: 7 }, { ownerParticipantId: 7 })).toBeFalse();
+  });
+});
+
+describe('cardArtFor', () => {
+  it('elige la imagen según franquicia y categoría del nombre', () => {
+    expect(cardArtFor('AMERICAN EXPRESS PLATINUM JONATAN')?.src).toBe('cards/amex-platinum.png');
+    expect(cardArtFor('MASTERCARD BLACK MARY')?.src).toBe('cards/mastercard-black.png');
+    expect(cardArtFor('VISA CLÁSICA MARY')?.src).toBe('cards/visa-clasica.png');
+    expect(cardArtFor('Visa Infinite Jonatan')?.src).toBe('cards/visa-infinite.png');
+    expect(cardArtFor('Visa Infinite Jonatan')?.alt).toContain('Visa Infinite');
+  });
+
+  it('no muestra imagen cuando el nombre no coincide', () => {
+    expect(cardArtFor('Visa')).toBeNull();
+    expect(cardArtFor('Mastercard vieja')).toBeNull();
+    expect(cardArtFor('')).toBeNull();
+    expect(cardArtFor(undefined)).toBeNull();
   });
 });
