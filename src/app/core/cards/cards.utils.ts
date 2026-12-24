@@ -257,3 +257,19 @@ export function remainingForExpense(
 
   return { effective, used, remaining: Math.max(Math.round((effective - used) * 100) / 100, 0) };
 }
+
+/** Imágenes de plástico de las tarjetas conocidas (public/cards). Se elige por el nombre; sin coincidencia no se muestra imagen. */
+const CARD_ART: ReadonlyArray<{ pattern: RegExp; file: string; label: string }> = [
+  { pattern: /american\s*express.*platinum|amex.*platinum/, file: 'amex-platinum', label: 'American Express Platinum' },
+  { pattern: /master\s*card.*black/, file: 'mastercard-black', label: 'Mastercard Black' },
+  { pattern: /visa.*infinite/, file: 'visa-infinite', label: 'Visa Infinite' },
+  { pattern: /visa.*cl[aá]sica|visa.*classic/, file: 'visa-clasica', label: 'Visa Clásica' }
+];
+
+export interface CardArt { src: string; alt: string }
+
+export function cardArtFor(name: string | null | undefined): CardArt | null {
+  const normalized = (name ?? '').toLowerCase();
+  const found = CARD_ART.find(entry => entry.pattern.test(normalized));
+  return found ? { src: `cards/${found.file}.png`, alt: `Imagen de la tarjeta ${found.label}` } : null;
+}
