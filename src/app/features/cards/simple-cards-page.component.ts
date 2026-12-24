@@ -23,7 +23,7 @@ import { formatMoney } from '../../shared/format/format';
     .card-panel, .config-panel { display: grid; gap: 1rem; }
     .card-heading { align-items: start; }
     .card-heading h2 { font-size: 1.15rem; }
-    .card-art { width: 5.5rem; height: auto; border-radius: .4rem; box-shadow: 0 1px 4px rgba(0,0,0,.25); flex: none; }
+    .card-art { width: 5.5rem; height: auto; border-radius: .4rem; box-shadow: 0 1px 4px rgba(0,0,0,.25); outline: 1px solid rgba(255,255,255,.18); outline-offset: -1px; flex: none; }
     .card-title { display: flex; align-items: center; gap: .75rem; min-width: 0; }
     .owner { margin: .25rem 0 0; font-size: .9rem; }
     .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 0; min-width: 0; }
@@ -69,7 +69,7 @@ import { formatMoney } from '../../shared/format/format';
       <div class="cards-grid">
         @for (card of cards(); track card.paymentMethodId) {
           <article class="panel card-panel" [attr.data-testid]="'simple-card-' + card.paymentMethodId">
-            <div class="card-heading"><div class="card-title">@if (art(card.name); as img) { <img class="card-art" [src]="img.src" [alt]="img.alt" width="88" height="55" loading="lazy" [attr.data-testid]="'card-art-' + card.paymentMethodId" /> }<div><h2>{{ card.name }}</h2><p class="owner">{{ card.ownerName || 'Compartida' }}</p></div></div></div>
+            <div class="card-heading"><div class="card-title">@if (art(card.name); as img) { <img class="card-art" [src]="img.src" [alt]="img.alt" width="88" height="55" [attr.data-testid]="'card-art-' + card.paymentMethodId" /> }<div><h2>{{ card.name }}</h2><p class="owner">{{ card.ownerName || 'Compartida' }}</p></div></div></div>
             @if (!card.configured) { <p class="hint">Sin configurar: algunos datos de cupo o calendario no están disponibles.</p> }
             <dl class="summary">
               <div class="figure primary"><dt>Deuda total</dt><dd>{{ card.debtTotal | money }}</dd></div>

@@ -11,8 +11,8 @@ import { DateEsPipe, MoneyPipe } from '../../shared/format/format.pipes';
   :host { display: block; }
   .detail-header, .detail-header > div, .actions { display: flex; gap: .75rem; }
   .detail-header { align-items: start; justify-content: space-between; }
-  .card-art { width: 7.5rem; height: auto; border-radius: .5rem; box-shadow: 0 1px 5px rgba(0,0,0,.3); flex: none; }
-  .detail-header > .card-title { align-items: center; gap: 1rem; } .card-title > div { display: flex; gap: .75rem; }
+  .card-art { width: 7.5rem; height: auto; border-radius: .5rem; box-shadow: 0 1px 5px rgba(0,0,0,.3); outline: 1px solid rgba(255,255,255,.18); outline-offset: -1px; flex: none; }
+  .detail-header > .card-title { align-items: center; gap: 1rem; } .card-title > div { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
   .detail-header h1, .detail-header p, .panel h2 { margin: 0; }
   .detail-header p, .meta, .empty-consumptions, .consumption-meta { color: var(--color-text-secondary); }
   .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 0; }
