@@ -44,6 +44,7 @@
 
 .qa-grid-register {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
 }
 
 .qa-grid-tools {
