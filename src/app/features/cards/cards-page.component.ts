@@ -4,7 +4,7 @@ import { take } from 'rxjs';
 
 import { cardErrorMessage } from '../../core/cards/cards-errors';
 import { CardsStore } from '../../core/cards/cards.store';
-import { amountText, dateValueText, cardArtFor, minimumText, openingStatusLabel, overdueKindLabel, overdueKindText, periodStatusLabel } from '../../core/cards/cards.utils';
+import { amountText, dateValueText, minimumText, openingStatusLabel, overdueKindLabel, overdueKindText, periodStatusLabel } from '../../core/cards/cards.utils';
 import { AccountStore } from '../../core/state/account.store';
 import { BasisBadgeComponent, CardLegendComponent } from './card-shared.component';
 import { LIQUIDITY_STYLES } from '../liquidity/liquidity-styles';
@@ -15,7 +15,7 @@ import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.comp
   selector: 'ef-cards-page',
   standalone: true,
   imports: [RouterLink, BasisBadgeComponent, CardLegendComponent, LiquidityWarningsComponent],
-  styles: [LIQUIDITY_STYLES, `.cards { display: grid; gap: 1rem; } .card-art { width: 5.5rem; height: auto; border-radius: 0.4rem; box-shadow: 0 1px 4px rgba(0,0,0,.25); flex: none; } .card-title { display: flex; align-items: center; gap: 0.75rem; min-width: 0; } .card-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }`],
+  styles: [LIQUIDITY_STYLES, `.cards { display: grid; gap: 1rem; } .card-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }`],
   template: `
     <section class="page-shell" aria-labelledby="cards-title" data-testid="cards-page">
       <header>
@@ -59,10 +59,7 @@ import { LiquidityWarningsComponent } from '../liquidity/liquidity-warnings.comp
             @for (card of view.cards; track card.financialAccountId) {
               <article class="panel stack" [attr.aria-labelledby]="'card-' + card.financialAccountId" [attr.data-testid]="'card-' + card.financialAccountId">
                 <div class="card-head">
-                  <div class="card-title">
-                    @if (art(card.name); as img) { <img class="card-art" [src]="img.src" [alt]="img.alt" width="88" height="55" loading="lazy" [attr.data-testid]="'card-art-' + card.financialAccountId" /> }
-                    <h2 [id]="'card-' + card.financialAccountId">{{ card.name }}</h2>
-                  </div>
+                  <h2 [id]="'card-' + card.financialAccountId">{{ card.name }}</h2>
                   <span>
                     @if (card.inactive) { <span class="badge warn" data-testid="card-inactive">Inactiva</span> } @else { <span class="badge ok">Activa</span> }
                     <span class="badge muted">{{ store.ownerName(card.ownerParticipantId) }}</span>
@@ -120,7 +117,6 @@ export class CardsPageComponent {
   protected readonly overdueLabel = overdueKindLabel;
   protected readonly overdueText = overdueKindText;
   protected readonly opening = openingStatusLabel;
-  protected readonly art = cardArtFor;
 
   constructor() {
     effect(() => {

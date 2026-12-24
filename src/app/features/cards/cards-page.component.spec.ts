@@ -32,10 +32,6 @@ describe('CardsPageComponent (EF-11 vista general)', () => {
     expect(bases).toContain('ESTIMATED');
   });
 
-  it('muestra la imagen de la tarjeta solo cuando el nombre es conocido', () => {
-    expect(q('card-art-13')).toBeNull();
-  });
-
   it('shows the legend with the FIFO label and the card liability basis', () => {
     setup();
     expect(q('legend-basis')?.textContent).toContain('Calculado');

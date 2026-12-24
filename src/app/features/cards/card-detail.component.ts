@@ -6,7 +6,7 @@ import { CardsApiService } from '../../core/cards/cards-api.service';
 import { cardErrorMessage } from '../../core/cards/cards-errors';
 import { BillingPeriodsView, CardSummaryView } from '../../core/cards/cards.models';
 import { CardsStore } from '../../core/cards/cards.store';
-import { amountText, cardArtFor, dateValueText, minimumText, overdueKindLabel, overdueKindText, periodStatusLabel } from '../../core/cards/cards.utils';
+import { amountText, dateValueText, minimumText, overdueKindLabel, overdueKindText, periodStatusLabel } from '../../core/cards/cards.utils';
 import { AccountStore } from '../../core/state/account.store';
 import { CardLegendComponent, BasisBadgeComponent } from './card-shared.component';
 import { CardMovementsComponent } from './card-movements.component';
@@ -24,7 +24,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
   selector: 'ef-card-detail',
   standalone: true,
   imports: [HelpButtonComponent, DateEsPipe, RouterLink, BasisBadgeComponent, CardLegendComponent, LiquidityWarningsComponent, CardPeriodsComponent, CardTermsComponent, CardOpeningComponent, CardStatementsComponent, CardMovementsComponent],
-  styles: [LIQUIDITY_STYLES, `.detail-title { display: flex; align-items: center; gap: 1rem; } .detail-art { width: 7.5rem; height: auto; border-radius: 0.5rem; box-shadow: 0 1px 5px rgba(0,0,0,.3); flex: none; }`],
+  styles: [LIQUIDITY_STYLES],
   template: `
     <section class="page-shell" aria-labelledby="card-detail-title" data-testid="card-detail">
       <a [routerLink]="['/app/accounts', accountId(), 'cards']" class="meta">← Tarjetas de crédito</a>
@@ -32,10 +32,7 @@ import { DateEsPipe } from '../../shared/format/format.pipes';
         <p class="error" role="alert" data-testid="detail-error">{{ text }}</p>
       } @else if (summary(); as s) {
         <header>
-          <div class="detail-title">
-            @if (art(s.name); as img) { <img class="detail-art" [src]="img.src" [alt]="img.alt" width="120" height="75" data-testid="detail-art" /> }
-            <h1 id="card-detail-title" class="page-title">{{ s.name }}</h1>
-          </div>
+          <h1 id="card-detail-title" class="page-title">{{ s.name }}</h1>
           <p class="page-subtitle">
             Tarjeta de crédito · {{ store.ownerName(s.ownerParticipantId) }} ·
             @if (s.inactive) { <span class="badge warn" data-testid="detail-inactive">Inactiva</span> } @else { <span class="badge ok">Activa</span> }
@@ -130,7 +127,6 @@ export class CardDetailComponent {
   readonly obligation = computed(() => this.summary()?.nextObligation ?? null);
   readonly canWrite = computed(() => this.store.canWrite(this.summary()));
   protected readonly money = amountText;
-  protected readonly art = cardArtFor;
   protected readonly dateText = dateValueText;
   protected readonly minimum = minimumText;
   protected readonly status = (value: string | undefined) => periodStatusLabel(value);

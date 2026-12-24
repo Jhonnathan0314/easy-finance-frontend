@@ -48,6 +48,17 @@ describe('SimpleCardsPageComponent', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
+  it('muestra la imagen solo en tarjetas con nombre conocido', () => {
+    const { fixture } = configure();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="card-art-5"]')).toBeNull();
+    fixture.componentInstance.cards.set([{ ...card, paymentMethodId: 6, name: 'VISA INFINITE JONATAN' }]);
+    fixture.detectChanges();
+    const img = root.querySelector('[data-testid="card-art-6"]') as HTMLImageElement | null;
+    expect(img?.getAttribute('src')).toBe('cards/visa-infinite.png');
+    expect(img?.alt).toContain('Visa Infinite');
+  });
+
   it('shows at most the card label-free layout and exposes the direct closing action', async () => {
     const { fixture, router } = configure();
     const navigate = spyOn(router, 'navigate').and.resolveTo(true);
