@@ -37,12 +37,12 @@ import { copText } from '../receivables/receivable.utils';
           <select data-testid="qa-collection-select" [value]="selectedId() ?? ''" (change)="select($any($event.target).value)">
             <option value="">Selecciona una cuenta por cobrar</option>
             @for (item of eligible(); track item.id) {
-              <option [value]="item.id" [selected]="item.id === selectedId()">{{ item.name }} · {{ item.counterpartyName }} · pendiente {{ money(item.amounts.outstandingPrincipal) }}</option>
+              <option [value]="item.id" [selected]="item.id === selectedId()">{{ item.name }} · pendiente {{ money(item.amounts.outstandingPrincipal) }}</option>
             }
           </select>
         </label>
         @for (item of selectedList(); track item.id) {
-          <p class="summary" data-testid="qa-collection-summary"><span>Capital pendiente actual: <strong>{{ money(item.amounts.outstandingPrincipal) }}</strong></span></p>
+          <p class="summary" data-testid="qa-collection-summary"><span>Deudor: <strong>{{ item.counterpartyName }}</strong></span><span>Capital pendiente actual: <strong>{{ money(item.amounts.outstandingPrincipal) }}</strong></span></p>
           <ef-movement-form
             [accountId]="accountId()"
             [receivable]="item"

@@ -346,9 +346,10 @@ describe('Acciones rápidas · Registrar cobro', () => {
     expect(api.listReceivables).toHaveBeenCalledWith(1, jasmine.objectContaining({ state: 'ACTIVE' }));
     const options = Array.from((q(fixture, '[data-testid="qa-collection-select"]') as HTMLSelectElement).options).map((o) => o.textContent?.trim());
     expect(options.length).toBe(2);
-    expect(options[1]).toMatch(/Préstamo sintético · Tercero Uno · pendiente .*3\.749\.999,50/);
+    expect(options[1]).toMatch(/^Préstamo sintético · pendiente .*3\.749\.999,50$/);
     choose('5');
     expect(q(fixture, '[data-testid="qa-collection-summary"]')?.textContent).toMatch(/3\.749\.999,50/);
+    expect(q(fixture, '[data-testid="qa-collection-summary"]')?.textContent).toContain('Deudor: Tercero Uno');
     expect(q(fixture, 'ef-movement-form')).not.toBeNull();
   });
 
