@@ -91,7 +91,7 @@
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
 }
 
-:root[data-theme='dark'] .qa-card:hover:not(:disabled) {
+:host-context([data-theme='dark']) .qa-card:hover:not(:disabled) {
   border-color: var(--qa-fg);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
@@ -108,16 +108,18 @@
 
 .qa-card:disabled {
   cursor: not-allowed;
+  opacity: 1;
   background: var(--color-bg);
 }
 
-.qa-card:disabled .qa-desc {
+.qa-card:disabled .qa-title,
+.qa-card:disabled .qa-desc,
+.qa-card:disabled .qa-cta {
   color: var(--color-text-secondary);
 }
 
-.qa-card:disabled .qa-icon,
-.qa-card:disabled .qa-cta {
-  opacity: 0.6;
+.qa-card:disabled .qa-icon {
+  opacity: 0.7;
   filter: grayscale(1);
 }
 
