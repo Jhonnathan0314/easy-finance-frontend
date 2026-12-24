@@ -18,6 +18,7 @@ import {
   ExpensePaymentState,
   PaymentMethodResponseDto
 } from '../../shared/models';
+import { IconComponent } from '../../shared/ui/icon.component';
 import { enumLabel } from '../../shared/ui/enum-labels';
 import { MonthlyBudgetConsolidatedComponent } from '../budgets/monthly-budget-consolidated.component';
 import { PersonalNoteComponent } from './personal-note.component';
@@ -32,7 +33,7 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
 @Component({
   selector: 'ef-quick-actions-page',
   standalone: true,
-  imports: [PersonalNoteComponent, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent],
+  imports: [IconComponent, PersonalNoteComponent, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent],
   styleUrl: './quick-actions-page.component.scss',
   template: `
     <section class="page-shell">
@@ -79,23 +80,51 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
         </div>
       }
 
-      <div class="quick-action-buttons">
-        <button class="button btn-success" type="button" [disabled]="!canCreateExpense()" (click)="startCreateSimpleExpense()">
-          Gasto simple
-        </button>
-        <button class="button secondary btn-success" type="button" [disabled]="!canCreateExpense()" (click)="startCreateInstallmentExpense()">
-          Gasto en cuotas
-        </button>
-        <button class="button btn-success" type="button" [disabled]="!canCreateIncome()" (click)="startCreateIncome()">
-          Crear ingreso
-        </button>
-        <button class="button secondary" type="button" (click)="toggleCurrentMonthBudget()">
-          {{ currentBudgetButtonLabel }}
-        </button>
-        <button class="button secondary" type="button" (click)="togglePersonalNote()">
-          Notas personales
-        </button>
-      </div>
+      <section class="qa-section" aria-labelledby="qa-register-title">
+        <h2 id="qa-register-title" class="qa-section-title">Registrar movimiento</h2>
+        <div class="qa-grid qa-grid-register">
+          <button class="qa-card qa-expense" type="button" [class.qa-active]="activeAction() === 'simple-expense'" [attr.aria-pressed]="activeAction() === 'simple-expense'" [disabled]="!canCreateExpense()" (click)="startCreateSimpleExpense()">
+            <span class="qa-icon"><ef-icon name="expense" /></span>
+            <span class="qa-title">Gasto simple</span>
+            <span class="qa-desc">Registra una compra o un pago inmediato.</span>
+            <span class="qa-cta">Registrar gasto <ef-icon name="arrowRight" /></span>
+          </button>
+          <button class="qa-card qa-expense" type="button" [class.qa-active]="activeAction() === 'installment-expense'" [attr.aria-pressed]="activeAction() === 'installment-expense'" [disabled]="!canCreateExpense()" (click)="startCreateInstallmentExpense()">
+            <span class="qa-icon"><ef-icon name="installments" /></span>
+            <span class="qa-title">Gasto en cuotas</span>
+            <span class="qa-desc">Distribuye una compra en varios pagos.</span>
+            <span class="qa-cta">Registrar cuotas <ef-icon name="arrowRight" /></span>
+          </button>
+          <button class="qa-card qa-income" type="button" [class.qa-active]="activeAction() === 'income'" [attr.aria-pressed]="activeAction() === 'income'" [disabled]="!canCreateIncome()" (click)="startCreateIncome()">
+            <span class="qa-icon"><ef-icon name="income" /></span>
+            <span class="qa-title">Crear ingreso</span>
+            <span class="qa-desc">Añade el dinero que recibes a tu cuenta.</span>
+            <span class="qa-cta">Registrar ingreso <ef-icon name="arrowRight" /></span>
+          </button>
+        </div>
+      </section>
+
+      <section class="qa-section" aria-labelledby="qa-tools-title">
+        <h2 id="qa-tools-title" class="qa-section-title">Consultas y herramientas</h2>
+        <div class="qa-grid qa-grid-tools">
+          <button class="qa-card qa-tool" type="button" [class.qa-active]="showCurrentMonthBudget()" [attr.aria-expanded]="showCurrentMonthBudget()" (click)="toggleCurrentMonthBudget()">
+            <span class="qa-icon"><ef-icon name="budget" /></span>
+            <span class="qa-text">
+              <span class="qa-title">{{ currentBudgetTitle }}</span>
+              <span class="qa-desc">Consulta el estado de tu presupuesto.</span>
+            </span>
+            <ef-icon class="qa-chevron" name="chevronRight" />
+          </button>
+          <button class="qa-card qa-tool" type="button" [class.qa-active]="showPersonalNote()" [attr.aria-expanded]="showPersonalNote()" (click)="togglePersonalNote()">
+            <span class="qa-icon"><ef-icon name="notes" /></span>
+            <span class="qa-text">
+              <span class="qa-title">Notas personales</span>
+              <span class="qa-desc">Organiza tus apuntes y recordatorios.</span>
+            </span>
+            <ef-icon class="qa-chevron" name="chevronRight" />
+          </button>
+        </div>
+      </section>
 
       @if (showPersonalNote()) {
         <ef-personal-note (close)="showPersonalNote.set(false)" />
@@ -320,9 +349,7 @@ export class QuickActionsPageComponent implements OnInit {
   private readonly currentLabel = this.periodStore.labelForToday();
   readonly currentYear = this.currentLabel.year;
   readonly currentMonthNumber = this.currentLabel.month;
-  readonly currentBudgetButtonLabel = this.periodStore.usesCycles()
-    ? 'Ver presupuesto del ciclo actual'
-    : 'Ver presupuesto mes actual';
+  readonly currentBudgetTitle = this.periodStore.usesCycles() ? 'Presupuesto del ciclo actual' : 'Presupuesto del mes actual';
 
   readonly accountId = computed(() => this.accountStore.selectedAccountId() ?? 0);
   readonly canCreateAccount = computed(() => this.accountStore.selectedAccount()?.status === 'ACTIVE');
