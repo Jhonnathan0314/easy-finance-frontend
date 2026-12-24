@@ -172,7 +172,7 @@ describe('QuickActionsPageComponent', () => {
   function findButton(fixture: ComponentFixture<QuickActionsPageComponent>, label: string): HTMLButtonElement | undefined {
     const root = fixture.nativeElement as HTMLElement;
 
-    return Array.from(root.querySelectorAll('button')).find((button) => button.textContent?.trim() === label);
+    return Array.from(root.querySelectorAll('button')).find((button) => (button.querySelector('.qa-title') ?? button).textContent?.trim() === label);
   }
 
   it('loads expense catalogs, income categories and members on init', () => {
@@ -309,13 +309,13 @@ describe('QuickActionsPageComponent', () => {
 
     expect(fixture.nativeElement.querySelector('.monthly-consolidated-panel')).toBeNull();
 
-    findButton(fixture, 'Ver presupuesto mes actual')?.click();
+    findButton(fixture, 'Presupuesto del mes actual')?.click();
     fixture.detectChanges();
 
     expect(component.showCurrentMonthBudget()).toBeTrue();
     expect(fixture.nativeElement.querySelector('.monthly-consolidated-panel')).not.toBeNull();
 
-    findButton(fixture, 'Ver presupuesto mes actual')?.click();
+    findButton(fixture, 'Presupuesto del mes actual')?.click();
     fixture.detectChanges();
 
     expect(component.showCurrentMonthBudget()).toBeFalse();
@@ -326,7 +326,7 @@ describe('QuickActionsPageComponent', () => {
     const { fixture } = configure();
     const component = fixture.componentInstance;
 
-    findButton(fixture, 'Ver presupuesto mes actual')?.click();
+    findButton(fixture, 'Presupuesto del mes actual')?.click();
     fixture.detectChanges();
     findButton(fixture, 'Gasto simple')?.click();
     fixture.detectChanges();
@@ -335,7 +335,7 @@ describe('QuickActionsPageComponent', () => {
     expect(component.showCurrentMonthBudget()).toBeFalse();
     expect(fixture.nativeElement.querySelector('.monthly-consolidated-panel')).toBeNull();
 
-    findButton(fixture, 'Ver presupuesto mes actual')?.click();
+    findButton(fixture, 'Presupuesto del mes actual')?.click();
     fixture.detectChanges();
 
     expect(component.activeAction()).toBe('none');
@@ -346,7 +346,7 @@ describe('QuickActionsPageComponent', () => {
     const { fixture } = configure();
     const component = fixture.componentInstance;
 
-    findButton(fixture, 'Ver presupuesto mes actual')?.click();
+    findButton(fixture, 'Presupuesto del mes actual')?.click();
     fixture.detectChanges();
     findButton(fixture, 'Notas personales')?.click();
     fixture.detectChanges();
@@ -370,8 +370,8 @@ describe('QuickActionsPageComponent', () => {
 
       expect(fixture.componentInstance.currentYear).toBe(2027);
       expect(fixture.componentInstance.currentMonthNumber).toBe(2);
-      expect(findButton(fixture, 'Ver presupuesto del ciclo actual')).toBeDefined();
-      expect(findButton(fixture, 'Ver presupuesto mes actual')).toBeUndefined();
+      expect(findButton(fixture, 'Presupuesto del ciclo actual')).toBeDefined();
+      expect(findButton(fixture, 'Presupuesto del mes actual')).toBeUndefined();
     });
 
     it('keeps calendar behavior and button text for accounts without cycles', () => {
@@ -381,7 +381,45 @@ describe('QuickActionsPageComponent', () => {
 
       expect(fixture.componentInstance.currentYear).toBe(2026);
       expect(fixture.componentInstance.currentMonthNumber).toBe(12);
-      expect(findButton(fixture, 'Ver presupuesto mes actual')).toBeDefined();
+      expect(findButton(fixture, 'Presupuesto del mes actual')).toBeDefined();
+    });
+  });
+
+  describe('diseño por secciones', () => {
+    it('agrupa las acciones en dos secciones con sus títulos y la tarjeta entera es un botón', () => {
+      const { fixture } = configure();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(Array.from(root.querySelectorAll('.qa-section-title')).map((h) => h.textContent?.trim())).toEqual(['Registrar movimiento', 'Consultas y herramientas']);
+      expect(root.querySelectorAll('.qa-grid-register button.qa-card').length).toBe(3);
+      expect(root.querySelectorAll('.qa-grid-tools button.qa-card').length).toBe(2);
+      expect(root.querySelectorAll('.qa-card svg').length).toBeGreaterThanOrEqual(5);
+    });
+
+    it('pulsar cualquier parte de la tarjeta (no solo el texto) abre su formulario único', () => {
+      const { fixture } = configure();
+      const root = fixture.nativeElement as HTMLElement;
+
+      (root.querySelector('.qa-income .qa-icon') as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.activeAction()).toBe('income');
+      expect(root.querySelectorAll('form').length).toBe(1);
+      expect(root.querySelector('.qa-income')?.getAttribute('aria-pressed')).toBe('true');
+      expect(root.querySelector('.qa-income')?.classList).toContain('qa-active');
+    });
+
+    it('las herramientas exponen aria-expanded y no abren formularios', () => {
+      const { fixture } = configure();
+      const root = fixture.nativeElement as HTMLElement;
+      const tools = Array.from(root.querySelectorAll<HTMLButtonElement>('.qa-tool'));
+
+      expect(tools.map((b) => b.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+      tools[1].click();
+      fixture.detectChanges();
+
+      expect(tools[1].getAttribute('aria-expanded')).toBe('true');
+      expect(root.querySelectorAll('form').length).toBe(0);
     });
   });
 });
