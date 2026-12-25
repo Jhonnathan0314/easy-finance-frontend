@@ -481,8 +481,9 @@ a.button:hover {
   --action-fg: var(--color-success-text);
   --action-bg: var(--color-success-bg);
   --action-border: var(--color-success-border);
-  --action-solid: var(--color-success-solid);
-  --action-solid-hover: var(--color-success-solid-hover);
+  /* Texto blanco sobre el relleno: #15803d da 5,0:1 (WCAG AA); #16a34a solo 3,3:1. --color-success-solid se mantiene para barras y gráficos. */
+  --action-solid: #15803d;
+  --action-solid-hover: #166534;
 }
 
 :root[data-theme='dark'] .btn-success {
