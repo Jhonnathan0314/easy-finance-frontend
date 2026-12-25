@@ -22,9 +22,12 @@ import { IconComponent } from '../../shared/ui/icon.component';
 import { enumLabel } from '../../shared/ui/enum-labels';
 import { MonthlyBudgetConsolidatedComponent } from '../budgets/monthly-budget-consolidated.component';
 import { PersonalNoteComponent } from './personal-note.component';
+import { QaCollectionComponent } from './qa-collection.component';
+import { QaDebtPaymentComponent } from './qa-debt-payment.component';
+import { QaFundMovementComponent } from './qa-fund-movement.component';
 import { installmentTotalValidator } from '../expenses/expenses-page.component';
 
-type QuickAction = 'none' | 'simple-expense' | 'installment-expense' | 'income';
+type QuickAction = 'none' | 'simple-expense' | 'installment-expense' | 'income' | 'debt-payment' | 'fund-movement' | 'collection';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
 import { MoneyPipe } from '../../shared/format/format.pipes';
 import { serverMessageOrGeneric } from '../../core/errors/error-text';
@@ -33,7 +36,7 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
 @Component({
   selector: 'ef-quick-actions-page',
   standalone: true,
-  imports: [IconComponent, PersonalNoteComponent, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent],
+  imports: [IconComponent, PersonalNoteComponent, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent, QaDebtPaymentComponent, QaFundMovementComponent, QaCollectionComponent],
   styleUrl: './quick-actions-page.component.scss',
   template: `
     <section class="page-shell">
@@ -101,6 +104,24 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
             <span class="qa-desc">Añade el dinero que recibes a tu cuenta.</span>
             <span class="qa-cta">Registrar ingreso <ef-icon name="arrowRight" /></span>
           </button>
+          <button class="qa-card qa-expense" type="button" data-testid="qa-card-debt-payment" [class.qa-active]="activeAction() === 'debt-payment'" [attr.aria-pressed]="activeAction() === 'debt-payment'" [disabled]="!canCreateAccount()" (click)="startFlow('debt-payment')">
+            <span class="qa-icon"><ef-icon name="debt" /></span>
+            <span class="qa-title">Pago de deuda</span>
+            <span class="qa-desc">Abona a una deuda activa de tu cuenta.</span>
+            <span class="qa-cta">Registrar pago <ef-icon name="arrowRight" /></span>
+          </button>
+          <button class="qa-card qa-fund" type="button" data-testid="qa-card-fund-movement" [class.qa-active]="activeAction() === 'fund-movement'" [attr.aria-pressed]="activeAction() === 'fund-movement'" [disabled]="!canCreateAccount()" (click)="startFlow('fund-movement')">
+            <span class="qa-icon"><ef-icon name="funds" /></span>
+            <span class="qa-title">Movimiento de fondo</span>
+            <span class="qa-desc">Aporta, retira o utiliza dinero de un fondo.</span>
+            <span class="qa-cta">Registrar movimiento <ef-icon name="arrowRight" /></span>
+          </button>
+          <button class="qa-card qa-income" type="button" data-testid="qa-card-collection" [class.qa-active]="activeAction() === 'collection'" [attr.aria-pressed]="activeAction() === 'collection'" [disabled]="!canCreateAccount()" (click)="startFlow('collection')">
+            <span class="qa-icon"><ef-icon name="receivable" /></span>
+            <span class="qa-title">Registrar cobro</span>
+            <span class="qa-desc">Anota un cobro de una cuenta por cobrar.</span>
+            <span class="qa-cta">Registrar cobro <ef-icon name="arrowRight" /></span>
+          </button>
         </div>
       </section>
 
@@ -136,6 +157,18 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
           [month]="currentMonthNumber"
           (close)="showCurrentMonthBudget.set(false)"
         />
+      }
+
+      @if (activeAction() === 'debt-payment') {
+        <ef-qa-debt-payment (done)="onFlowDone($event)" (closed)="closeActiveForm()" />
+      }
+
+      @if (activeAction() === 'fund-movement') {
+        <ef-qa-fund-movement (done)="onFlowDone($event)" (closed)="closeActiveForm()" />
+      }
+
+      @if (activeAction() === 'collection') {
+        <ef-qa-collection (done)="onFlowDone($event)" (closed)="closeActiveForm()" />
       }
 
       @if (activeAction() === 'simple-expense') {
@@ -472,6 +505,23 @@ export class QuickActionsPageComponent implements OnInit {
     this.showCurrentMonthBudget.set(false);
     this.showPersonalNote.set(false);
     this.activeAction.set('income');
+  }
+
+  /** Pago de deuda / movimiento de fondo / cobro: el formulario oficial de cada módulo se monta solo con su tarjeta activa. */
+  startFlow(action: 'debt-payment' | 'fund-movement' | 'collection'): void {
+    if (!this.canCreateAccount()) {
+      return;
+    }
+
+    this.successMessage.set(null);
+    this.showCurrentMonthBudget.set(false);
+    this.showPersonalNote.set(false);
+    this.activeAction.set(action);
+  }
+
+  onFlowDone(message: string): void {
+    this.successMessage.set(message);
+    this.closeActiveForm();
   }
 
   closeActiveForm(): void {

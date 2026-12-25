@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { Component, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -13,7 +13,27 @@ import { PersonalNoteApiService } from '../../core/notes/personal-note-api.servi
 import { PeriodStore } from '../../core/periods/period.store';
 import { AccountStore } from '../../core/state/account.store';
 import { AccountMemberResponseDto, CategoryResponseDto, PaymentMethodResponseDto } from '../../shared/models';
+import { QaCollectionComponent } from './qa-collection.component';
+import { QaDebtPaymentComponent } from './qa-debt-payment.component';
+import { QaFundMovementComponent } from './qa-fund-movement.component';
 import { QuickActionsPageComponent } from './quick-actions-page.component';
+
+/** Sustitutos de los flujos de Deudas/Fondos/Cobros: aquí solo se prueba la orquestación de la pantalla (sus formularios tienen specs propios). */
+@Component({ selector: 'ef-qa-debt-payment', standalone: true, template: '<form data-stub="debt-payment"><button type="button" class="stub-done" (click)="done.emit(\'Pago registrado.\')">ok</button></form>' })
+class StubDebtPaymentComponent {
+  readonly done = output<string>();
+  readonly closed = output<void>();
+}
+@Component({ selector: 'ef-qa-fund-movement', standalone: true, template: '<form data-stub="fund-movement"></form>' })
+class StubFundMovementComponent {
+  readonly done = output<string>();
+  readonly closed = output<void>();
+}
+@Component({ selector: 'ef-qa-collection', standalone: true, template: '<form data-stub="collection"></form>' })
+class StubCollectionComponent {
+  readonly done = output<string>();
+  readonly closed = output<void>();
+}
 
 describe('QuickActionsPageComponent', () => {
   const expenseCategory: CategoryResponseDto = {
@@ -63,6 +83,7 @@ describe('QuickActionsPageComponent', () => {
       hasPaymentMethods?: boolean;
       hasIncomeCategories?: boolean;
       cycleStartDay?: number;
+      stubFlows?: boolean;
     } = {}
   ) {
     const role = options.role ?? 'ACCOUNT_ADMIN';
@@ -159,6 +180,13 @@ describe('QuickActionsPageComponent', () => {
         currentPeriod: null,
         configs: [{ cycleStartDay: options.cycleStartDay, effectiveYear: 2027, effectiveMonth: 1 }],
         pendingConfig: null
+      });
+    }
+
+    if (options.stubFlows) {
+      TestBed.overrideComponent(QuickActionsPageComponent, {
+        remove: { imports: [QaDebtPaymentComponent, QaFundMovementComponent, QaCollectionComponent] },
+        add: { imports: [StubDebtPaymentComponent, StubFundMovementComponent, StubCollectionComponent] }
       });
     }
 
@@ -391,7 +419,7 @@ describe('QuickActionsPageComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
 
       expect(Array.from(root.querySelectorAll('.qa-section-title')).map((h) => h.textContent?.trim())).toEqual(['Registrar movimiento', 'Consultas y herramientas']);
-      expect(root.querySelectorAll('.qa-grid-register button.qa-card').length).toBe(3);
+      expect(root.querySelectorAll('.qa-grid-register button.qa-card').length).toBe(6);
       expect(root.querySelectorAll('.qa-grid-tools button.qa-card').length).toBe(2);
       expect(root.querySelectorAll('.qa-card svg').length).toBeGreaterThanOrEqual(5);
     });
@@ -420,6 +448,125 @@ describe('QuickActionsPageComponent', () => {
 
       expect(tools[1].getAttribute('aria-expanded')).toBe('true');
       expect(root.querySelectorAll('form').length).toBe(0);
+    });
+  });
+
+  describe('seis tarjetas de registro (pago de deuda, movimiento de fondo, cobro)', () => {
+    const card = (root: HTMLElement, id: string) => root.querySelector<HTMLButtonElement>(`[data-testid="qa-card-${id}"]`)!;
+
+    it('muestra seis tarjetas en orden, en una cuadrícula 3x2 de igual tamaño, con los CTA pedidos', () => {
+      const { fixture } = configure({ stubFlows: true });
+      const root = fixture.nativeElement as HTMLElement;
+      const cards = Array.from(root.querySelectorAll<HTMLButtonElement>('.qa-grid-register button.qa-card'));
+
+      expect(cards.map((c) => c.querySelector('.qa-title')?.textContent?.trim())).toEqual([
+        'Gasto simple', 'Gasto en cuotas', 'Crear ingreso', 'Pago de deuda', 'Movimiento de fondo', 'Registrar cobro'
+      ]);
+      expect(cards.slice(3).map((c) => c.querySelector('.qa-cta')?.textContent?.trim())).toEqual(['Registrar pago', 'Registrar movimiento', 'Registrar cobro']);
+      expect(cards.every((c) => !!c.querySelector('.qa-icon svg') && !!c.querySelector('.qa-desc')?.textContent?.trim())).toBeTrue();
+      const grid = getComputedStyle(root.querySelector('.qa-grid-register')!);
+      expect(grid.gridTemplateColumns.split(' ').length).toBe(3);
+      expect(grid.gridAutoRows).not.toBe('auto');
+    });
+
+    it('abrir una tarjeta cierra las demás (incluidas notas y presupuesto): nunca hay dos formularios', () => {
+      const { fixture } = configure({ stubFlows: true });
+      const root = fixture.nativeElement as HTMLElement;
+      const forms = () => root.querySelectorAll('form').length;
+
+      card(root, 'debt-payment').click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.activeAction()).toBe('debt-payment');
+      expect(root.querySelector('[data-stub="debt-payment"]')).not.toBeNull();
+      expect(card(root, 'debt-payment').getAttribute('aria-pressed')).toBe('true');
+      expect(card(root, 'debt-payment').classList).toContain('qa-active');
+      expect(forms()).toBe(1);
+
+      card(root, 'fund-movement').click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-stub="debt-payment"]')).toBeNull();
+      expect(root.querySelector('[data-stub="fund-movement"]')).not.toBeNull();
+      expect(card(root, 'debt-payment').getAttribute('aria-pressed')).toBe('false');
+      expect(forms()).toBe(1);
+
+      card(root, 'collection').click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-stub="collection"]')).not.toBeNull();
+      expect(forms()).toBe(1);
+
+      (root.querySelector('.qa-income') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-stub="collection"]')).toBeNull();
+      expect(root.querySelector('form.quick-action-form')).not.toBeNull();
+      expect(forms()).toBe(1);
+
+      card(root, 'fund-movement').click();
+      fixture.detectChanges();
+      expect(root.querySelector('form.quick-action-form')).toBeNull();
+      expect(forms()).toBe(1);
+
+      const tools = Array.from(root.querySelectorAll<HTMLButtonElement>('.qa-tool'));
+      tools[1].click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-stub="fund-movement"]')).toBeNull();
+      expect(tools[1].getAttribute('aria-expanded')).toBe('true');
+      card(root, 'collection').click();
+      fixture.detectChanges();
+      expect(tools[1].getAttribute('aria-expanded')).toBe('false');
+      expect(root.querySelector('ef-personal-note')).toBeNull();
+      tools[0].click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-stub="collection"]')).toBeNull();
+    });
+
+    it('al terminar un flujo muestra el mensaje de éxito y cierra el formulario', () => {
+      const { fixture } = configure({ stubFlows: true });
+      const root = fixture.nativeElement as HTMLElement;
+
+      card(root, 'debt-payment').click();
+      fixture.detectChanges();
+      (root.querySelector('.stub-done') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(root.querySelector('.success-panel')?.textContent).toContain('Pago registrado.');
+      expect(root.querySelector('[data-stub="debt-payment"]')).toBeNull();
+      expect(card(root, 'debt-payment').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('con la cuenta archivada las seis tarjetas de registro quedan deshabilitadas y legibles', () => {
+      const { fixture } = configure({ archived: true, stubFlows: true });
+      const root = fixture.nativeElement as HTMLElement;
+      const cards = Array.from(root.querySelectorAll<HTMLButtonElement>('.qa-grid-register button.qa-card'));
+
+      expect(cards.length).toBe(6);
+      expect(cards.every((c) => c.disabled)).toBeTrue();
+      card(root, 'debt-payment').click();
+      fixture.componentInstance.startFlow('fund-movement');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.activeAction()).toBe('none');
+      expect(root.textContent).toContain('La cuenta está archivada');
+    });
+
+    it('las tarjetas nuevas no dependen de los catálogos de gasto/ingreso ni abren nada al entrar', () => {
+      const { fixture } = configure({ hasExpenseCategories: false, hasIncomeCategories: false, stubFlows: true });
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(card(root, 'debt-payment').disabled).toBeFalse();
+      expect(card(root, 'fund-movement').disabled).toBeFalse();
+      expect(card(root, 'collection').disabled).toBeFalse();
+      expect(root.querySelectorAll('form').length).toBe(0);
+    });
+
+    it('se puede operar con teclado: Enter/Espacio sobre el botón activan la tarjeta (son button nativos con aria-pressed)', () => {
+      const { fixture } = configure({ stubFlows: true });
+      const root = fixture.nativeElement as HTMLElement;
+      const button = card(root, 'collection');
+
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.getAttribute('type')).toBe('button');
+      expect(button.getAttribute('aria-pressed')).toBe('false');
+      button.focus();
+      expect(document.activeElement).toBe(button);
     });
   });
 });
