@@ -506,8 +506,14 @@ a.button:hover {
   --action-fg: var(--color-warning-text);
   --action-bg: var(--color-warning-bg);
   --action-border: var(--color-warning-border);
-  --action-solid: var(--color-warning-solid);
-  --action-solid-hover: var(--color-warning-solid-hover);
+  /* Texto blanco sobre el relleno: #b45309 da 5,0:1 y su hover #92400e 7,1:1 (#d97706 solo 3,2:1). --color-warning-solid se mantiene para otros usos. */
+  --action-solid: #b45309;
+  --action-solid-hover: #92400e;
+}
+
+:root[data-theme='dark'] .btn-warning {
+  --action-solid: #92400e;
+  --action-solid-hover: #b45309;
 }
 
 .btn-info {
@@ -548,6 +554,18 @@ button.button.btn-success:not(.secondary):not(:disabled):hover,
 button.button.btn-danger:not(.secondary):not(:disabled):hover,
 button.button.btn-warning:not(.secondary):not(:disabled):hover,
 button.button.btn-info:not(.secondary):not(:disabled):hover {
+  border-color: var(--action-solid-hover) !important;
+  background: var(--action-solid-hover) !important;
+}
+
+/* Enlaces con aspecto de botón de creación (<a class="button btn-success">): mismo relleno verde que los botones. */
+a.button.btn-success:not(.secondary) {
+  border-color: var(--action-solid) !important;
+  background: var(--action-solid) !important;
+  color: var(--action-solid-fg, #ffffff) !important;
+}
+
+a.button.btn-success:not(.secondary):hover {
   border-color: var(--action-solid-hover) !important;
   background: var(--action-solid-hover) !important;
 }
