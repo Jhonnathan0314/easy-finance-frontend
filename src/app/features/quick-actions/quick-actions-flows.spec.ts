@@ -409,3 +409,147 @@ describe('Acciones rápidas · Registrar cobro', () => {
     expect(q(fixture, '[data-testid="qa-collection-error"]')).not.toBeNull();
   });
 });
+
+describe('Acciones rápidas · selectores con muchos registros y tecla Esc', () => {
+  const debtOf = (id: number, name = `Deuda ${id}`): DebtResponseDto => ({
+    id, accountId: 1, participantId: 7, originExpenseId: null, sourceType: 'MANUAL', name, description: null, totalAmount: 1200000, totalCurrency: 'COP',
+    scheduledTotalAmount: 1440000, remainingAmount: 800000, remainingCurrency: 'COP', installmentCount: 12, installmentAmount: 100000, installmentCurrency: 'COP',
+    startDate: '2026-05-12', endDate: null, state: 'ACTIVE', notes: null, createdAt: '', updatedAt: ''
+  });
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+  function setupDebts(totalPages: number, perPage = 100) {
+    localStorage.clear();
+    const api = jasmine.createSpyObj<DebtsApiService>('DebtsApiService', ['listDebts', 'listPayments', 'checkPossibleDuplicatePayment']);
+    api.listDebts.and.callFake((_a, filters) => {
+      const page = filters?.page ?? 0;
+      const start = page * perPage + 1;
+      const last = page === totalPages - 1 && totalPages < 60 ? start + Math.max(perPage / 2, 1) - 1 : start + perPage - 1;
+
+      return of({ content: range(start, last).map((id) => debtOf(id, id === 150 ? 'Hipoteca Ñandú' : `Deuda ${id}`)), page, size: 100, totalElements: totalPages * perPage, totalPages }) as never;
+    });
+    api.listPayments.and.returnValue(of({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
+    api.checkPossibleDuplicatePayment.and.returnValue(of({ possibleMatches: [] }) as never);
+    TestBed.configureTestingModule({ imports: [QaDebtPaymentComponent], providers: [...accountProviders(), { provide: DebtsApiService, useValue: api }, { provide: AnalyticsStore, useValue: { clear: () => undefined } }] });
+    const fixture = TestBed.createComponent(QaDebtPaymentComponent);
+    fixture.detectChanges();
+
+    return { api, fixture };
+  }
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('deudas: carga todas las páginas (más de 100) sin duplicados ni omisiones', () => {
+    const { api, fixture } = setupDebts(3);
+
+    expect(api.listDebts.calls.allArgs().map(([, filters]) => [filters?.page, filters?.size])).toEqual([[0, 100], [1, 100], [2, 100]]);
+    const values = Array.from((q(fixture, '[data-testid="qa-debt-select"]') as HTMLSelectElement).options).map((o) => o.value).filter(Boolean);
+    expect(values.length).toBe(250);
+    expect(new Set(values).size).toBe(250);
+    expect(values[0]).toBe('1');
+    expect(values[249]).toBe('250');
+    expect(q(fixture, '[data-testid="qa-debt-truncated"]')).toBeNull();
+  });
+
+  it('deudas: el buscador filtra sin tildes, conserva la seleccionada y avisa si nada coincide', () => {
+    const { fixture } = setupDebts(2);
+    const search = () => q(fixture, '[data-testid="qa-debt-search"]') as HTMLInputElement;
+    const options = () => Array.from((q(fixture, '[data-testid="qa-debt-select"]') as HTMLSelectElement).options).map((o) => o.textContent?.trim()).filter((t) => t && !t.startsWith('Selecciona'));
+
+    expect(search()).not.toBeNull();
+    search().value = 'hipoteca nandu';
+    search().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(options().length).toBe(1);
+    expect(options()[0]).toContain('Hipoteca Ñandú');
+
+    search().value = 'zzz';
+    search().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(options().length).toBe(0);
+    expect(q(fixture, '[data-testid="qa-debt-no-match"]')).not.toBeNull();
+  });
+
+  it('deudas: con pocos registros no se muestra el buscador', () => {
+    const { fixture } = setupDebts(1, 4);
+
+    expect(q(fixture, '[data-testid="qa-debt-search"]')).toBeNull();
+  });
+
+  it('deudas: el tope de seguridad limita las páginas y lo avisa', () => {
+    const { api, fixture } = setupDebts(60);
+
+    expect(api.listDebts.calls.count()).toBe(50);
+    expect(q(fixture, '[data-testid="qa-debt-truncated"]')).not.toBeNull();
+  });
+
+  it('deudas: Esc cierra el panel del selector; con texto en la búsqueda primero la limpia', () => {
+    const { fixture } = setupDebts(2);
+    const closed = jasmine.createSpy('closed');
+    fixture.componentInstance.closed.subscribe(closed);
+    const search = q(fixture, '[data-testid="qa-debt-search"]') as HTMLInputElement;
+
+    search.value = 'Deuda 1';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(closed).not.toHaveBeenCalled();
+    expect(search.value).toBe('');
+
+    (q(fixture, '[data-testid="qa-debt-select"]') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('deudas: Esc dentro del formulario oficial no lo duplica desde el panel', () => {
+    const { fixture } = setupDebts(1, 4);
+    const closed = jasmine.createSpy('closed');
+    fixture.componentInstance.closed.subscribe(closed);
+    const select = q(fixture, '[data-testid="qa-debt-select"]') as HTMLSelectElement;
+    select.value = '1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    (q(fixture, 'ef-debt-payment-form form') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(closed.calls.count()).toBeLessThanOrEqual(1);
+  });
+
+  it('cobros: carga todas las páginas y busca por nombre o deudor', () => {
+    const makeReceivable = (id: number) => ({ ...receivable, id, name: `Préstamo ${id}`, counterpartyName: id === 130 ? 'Zulma Pérez' : 'Cliente' });
+    const api = jasmine.createSpyObj<ReceivablesApiService>('ReceivablesApiService', ['listReceivables', 'previewMovement', 'registerMovement']);
+    api.listReceivables.and.callFake(((_a: number, filters: { page?: number }) => {
+      const page = filters?.page ?? 0;
+      const items = (page === 0 ? range(1, 100) : range(101, 140)).map(makeReceivable);
+
+      return of({ items, page, size: 100, totalElements: 140, totalPages: 2 });
+    }) as never);
+    TestBed.configureTestingModule({ imports: [QaCollectionComponent], providers: [...accountProviders(), { provide: ReceivablesApiService, useValue: api }] });
+    const fixture = TestBed.createComponent(QaCollectionComponent);
+    fixture.detectChanges();
+
+    expect(api.listReceivables).toHaveBeenCalledTimes(2);
+    const select = q(fixture, '[data-testid="qa-collection-select"]') as HTMLSelectElement;
+    expect(Array.from(select.options).filter((o) => o.value).length).toBe(140);
+    const search = q(fixture, '[data-testid="qa-collection-search"]') as HTMLInputElement;
+    search.value = 'zulma';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(Array.from(select.options).filter((o) => o.value).map((o) => o.value)).toEqual(['130']);
+  });
+
+  it('fondos: Esc cierra el panel del selector', () => {
+    const ctx = fundsProviders({});
+    ctx.api.list.and.returnValue(of([fund()]));
+    TestBed.configureTestingModule({ imports: [QaFundMovementComponent], providers: ctx.providers });
+    const fixture = TestBed.createComponent(QaFundMovementComponent);
+    fixture.detectChanges();
+    const closed = jasmine.createSpy('closed');
+    fixture.componentInstance.closed.subscribe(closed);
+
+    (q(fixture, '[data-testid="qa-fund-select"]') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+});

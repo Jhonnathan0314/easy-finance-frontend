@@ -6,6 +6,7 @@ import { FundView } from '../../core/funds/funds.models';
 import { FundsStore } from '../../core/funds/funds.store';
 import { allowedMovementTypes, copText, heldAccountForeign, kindLabel, movementTypeLabel, scopeLabel, stateLabel } from '../../core/funds/funds.utils';
 import { AccountStore } from '../../core/state/account.store';
+import { isInsideForm } from './qa-paging';
 import { ScrollIntoViewDirective } from '../../shared/ui/scroll-into-view.directive';
 import { FundMovementFormComponent } from '../funds/fund-movement-form.component';
 
@@ -16,7 +17,7 @@ import { FundMovementFormComponent } from '../funds/fund-movement-form.component
   imports: [ScrollIntoViewDirective, FundMovementFormComponent],
   styleUrl: './qa-flow.scss',
   template: `
-    <section class="panel qa-flow" efScrollIntoView aria-labelledby="qa-fund-title" data-testid="qa-fund-movement">
+    <section class="panel qa-flow" efScrollIntoView aria-labelledby="qa-fund-title" data-testid="qa-fund-movement" (keydown.escape)="onEscape($event)">
       <h2 id="qa-fund-title">Movimiento de fondo</h2>
       @if (loading()) {
         <p class="meta" role="status" aria-live="polite">Cargando fondos…</p>
@@ -103,6 +104,10 @@ export class QaFundMovementComponent implements OnInit {
           this.loadError.set(fundErrorMessage(error));
         }
       });
+  }
+
+  onEscape(event: Event): void {
+    if (!isInsideForm(event)) this.closed.emit();
   }
 
   select(value: string): void {
