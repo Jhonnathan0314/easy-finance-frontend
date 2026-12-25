@@ -99,14 +99,14 @@ export class QaDebtPaymentComponent implements OnInit {
     const accountId = this.accountStore.selectedAccountId() ?? 0;
     loadAllPages<DebtResponseDto>((page) =>
       this.store
-        .loadDebts(accountId, { state: 'ACTIVE', sourceType: null, participantId: null, from: null, to: null, page, size: 100 })
-        .pipe(map((items) => ({ page, items, totalPages: this.store.pagination().totalPages })))
+        .loadDebts(accountId, { state: 'ACTIVE', sourceType: null, participantId: null, from: null, to: null, page, size: 100, sort: 'id,asc' })
+        .pipe(map((items) => ({ page, items, totalPages: this.store.pagination().totalPages, totalElements: this.store.pagination().totalElements })))
     )
       .pipe(take(1))
       .subscribe({
         next: (result) => {
           this.all.set(result.items);
-          this.truncated.set(result.truncated);
+          this.truncated.set(result.truncated || result.incomplete);
           this.loading.set(false);
         },
         error: () => {

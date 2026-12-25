@@ -426,7 +426,7 @@ describe('Acciones rápidas · selectores con muchos registros y tecla Esc', () 
       const start = page * perPage + 1;
       const last = page === totalPages - 1 && totalPages < 60 ? start + Math.max(perPage / 2, 1) - 1 : start + perPage - 1;
 
-      return of({ content: range(start, last).map((id) => debtOf(id, id === 150 ? 'Hipoteca Ñandú' : `Deuda ${id}`)), page, size: 100, totalElements: totalPages * perPage, totalPages }) as never;
+      return of({ content: range(start, last).map((id) => debtOf(id, id === 150 ? 'Hipoteca Ñandú' : `Deuda ${id}`)), page, size: 100, totalElements: totalPages < 60 ? (totalPages - 1) * perPage + Math.max(perPage / 2, 1) : totalPages * perPage, totalPages }) as never;
     });
     api.listPayments.and.returnValue(of({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
     api.checkPossibleDuplicatePayment.and.returnValue(of({ possibleMatches: [] }) as never);
@@ -442,7 +442,7 @@ describe('Acciones rápidas · selectores con muchos registros y tecla Esc', () 
   it('deudas: carga todas las páginas (más de 100) sin duplicados ni omisiones', () => {
     const { api, fixture } = setupDebts(3);
 
-    expect(api.listDebts.calls.allArgs().map(([, filters]) => [filters?.page, filters?.size])).toEqual([[0, 100], [1, 100], [2, 100]]);
+    expect(api.listDebts.calls.allArgs().map(([, filters]) => [filters?.page, filters?.size, filters?.sort])).toEqual([[0, 100, 'id,asc'], [1, 100, 'id,asc'], [2, 100, 'id,asc']]);
     const values = Array.from((q(fixture, '[data-testid="qa-debt-select"]') as HTMLSelectElement).options).map((o) => o.value).filter(Boolean);
     expect(values.length).toBe(250);
     expect(new Set(values).size).toBe(250);
@@ -537,6 +537,46 @@ describe('Acciones rápidas · selectores con muchos registros y tecla Esc', () 
     search.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(Array.from(select.options).filter((o) => o.value).map((o) => o.value)).toEqual(['130']);
+  });
+
+  it('cobros: si el orden del servidor solapa páginas, repite con otro orden y une sin duplicados ni omisiones', () => {
+    const makeReceivable = (id: number) => ({ ...receivable, id, name: `Préstamo ${id}`, counterpartyName: 'Cliente' });
+    const api = jasmine.createSpyObj<ReceivablesApiService>('ReceivablesApiService', ['listReceivables', 'previewMovement', 'registerMovement']);
+    api.listReceivables.and.callFake(((_a: number, filters: { page?: number; sort?: string }) => {
+      const page = filters?.page ?? 0;
+      // Orden por saldo inestable: la página 1 repite ids de la 0 y omite 91-100; por nombre es consistente.
+      const ids = filters?.sort === 'name' ? (page === 0 ? range(1, 100) : range(101, 110)) : page === 0 ? range(1, 100) : range(91, 100).concat(range(101, 105));
+
+      return of({ items: ids.slice(0, page === 0 ? 100 : 15).map(makeReceivable), page, size: 100, totalElements: 110, totalPages: 2 });
+    }) as never);
+    TestBed.configureTestingModule({ imports: [QaCollectionComponent], providers: [...accountProviders(), { provide: ReceivablesApiService, useValue: api }] });
+    const fixture = TestBed.createComponent(QaCollectionComponent);
+    fixture.detectChanges();
+
+    const values = Array.from((q(fixture, '[data-testid="qa-collection-select"]') as HTMLSelectElement).options).map((o) => o.value).filter(Boolean);
+    expect(values.length).toBe(110);
+    expect(new Set(values).size).toBe(110);
+    expect(q(fixture, '[data-testid="qa-collection-truncated"]')).toBeNull();
+  });
+
+  it('deudas: si aun así hay páginas solapadas deduplica y avisa de la lista incompleta', () => {
+    localStorage.clear();
+    const api = jasmine.createSpyObj<DebtsApiService>('DebtsApiService', ['listDebts', 'listPayments', 'checkPossibleDuplicatePayment']);
+    api.listDebts.and.callFake((_a, filters) => {
+      const page = filters?.page ?? 0;
+      const ids = page === 0 ? range(1, 100) : range(95, 120);
+
+      return of({ content: ids.map((id) => debtOf(id)), page, size: 100, totalElements: 130, totalPages: 2 }) as never;
+    });
+    api.listPayments.and.returnValue(of({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
+    TestBed.configureTestingModule({ imports: [QaDebtPaymentComponent], providers: [...accountProviders(), { provide: DebtsApiService, useValue: api }, { provide: AnalyticsStore, useValue: { clear: () => undefined } }] });
+    const fixture = TestBed.createComponent(QaDebtPaymentComponent);
+    fixture.detectChanges();
+
+    const values = Array.from((q(fixture, '[data-testid="qa-debt-select"]') as HTMLSelectElement).options).map((o) => o.value).filter(Boolean);
+    expect(values.length).toBe(120);
+    expect(new Set(values).size).toBe(120);
+    expect(q(fixture, '[data-testid="qa-debt-truncated"]')).not.toBeNull();
   });
 
   it('fondos: Esc cierra el panel del selector', () => {

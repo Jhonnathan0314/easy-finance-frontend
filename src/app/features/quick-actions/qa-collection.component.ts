@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
-import { map, take } from 'rxjs';
+import { map, of, switchMap, take } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
@@ -12,7 +12,7 @@ import { Option } from '../receivables/movement-fields.component';
 import { MovementFormComponent } from '../receivables/movement-form.component';
 import { loadFormOptions } from '../receivables/receivable-catalogs';
 import { receivableErrorMessage, warningMessage } from '../receivables/receivable-errors';
-import { QA_SEARCH_THRESHOLD, isInsideForm, loadAllPages, searchKey } from './qa-paging';
+import { QA_SEARCH_THRESHOLD, isInsideForm, loadAllPages, mergeById, searchKey } from './qa-paging';
 import { copText } from '../receivables/receivable.utils';
 
 /** Acciones rápidas · Registrar cobro: selector de cuentas por cobrar que admiten cobros + formulario oficial (`ef-movement-form`). */
@@ -124,16 +124,32 @@ export class QaCollectionComponent implements OnInit {
         this.paymentMethods.set(options.paymentMethods);
         this.liquidityStore.loadMethodAccess(accountId, options.paymentMethods.map((method) => method.id));
       });
-    loadAllPages<ReceivableView>((page) =>
-      this.store
-        .loadReceivables(accountId, { page, size: 100, state: 'ACTIVE' })
-        .pipe(map(() => ({ page, items: this.store.receivables(), totalPages: this.store.pagination().totalPages })))
-    )
+    const traverse = (sort: 'outstanding' | 'name', descending: boolean) =>
+      loadAllPages<ReceivableView>((page) =>
+        this.store
+          .loadReceivables(accountId, { page, size: 100, state: 'ACTIVE', sort, descending })
+          .pipe(map(() => ({ page, items: this.store.receivables(), totalPages: this.store.pagination().totalPages, totalElements: this.store.pagination().totalElements })))
+      );
+    // Si el orden del servidor no es estable (empates) y las páginas se solapan, se repite con otro orden y se unen los resultados por id.
+    traverse('outstanding', true)
+      .pipe(
+        switchMap((first) =>
+          first.incomplete
+            ? traverse('name', false).pipe(
+                map((second) => {
+                  const items = mergeById(first.items, second.items);
+
+                  return { items, truncated: first.truncated || second.truncated, incomplete: items.length < this.store.pagination().totalElements };
+                })
+              )
+            : of(first)
+        )
+      )
       .pipe(take(1))
       .subscribe({
         next: (result) => {
           this.all.set(result.items);
-          this.truncated.set(result.truncated);
+          this.truncated.set(result.truncated || result.incomplete);
           this.loading.set(false);
         },
         error: (error: unknown) => {
