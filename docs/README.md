@@ -33,8 +33,3 @@ Backend: `http://localhost:8080`, prefijo `/api/v1`. Los endpoints protegidos ex
 - [ui-pages-map.md](frontend-guidance/ui-pages-map.md): mapa de páginas.
 - [environment-example.md](frontend-guidance/environment-example.md): entornos.
 - [implementation-roadmap.md](frontend-guidance/implementation-roadmap.md): hoja de ruta histórica por fases.
-
-## Calidad
-
-- [frontend-qa-smoke.md](frontend-qa-smoke.md): smoke manual frontend/backend.
-- [frontend-rc-checklist.md](frontend-rc-checklist.md): checklist de release candidate.

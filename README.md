@@ -42,7 +42,7 @@ docker compose up -d         # el frontend queda en http://localhost:4300 (FRONT
 npm test                     # ng test --watch=false (Karma/Jasmine, Chrome headless según configuración)
 ```
 
-Las pruebas unitarias conviven con el código (`*.spec.ts`). Para la validación manual contra el backend real, ver `docs/frontend-qa-smoke.md` y `docs/frontend-rc-checklist.md`.
+Las pruebas unitarias conviven con el código (`*.spec.ts`).
 
 ## Documentación
 
