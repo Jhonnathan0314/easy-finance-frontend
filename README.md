@@ -1,69 +1,60 @@
 # Easy Finance Frontend
 
-Frontend Angular standalone para Easy Finance, alineado con backend v0.3.0 (ultimo tag compartido por ambos repositorios).
+Aplicación web de Easy Finance: finanzas personales y compartidas por cuenta (gastos, ingresos, deudas, presupuestos, cuentas por cobrar, liquidez, fondos, activos, proyectos, patrimonio, tarjetas, flujos, pronósticos, alertas, importaciones/exportaciones y auditoría). Consume la API REST del backend `easy-finance-backend`.
 
 ## Stack
 
-- Angular 21 con standalone components.
-- TypeScript strict.
-- Angular Router con rutas lazy por feature.
-- HttpClient con interceptores de JWT y errores.
-- Signals para estado local/stores.
-- Reactive Forms.
-- API REST backend en `http://localhost:8080/api/v1`.
+- Angular 21.2 (componentes standalone, rutas lazy, signals) y TypeScript ~5.9 en modo estricto.
+- RxJS ~7.8, `HttpClient` con interceptores y Reactive Forms.
+- Pruebas con Karma + Jasmine (`@angular/build:karma`).
+- Node `^20.19.0 || ^22.12.0 || >=24.0.0`.
+- Despliegue: imagen Docker (build Node 22 + Nginx 1.27).
 
-## Alcance Implementado
-
-- Auth real: register, login, `/auth/me`, logout y guards.
-- Accounts con selected account persistida y topbar que preserva la seccion al cambiar cuenta.
-- Members: listado, alta por email, cambio de rol y remocion.
-- Catalogs: categorias y medios de pago con filtros y busqueda.
-- Expenses: gastos simples, gastos en cuotas, duplicacion simple, busqueda por descripcion, orden por fecha, paginacion superior/inferior y selector de tamano de pagina.
-- Debts/Payments: deudas manuales/derivadas, pagos, y pago con gasto asociado opcional.
-- Budgets: presupuesto mensual, duplicacion, subpresupuestos manuales, impacts de deuda, metricas con `budget-summary` y subpresupuestos simplificados.
-- Income: ingresos, duplicacion, busqueda por descripcion, filtros simplificados, orden por fecha y paginacion superior/inferior.
-- Dashboard analytics: tabs locales `Resumen`, `Cashflow`, `Gastos`, `Presupuesto`, filtro de mes especifico, cashflow, gastos conceptuales, breakdowns y comparacion presupuesto vs gasto por categoria.
-- Imports Excel: descarga de plantilla dinamica, preview, confirmacion, columnas opcionales de pago de deuda y accion para cargar otro archivo.
-
-## Comandos
+## Ejecución
 
 ```bash
 npm install
-npm start
-npm run build
-npm test -- --watch=false
+npm start                    # http://localhost:4200, API en http://localhost:8080/api/v1
+npm run build                # build de producción (dist/easy-finance-frontend/browser)
+npm run build -- --configuration local   # build para Docker local (mismo origen)
 ```
 
-`npm start` levanta el frontend en `http://localhost:4200`.
+Requiere el backend en `http://localhost:8080`. Los entornos están en `src/environments/` (ver `docs/frontend-guidance/environment-example.md`):
 
-## Environment
+| Modo | Archivo | Origen de la API |
+|---|---|---|
+| Desarrollo | `environment.ts` | `http://localhost:8080` |
+| Local (Docker) | `environment.local.ts` | mismo origen; Nginx proxifica `/api/` al backend |
+| Producción | `environment.prod.ts` | URL pública de la API |
 
-Archivos:
+### Docker y Nginx
 
-- `src/environments/environment.ts`
-- `src/environments/environment.prod.ts`
+El `Dockerfile` de este repositorio compila la aplicación (`ARG ANGULAR_CONFIGURATION`, por defecto `production`) y la sirve con Nginx usando `docker/nginx.conf` (fallback a `index.html` y proxy de `/api/` hacia `app:8080`). La imagen se construye desde el compose del backend, que levanta todo el stack:
 
-Valores esperados en local:
-
-```ts
-apiBaseUrl: 'http://localhost:8080'
-apiPrefix: '/api/v1'
-production: false
+```bash
+cd ../easy-finance-backend
+docker compose up -d         # el frontend queda en http://localhost:4300 (FRONTEND_PORT)
 ```
 
-## Documentacion
+## Pruebas
 
-La documentacion funcional y tecnica esta en `docs/`:
+```bash
+npm test                     # ng test --watch=false (Karma/Jasmine, Chrome headless según configuración)
+```
 
-- `docs/api/`: contratos REST, OpenAPI y Postman.
-- `docs/business/`: reglas de negocio, permisos y ciclos de vida.
-- `docs/frontend-guidance/`: arquitectura Angular, rutas, roadmap, estado y formularios.
+Las pruebas unitarias conviven con el código (`*.spec.ts`). Para la validación manual contra el backend real, ver `docs/frontend-qa-smoke.md` y `docs/frontend-rc-checklist.md`.
+
+## Documentación
+
+Punto de entrada: [`docs/README.md`](docs/README.md) (índice único). Este repositorio es la fuente canónica de la documentación de contrato y de guía de frontend.
+
+- [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md): estructura, enrutamiento, estado, HTTP, estilos, convenciones y pruebas.
+- `docs/api/`: contrato REST, errores, autenticación, OpenAPI y Postman.
+- `docs/business/`: reglas de negocio, roles y ciclos de vida.
 - `docs/models/`: DTOs, enums y ejemplos.
-- `docs/frontend-qa-smoke.md`: smoke manual frontend/backend.
-- `docs/frontend-rc-checklist.md`: checklist de release candidate.
+- `docs/frontend-guidance/`: guías de Angular, rutas, estado, formularios y páginas.
 
-## Notas De Seguridad
+## Seguridad
 
-- El JWT se agrega por interceptor.
-- No se deben hardcodear tokens, secretos ni URLs absolutas fuera de environments.
-- El backend sigue siendo autoridad para permisos, ownership, cuentas archivadas y validaciones de negocio.
+- El JWT se agrega por interceptor; no se versionan tokens, secretos ni URLs absolutas fuera de `src/environments/`.
+- El backend es la autoridad para permisos, pertenencia, cuentas archivadas y validaciones de negocio.
