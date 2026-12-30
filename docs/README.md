@@ -1,27 +1,40 @@
-# Easy Finance Frontend Context
+# Documentación de Easy Finance Frontend
 
-This folder is a handoff package for building a new Angular frontend against the Easy Finance backend MVP without rereading the Java codebase.
+Índice único. Este repositorio es la fuente canónica de estos documentos. Empieza por el [README del proyecto](../README.md) y por [ARQUITECTURA.md](ARQUITECTURA.md).
 
-Use this folder as the first input for the frontend project agent. It contains API contracts, business rules, DTO references, example payloads, and Angular implementation guidance.
+Backend: `http://localhost:8080`, prefijo `/api/v1`. Los endpoints protegidos exigen `Authorization: Bearer <accessToken>`; son públicos `POST /auth/register` y `POST /auth/login`. Ningún documento contiene secretos ni tokens reales.
 
-## Backend
+## Arquitectura
 
-- Local base URL: `http://localhost:8080`
-- API prefix: `/api/v1`
-- Protected endpoints require `Authorization: Bearer <accessToken>`.
-- Public endpoints:
-  - `POST /api/v1/auth/register`
-  - `POST /api/v1/auth/login`
-  - health endpoints if enabled by environment.
+- [ARQUITECTURA.md](ARQUITECTURA.md): estructura, rutas, estado, HTTP, estilos, convenciones y pruebas.
 
-## Recommended Use In A New Angular Project
+## API (`api/`)
 
-1. Copy `frontend-context/` into the Angular repo root.
-2. Read `api/api-overview.md` and `business/business-rules.md` first.
-3. Use `api/openapi.json` to generate TypeScript clients if desired.
-4. Use `models/dto-reference.md` and `models/enums.md` when building manual interfaces.
-5. Use `frontend-guidance/implementation-roadmap.md` as the build order.
-6. Import `api/postman-collection.json` and `api/postman-environment.json` to smoke-test the backend before wiring screens.
+- [api-overview.md](api/api-overview.md): visión general de endpoints.
+- [auth-flow.md](api/auth-flow.md): autenticación y renovación de sesión.
+- [error-contract.md](api/error-contract.md): contrato de errores.
+- [openapi.json](api/openapi.json): OpenAPI. Aviso: está desfasado (solo cubre las primeras áreas: cuentas, catálogos, gastos, deudas, presupuestos, ingresos, analytics e importaciones). Tomar `api-overview.md` y el código de `src/app/core` como referencia vigente.
+- [postman-collection.json](api/postman-collection.json) y [postman-environment.json](api/postman-environment.json).
 
-No secrets, passwords, or real tokens are included.
+## Negocio (`business/`)
 
+- [business-rules.md](business/business-rules.md), [roles-and-permissions.md](business/roles-and-permissions.md), [entity-lifecycle.md](business/entity-lifecycle.md), [smoke-flow.md](business/smoke-flow.md).
+
+## Modelos (`models/`)
+
+- [dto-reference.md](models/dto-reference.md), [enums.md](models/enums.md), [request-examples.md](models/request-examples.md), [response-examples.md](models/response-examples.md).
+
+## Guías de frontend (`frontend-guidance/`)
+
+- [angular-architecture.md](frontend-guidance/angular-architecture.md): forma recomendada original (la estructura real está en ARQUITECTURA.md).
+- [routing-plan.md](frontend-guidance/routing-plan.md): rutas y guards vigentes.
+- [state-management-plan.md](frontend-guidance/state-management-plan.md): estado, filtros y nota de conciliación (EF-03).
+- [forms-validation-guide.md](frontend-guidance/forms-validation-guide.md): validaciones por formulario.
+- [ui-pages-map.md](frontend-guidance/ui-pages-map.md): mapa de páginas.
+- [environment-example.md](frontend-guidance/environment-example.md): entornos.
+- [implementation-roadmap.md](frontend-guidance/implementation-roadmap.md): hoja de ruta histórica por fases.
+
+## Calidad
+
+- [frontend-qa-smoke.md](frontend-qa-smoke.md): smoke manual frontend/backend.
+- [frontend-rc-checklist.md](frontend-rc-checklist.md): checklist de release candidate.

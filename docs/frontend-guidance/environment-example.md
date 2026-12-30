@@ -1,26 +1,13 @@
-# Angular Environment Example
+# Environments
 
-```ts
-export const environment = {
-  production: false,
-  appName: 'Easy Finance',
-  apiBaseUrl: 'http://localhost:8080',
-  apiPrefix: '/api/v1'
-};
-```
+Archivos en `src/environments/` (la configuración de Angular sustituye el archivo por `fileReplacements`):
 
-For production:
+| Archivo | Uso | `apiBaseUrl` |
+|---|---|---|
+| `environment.ts` | `npm start` (desarrollo) | `http://localhost:8080` |
+| `environment.local.ts` | build `--configuration local` (Docker local) | `''` (mismo origen; Nginx proxifica `/api/`) |
+| `environment.prod.ts` | build de producción (por defecto) | URL pública de la API |
 
-```ts
-export const environment = {
-  production: true,
-  appName: 'Easy Finance',
-  apiBaseUrl: 'https://api.example.com',
-  apiPrefix: '/api/v1'
-};
-```
+`apiPrefix` es `/api/v1` en todos; `ApiClient` construye `{apiBaseUrl}{apiPrefix}/...`.
 
-`apiPrefix` is combined with `apiBaseUrl` by the HTTP client to build request URLs (`{apiBaseUrl}{apiPrefix}/...`).
-
-Never store JWT secrets in the frontend. The frontend stores only the user access token returned by login/register.
-
+No se guardan secretos en el frontend; solo el token de acceso devuelto por login/register.

@@ -7,11 +7,7 @@
   `localStorage` (`easyFinance.theme`) - it is a local device preference, not synced server-side.
 - Dark mode is implemented as CSS custom properties (`--color-*` tokens) in `src/styles.scss`, toggled via a
   `data-theme` attribute on `<html>` (see `core/theme/theme.service.ts`).
-- **Only the app shell and shared global classes are dark-mode-aware today** (layout, topbar, `.panel`, `.button`,
-  `.field input/textarea/select`). Each feature page's own `.scss` (dashboard, expenses, debts, budgets, income,
-  catalogs, imports, accounts, members, profile, auth) still uses hardcoded light-mode colors and is migrated to
-  the token system in later, independent phases - a page not yet migrated will look mostly light even with dark
-  mode active.
+- Los estilos de las páginas de feature usan los tokens `--color-*` (no quedan colores hexadecimales fijos en los `.scss` de `src/app`), por lo que el tema oscuro aplica a toda la aplicación. Ver `docs/ARQUITECTURA.md`.
 
 ## Login
 
