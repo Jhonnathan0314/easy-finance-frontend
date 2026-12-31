@@ -13,7 +13,7 @@ src/environments/   environment.ts | environment.local.ts | environment.prod.ts
 src/styles.scss     estilos globales y tokens de diseño
 ```
 
-- `core/`: un subdirectorio por dominio (`accounts`, `expenses`, `debts`, `budgets`, `income`, `receivables`, `liquidity`, `funds`, `assets`, `projects`, `net-worth`, `cards`, `financial-flows`, `forecasts`, `alerts`, `analytics`, `imports`, `exports`, `audit`, `catalogs`, `periods`, `notes`, `filters`) con `*-api.service.ts` y, cuando hay estado, `*.store.ts`. Además: `auth`, `http`, `guards`, `layout`, `state`, `theme`, `errors`.
+- `core/`: un subdirectorio por dominio (`accounts`, `expenses`, `debts`, `budgets`, `income`, `receivables`, `liquidity`, `funds`, `assets`, `projects`, `net-worth`, `cards`, `financial-flows`, `forecasts`, `alerts`, `analytics`, `imports`, `exports`, `audit`, `catalogs`, `periods`, `notes`, `automation`, `filters`) con `*-api.service.ts` y, cuando hay estado, `*.store.ts`. Además: `auth`, `http`, `guards`, `layout`, `state`, `theme`, `errors`.
 - `features/`: una carpeta por área, con su `*.routes.ts` y componentes de página. Incluye `quick-actions`, `profile` y `dashboard`.
 - `shared/`: `dialog` (servicio y host de diálogos, ayuda contextual, acciones con confirmación), `format` (pipes y utilidades de formato), `labels` (diccionarios de etiquetas en español), `models` (interfaces de la API, `enums.ts`) y `ui` (icono, selector múltiple, selector de periodo, utilidades de foco y scroll).
 
