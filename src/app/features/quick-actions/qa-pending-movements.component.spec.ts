@@ -106,6 +106,16 @@ describe('QaPendingMovementsComponent', () => {
     expect(counts).toEqual([1]);
   });
 
+  it('treats fields omitted by the backend (null is not serialized) as absent', () => {
+    const omitted = { ...income, financialAccountId: 9 } as Partial<PendingMovementView>;
+    delete omitted.paymentMethodId;
+    const { fixture } = configure(view([omitted as PendingMovementView]));
+    const text = (q(fixture, 'qa-pending-item') as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Cuenta financiera n.º 9');
+    expect(text).not.toContain('undefined');
+  });
+
   it('shows the remember checkbox only for expenses', () => {
     const { fixture } = configure(view([expense, income]));
     const items = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="qa-pending-item"]');

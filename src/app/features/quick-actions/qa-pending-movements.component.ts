@@ -233,15 +233,15 @@ export class QaPendingMovementsComponent implements OnInit {
   }
 
   participantName(item: PendingMovementView): string {
-    return item.participantId === null ? '—' : (this.participants().find((option) => option.id === item.participantId)?.name ?? `Participante n.º ${item.participantId}`);
+    return item.participantId == null ? '—' : (this.participants().find((option) => option.id === item.participantId)?.name ?? `Participante n.º ${item.participantId}`);
   }
 
   paymentName(item: PendingMovementView): string {
-    if (item.paymentMethodId !== null) {
+    if (item.paymentMethodId != null) {
       return this.paymentMethods().find((option) => option.id === item.paymentMethodId)?.name ?? `Medio de pago n.º ${item.paymentMethodId}`;
     }
 
-    return item.financialAccountId !== null ? `Cuenta financiera n.º ${item.financialAccountId}` : '—';
+    return item.financialAccountId != null ? `Cuenta financiera n.º ${item.financialAccountId}` : '—';
   }
 
   resolve(item: PendingMovementView, action: PendingResolutionAction): void {
