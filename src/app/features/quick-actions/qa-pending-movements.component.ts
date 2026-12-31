@@ -48,6 +48,8 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
   WITHDRAWAL: 'Es un retiro',
   INVALID_REQUEST: 'Solicitud no válida',
   AUTH_FAILED: 'Falló la autorización',
+  RECIPIENT_UNKNOWN: 'No se pudo identificar al destinatario',
+  OWNER_PRODUCT_MISMATCH: 'El destinatario no coincide con el titular del producto bancario',
   NO_ACTIVE_GRANT: 'No hay una autorización vigente para el registro autónomo',
   SHADOW: 'El registro autónomo está en modo de prueba'
 };

@@ -248,6 +248,8 @@ describe('QaPendingMovementsComponent', () => {
 
   it('translates known reason codes (with suffix) and falls back to the raw code', () => {
     expect(pendingReasonText('AUTH_FAILED:401')).toBe('Falló la autorización');
+    expect(pendingReasonText('RECIPIENT_UNKNOWN')).toBe('No se pudo identificar al destinatario');
+    expect(pendingReasonText('OWNER_PRODUCT_MISMATCH')).toBe('El destinatario no coincide con el titular del producto bancario');
     expect(pendingReasonText('SHADOW')).toContain('modo de prueba');
     expect(pendingReasonText('SOMETHING_NEW')).toBe('SOMETHING_NEW');
   });
