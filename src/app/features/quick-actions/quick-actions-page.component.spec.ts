@@ -1,9 +1,11 @@
 import { Component, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
+import { AutomationApiService } from '../../core/automation/automation-api.service';
+import { PendingMovementsView } from '../../core/automation/automation.models';
 import { AuthStore } from '../../core/auth/auth.store';
 import { BudgetsApiService } from '../../core/budgets/budgets-api.service';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
@@ -84,6 +86,7 @@ describe('QuickActionsPageComponent', () => {
       hasIncomeCategories?: boolean;
       cycleStartDay?: number;
       stubFlows?: boolean;
+      pending?: PendingMovementsView | 'error';
     } = {}
   ) {
     const role = options.role ?? 'ACCOUNT_ADMIN';
@@ -101,6 +104,8 @@ describe('QuickActionsPageComponent', () => {
       updatedAt: ''
     };
 
+    const pending = options.pending ?? { status: 'ACTIVE', writeAuthorized: true, halted: false, pendingCount: 0, items: [] };
+    const getPending = jasmine.createSpy('getPending').and.callFake(() => (pending === 'error' ? throwError(() => new Error('boom')) : of(pending)));
     const createSimpleExpense = jasmine.createSpy('createSimpleExpense').and.returnValue(of([]));
     const createInstallmentExpense = jasmine.createSpy('createInstallmentExpense').and.returnValue(of([]));
     const createIncome = jasmine.createSpy('createIncome').and.returnValue(of([]));
@@ -160,6 +165,13 @@ describe('QuickActionsPageComponent', () => {
             createIncome
           }
         },
+        {
+          provide: AutomationApiService,
+          useValue: {
+            getPending: getPending,
+            resolve: jasmine.createSpy('resolve')
+          }
+        },
         { provide: PersonalNoteApiService, useValue: { getNote: () => of({ content: '', updatedAt: null }), saveNote: () => of({ content: '', updatedAt: null }) } },
         {
           provide: BudgetsApiService,
@@ -192,7 +204,7 @@ describe('QuickActionsPageComponent', () => {
 
     const fixture = TestBed.createComponent(QuickActionsPageComponent);
     fixture.detectChanges();
-    return { fixture, createSimpleExpense, createInstallmentExpense, createIncome };
+    return { fixture, createSimpleExpense, createInstallmentExpense, createIncome, getPending };
   }
 
   afterEach(() => TestBed.resetTestingModule());
@@ -415,7 +427,7 @@ describe('QuickActionsPageComponent', () => {
 
   describe('diseño por secciones', () => {
     it('agrupa las acciones en dos secciones con sus títulos y la tarjeta entera es un botón', () => {
-      const { fixture } = configure();
+      const { fixture } = configure({ role: 'ACCOUNT_MEMBER' });
       const root = fixture.nativeElement as HTMLElement;
 
       expect(Array.from(root.querySelectorAll('.qa-section-title')).map((h) => h.textContent?.trim())).toEqual(['Registrar movimiento', 'Consultas y herramientas']);
@@ -438,7 +450,7 @@ describe('QuickActionsPageComponent', () => {
     });
 
     it('las herramientas exponen aria-expanded y no abren formularios', () => {
-      const { fixture } = configure();
+      const { fixture } = configure({ role: 'ACCOUNT_MEMBER' });
       const root = fixture.nativeElement as HTMLElement;
       const tools = Array.from(root.querySelectorAll<HTMLButtonElement>('.qa-tool'));
 
@@ -567,6 +579,65 @@ describe('QuickActionsPageComponent', () => {
       expect(button.getAttribute('aria-pressed')).toBe('false');
       button.focus();
       expect(document.activeElement).toBe(button);
+    });
+  });
+  describe('pending movements card', () => {
+    const activeView = (pendingCount: number): PendingMovementsView => ({
+      status: 'ACTIVE',
+      writeAuthorized: true,
+      halted: false,
+      pendingCount,
+      items: []
+    });
+    const card = (fixture: ComponentFixture<QuickActionsPageComponent>) => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="qa-card-pending"]') as HTMLButtonElement | null;
+
+    it('is shown to account admins with the pending badge', () => {
+      const { fixture, getPending } = configure({ pending: activeView(3) });
+      fixture.detectChanges();
+
+      expect(getPending).toHaveBeenCalledWith(1);
+      expect(card(fixture)?.textContent).toContain('Gastos e ingresos por confirmar');
+      expect(card(fixture)?.querySelector('[data-testid="qa-pending-badge"]')?.textContent?.trim()).toBe('3');
+    });
+
+    it('is hidden from members and does not query the automation endpoint', () => {
+      const { fixture, getPending } = configure({ role: 'ACCOUNT_MEMBER', pending: activeView(3) });
+
+      expect(card(fixture)).toBeNull();
+      expect(getPending).not.toHaveBeenCalled();
+    });
+
+    it('shows no badge when there is nothing pending or the automation is not active', () => {
+      const none = configure({ pending: activeView(0) });
+      expect(card(none.fixture)).not.toBeNull();
+      expect(card(none.fixture)?.querySelector('[data-testid="qa-pending-badge"]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const disabled = configure({ pending: { status: 'DISABLED', writeAuthorized: false, halted: false, pendingCount: 0, items: [] } });
+      expect(card(disabled.fixture)?.querySelector('[data-testid="qa-pending-badge"]')).toBeNull();
+    });
+
+    it('keeps the page working when the pending count fails to load', () => {
+      const { fixture } = configure({ pending: 'error' });
+
+      expect(card(fixture)).not.toBeNull();
+      expect(card(fixture)?.querySelector('[data-testid="qa-pending-badge"]')).toBeNull();
+      expect(fixture.componentInstance.hasExpenseCatalogs()).toBeTrue();
+    });
+
+    it('opens the pending panel below and closes it from the panel', () => {
+      const { fixture } = configure({ pending: activeView(0) });
+      card(fixture)?.click();
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(card(fixture)?.getAttribute('aria-expanded')).toBe('true');
+      expect(root.querySelector('[data-testid="qa-pending"]')).not.toBeNull();
+
+      (root.querySelector('[data-testid="qa-pending"] .pm-heading button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(root.querySelector('[data-testid="qa-pending"]')).toBeNull();
     });
   });
 });

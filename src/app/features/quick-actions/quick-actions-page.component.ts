@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { take } from 'rxjs';
 
 import { AccountsApiService } from '../../core/accounts/accounts-api.service';
+import { AutomationApiService } from '../../core/automation/automation-api.service';
 import { AuthStore } from '../../core/auth/auth.store';
 import { CatalogsApiService } from '../../core/catalogs/catalogs-api.service';
 import { ExpensesStore } from '../../core/expenses/expenses.store';
@@ -25,6 +26,7 @@ import { PersonalNoteComponent } from './personal-note.component';
 import { QaCollectionComponent } from './qa-collection.component';
 import { QaDebtPaymentComponent } from './qa-debt-payment.component';
 import { QaFundMovementComponent } from './qa-fund-movement.component';
+import { QaPendingMovementsComponent } from './qa-pending-movements.component';
 import { installmentTotalValidator } from '../expenses/expenses-page.component';
 
 type QuickAction = 'none' | 'simple-expense' | 'installment-expense' | 'income' | 'debt-payment' | 'fund-movement' | 'collection';
@@ -36,7 +38,7 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
 @Component({
   selector: 'ef-quick-actions-page',
   standalone: true,
-  imports: [IconComponent, PersonalNoteComponent, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent, QaDebtPaymentComponent, QaFundMovementComponent, QaCollectionComponent],
+  imports: [IconComponent, PersonalNoteComponent, ScrollIntoViewDirective, MoneyPipe, ReactiveFormsModule, RouterLink, MonthlyBudgetConsolidatedComponent, QaDebtPaymentComponent, QaFundMovementComponent, QaCollectionComponent, QaPendingMovementsComponent],
   styleUrl: './quick-actions-page.component.scss',
   template: `
     <section class="page-shell">
@@ -144,8 +146,27 @@ import { COMMON_ERROR_TEXT } from '../../core/errors/common-messages';
             </span>
             <ef-icon class="qa-chevron" name="chevronRight" />
           </button>
+          @if (isAdmin()) {
+            <button class="qa-card qa-tool" type="button" data-testid="qa-card-pending" [class.qa-active]="showPending()" [attr.aria-expanded]="showPending()" (click)="togglePending()">
+              <span class="qa-icon"><ef-icon name="bell" /></span>
+              <span class="qa-text">
+                <span class="qa-title">
+                  Gastos e ingresos por confirmar
+                  @if (pendingCount(); as count) {
+                    <span class="qa-badge" data-testid="qa-pending-badge" [attr.aria-label]="count + ' por confirmar'">{{ count }}</span>
+                  }
+                </span>
+                <span class="qa-desc">Aclara los movimientos que la automatización no pudo registrar.</span>
+              </span>
+              <ef-icon class="qa-chevron" name="chevronRight" />
+            </button>
+          }
         </div>
       </section>
+
+      @if (showPending() && isAdmin()) {
+        <ef-qa-pending-movements [participants]="pendingParticipants()" [paymentMethods]="pendingPaymentMethods()" (countChange)="pendingCount.set($event)" (close)="showPending.set(false)" />
+      }
 
       @if (showPersonalNote()) {
         <ef-personal-note (close)="showPersonalNote.set(false)" />
@@ -366,6 +387,7 @@ export class QuickActionsPageComponent implements OnInit {
   private readonly authStore = inject(AuthStore);
   private readonly accountsApi = inject(AccountsApiService);
   private readonly catalogsApi = inject(CatalogsApiService);
+  private readonly automationApi = inject(AutomationApiService);
   private readonly fb = inject(NonNullableFormBuilder);
 
   readonly expenseCategories = signal<CategoryResponseDto[]>([]);
@@ -376,6 +398,8 @@ export class QuickActionsPageComponent implements OnInit {
   readonly successMessage = signal<string | null>(null);
   readonly showCurrentMonthBudget = signal(false);
   readonly showPersonalNote = signal(false);
+  readonly showPending = signal(false);
+  readonly pendingCount = signal(0);
 
   // EF-07: etiqueta del período actual (mes de cierre del ciclo vigente o mes calendario).
   private readonly periodStore = inject(PeriodStore);
@@ -385,6 +409,9 @@ export class QuickActionsPageComponent implements OnInit {
   readonly currentBudgetTitle = this.periodStore.usesCycles() ? 'Presupuesto del ciclo actual' : 'Presupuesto del mes actual';
 
   readonly accountId = computed(() => this.accountStore.selectedAccountId() ?? 0);
+  readonly isAdmin = computed(() => this.accountStore.selectedAccount()?.currentUserRole === 'ACCOUNT_ADMIN');
+  readonly pendingParticipants = computed(() => this.accountMembers().map((member) => ({ id: member.participantId, name: member.displayName })));
+  readonly pendingPaymentMethods = computed(() => this.paymentMethods().map((method) => ({ id: method.id, name: method.name })));
   readonly canCreateAccount = computed(() => this.accountStore.selectedAccount()?.status === 'ACTIVE');
   readonly hasExpenseCatalogs = computed(() => this.expenseCategories().length > 0 && this.paymentMethods().length > 0);
   readonly hasIncomeCatalogs = computed(() => this.incomeCategories().length > 0);
@@ -443,6 +470,7 @@ export class QuickActionsPageComponent implements OnInit {
     this.loadExpenseCatalogs();
     this.loadIncomeCategories();
     this.loadMembers();
+    this.loadPendingCount();
   }
 
   startCreateSimpleExpense(): void {
@@ -462,6 +490,7 @@ export class QuickActionsPageComponent implements OnInit {
     });
     this.showCurrentMonthBudget.set(false);
     this.showPersonalNote.set(false);
+    this.showPending.set(false);
     this.activeAction.set('simple-expense');
   }
 
@@ -486,6 +515,7 @@ export class QuickActionsPageComponent implements OnInit {
     });
     this.showCurrentMonthBudget.set(false);
     this.showPersonalNote.set(false);
+    this.showPending.set(false);
     this.activeAction.set('installment-expense');
   }
 
@@ -504,6 +534,7 @@ export class QuickActionsPageComponent implements OnInit {
     });
     this.showCurrentMonthBudget.set(false);
     this.showPersonalNote.set(false);
+    this.showPending.set(false);
     this.activeAction.set('income');
   }
 
@@ -516,6 +547,7 @@ export class QuickActionsPageComponent implements OnInit {
     this.successMessage.set(null);
     this.showCurrentMonthBudget.set(false);
     this.showPersonalNote.set(false);
+    this.showPending.set(false);
     this.activeAction.set(action);
   }
 
@@ -534,6 +566,17 @@ export class QuickActionsPageComponent implements OnInit {
     if (show) {
       this.activeAction.set('none');
       this.showPersonalNote.set(false);
+      this.showPending.set(false);
+    }
+  }
+
+  togglePending(): void {
+    const show = !this.showPending();
+    this.showPending.set(show);
+    if (show) {
+      this.activeAction.set('none');
+      this.showCurrentMonthBudget.set(false);
+      this.showPersonalNote.set(false);
     }
   }
 
@@ -543,6 +586,7 @@ export class QuickActionsPageComponent implements OnInit {
     if (show) {
       this.activeAction.set('none');
       this.showCurrentMonthBudget.set(false);
+      this.showPending.set(false);
     }
   }
 
@@ -709,6 +753,21 @@ export class QuickActionsPageComponent implements OnInit {
       .subscribe({
         next: (page) => this.incomeCategories.set(page.content),
         error: () => this.incomeCategories.set([])
+      });
+  }
+
+  /** Insignia de la tarjeta: si la carga falla no se muestra y la página sigue funcionando. */
+  private loadPendingCount(): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
+    this.automationApi
+      .getPending(this.accountId())
+      .pipe(take(1))
+      .subscribe({
+        next: (view) => this.pendingCount.set(view.status === 'ACTIVE' ? view.pendingCount : 0),
+        error: () => this.pendingCount.set(0)
       });
   }
 

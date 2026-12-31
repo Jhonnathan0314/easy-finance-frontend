@@ -10,6 +10,7 @@
 | Add member | Yes | No | N/A | Target user/participant must be active. |
 | Change member role | Yes | No | N/A | Cannot demote last active admin. |
 | Remove member | Yes | No | N/A | Cannot remove last active admin. Self-removal allowed only if another admin remains. |
+| View/resolve pending automated movements (Quick actions) | Yes | No | N/A | `GET /automation/pending` and `POST /automation/pending/{messageId}/resolve`; the card is hidden from members. |
 | List categories/payment methods | Yes | Yes | N/A | Current member required. |
 | Create/update/deactivate category | Yes | No | N/A | Account must be `ACTIVE`. |
 | Create/update/deactivate payment method | Yes | No | N/A | Account must be `ACTIVE`. |
