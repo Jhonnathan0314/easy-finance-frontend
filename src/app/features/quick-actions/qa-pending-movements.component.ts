@@ -48,7 +48,6 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
   WITHDRAWAL: 'Es un retiro',
   INVALID_REQUEST: 'Solicitud no válida',
   AUTH_FAILED: 'Falló la autorización',
-  REMEMBER_CATEGORY_NOT_AUTHORIZED: 'Esta categoría no está autorizada para el registro automático. Puedes registrar el movimiento desmarcando la opción Recordar',
   RECIPIENT_UNKNOWN: 'No se pudo identificar al destinatario',
   OWNER_PRODUCT_MISMATCH: 'El destinatario no coincide con el titular del producto bancario',
   NO_ACTIVE_GRANT: 'No hay una autorización vigente para el registro autónomo',

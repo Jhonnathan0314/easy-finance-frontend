@@ -223,9 +223,9 @@ describe('QaPendingMovementsComponent', () => {
     expect(http.resolve).toHaveBeenCalledTimes(1);
     TestBed.resetTestingModule();
 
-    const remember = configure(view([expense]), throwError(() => new HttpErrorResponse({ status: 422, error: { code: 'AUTOMATION_RESOLUTION_REJECTED', message: 'Resolution rejected: REMEMBER_CATEGORY_NOT_AUTHORIZED' } })));
-    click(remember.fixture, 'qa-pending-register');
-    expect(q(remember.fixture, 'qa-pending-item-message')?.textContent).toContain('desmarcando la opción Recordar');
+    const rejected = configure(view([expense]), throwError(() => new HttpErrorResponse({ status: 422, error: { code: 'AUTOMATION_RESOLUTION_REJECTED', message: 'Resolution rejected: CATEGORY_NOT_ALLOWED' } })));
+    click(rejected.fixture, 'qa-pending-register');
+    expect(q(rejected.fixture, 'qa-pending-item-message')?.textContent).toContain('La categoría no está permitida');
     TestBed.resetTestingModule();
 
     const gone = configure(view([expense]), throwError(() => new HttpErrorResponse({ status: 404 })));
