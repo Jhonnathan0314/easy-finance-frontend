@@ -48,6 +48,7 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
   WITHDRAWAL: 'Es un retiro',
   INVALID_REQUEST: 'Solicitud no válida',
   AUTH_FAILED: 'Falló la autorización',
+  REMEMBER_CATEGORY_NOT_AUTHORIZED: 'Esta categoría no está autorizada para el registro automático. Puedes registrar el movimiento desmarcando la opción Recordar',
   RECIPIENT_UNKNOWN: 'No se pudo identificar al destinatario',
   OWNER_PRODUCT_MISMATCH: 'El destinatario no coincide con el titular del producto bancario',
   NO_ACTIVE_GRANT: 'No hay una autorización vigente para el registro autónomo',
@@ -333,6 +334,11 @@ export class QaPendingMovementsComponent implements OnInit {
       return 'Este movimiento ya no está en la cola de pendientes.';
     }
     if (status === 422) {
+      const rejected = /^Resolution rejected: (\w+)/.exec(message ?? '')?.[1];
+      if (rejected && REASON_TEXT[rejected]) {
+        return REASON_TEXT[rejected];
+      }
+
       return serverMessageOrGeneric(code, message, 'La resolución no es válida. Revisa la descripción y la categoría.');
     }
 

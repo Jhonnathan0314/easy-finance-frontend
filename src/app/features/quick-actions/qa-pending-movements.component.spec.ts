@@ -223,6 +223,11 @@ describe('QaPendingMovementsComponent', () => {
     expect(http.resolve).toHaveBeenCalledTimes(1);
     TestBed.resetTestingModule();
 
+    const remember = configure(view([expense]), throwError(() => new HttpErrorResponse({ status: 422, error: { code: 'AUTOMATION_RESOLUTION_REJECTED', message: 'Resolution rejected: REMEMBER_CATEGORY_NOT_AUTHORIZED' } })));
+    click(remember.fixture, 'qa-pending-register');
+    expect(q(remember.fixture, 'qa-pending-item-message')?.textContent).toContain('desmarcando la opción Recordar');
+    TestBed.resetTestingModule();
+
     const gone = configure(view([expense]), throwError(() => new HttpErrorResponse({ status: 404 })));
     click(gone.fixture, 'qa-pending-dismiss');
     expect(q(gone.fixture, 'qa-pending-item-message')?.textContent).toContain('ya no está en la cola');
